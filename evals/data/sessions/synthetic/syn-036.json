@@ -1,0 +1,68 @@
+{
+ "session_id": "syn-036",
+ "problem": {
+  "slug": "largest-triangle-area",
+  "title": "Largest Triangle Area",
+  "difficulty": "Easy",
+  "tags": [
+   "array",
+   "math",
+   "geometry",
+   "polygons"
+  ],
+  "description": null
+ },
+ "snapshots": [
+  {
+   "ts": "2026-11-08T09:15:00.000Z",
+   "code": "class Solution:\n    def largestTriangleArea(self, points: List[List[int]]) -> float:\n        def dist2(a, b):\n            return (a[0] - b[0]) ** 2 + (a[1] - b[1]) ** 2\n\n        n = len(points)\n        a, b = points[0], points[1]\n        for i in range(n):\n            for j in range(i + 1, n):\n                if dist2(points[i], points[j]) > dist2(a, b):\n                    a, b = points[i], points[j]\n",
+   "language": "python3"
+  },
+  {
+   "ts": "2026-11-08T09:19:00.000Z",
+   "code": "class Solution:\n    def largestTriangleArea(self, points: List[List[int]]) -> float:\n        def dist2(a, b):\n            return (a[0] - b[0]) ** 2 + (a[1] - b[1]) ** 2\n\n        def area(a, b, c):\n            return abs((b[0] - a[0]) * (c[1] - a[1]) - (c[0] - a[0]) * (b[1] - a[1]))\n\n        n = len(points)\n        a, b = points[0], points[1]\n        for i in range(n):\n            for j in range(i + 1, n):\n                if dist2(points[i], points[j]) > dist2(a, b):\n                    a, b = points[i], points[j]\n        return max(area(a, b, c) for c in points)\n",
+   "language": "python3"
+  },
+  {
+   "ts": "2026-11-08T09:22:00.000Z",
+   "code": "class Solution:\n    def largestTriangleArea(self, points: List[List[int]]) -> float:\n        def dist2(a, b):\n            return (a[0] - b[0]) ** 2 + (a[1] - b[1]) ** 2\n\n        def area(a, b, c):\n            return abs((b[0] - a[0]) * (c[1] - a[1]) - (c[0] - a[0]) * (b[1] - a[1])) / 2\n\n        n = len(points)\n        a, b = points[0], points[1]\n        for i in range(n):\n            for j in range(i + 1, n):\n                if dist2(points[i], points[j]) > dist2(a, b):\n                    a, b = points[i], points[j]\n        return max(area(a, b, c) for c in points)\n",
+   "language": "python3"
+  }
+ ],
+ "events": [
+  {
+   "kind": "run",
+   "ts": "2026-11-08T09:20:00.000Z",
+   "status": "Wrong Answer (sample tests)",
+   "tests_passed": 0,
+   "tests_total": 2,
+   "error_detail": "Output: 4.00000\nExpected: 2.00000"
+  },
+  {
+   "kind": "run",
+   "ts": "2026-11-08T09:23:00.000Z",
+   "status": "Passed sample tests",
+   "tests_passed": 2,
+   "tests_total": 2,
+   "error_detail": null
+  },
+  {
+   "kind": "run",
+   "ts": "2026-11-08T09:25:00.000Z",
+   "status": "Passed sample tests",
+   "tests_passed": 2,
+   "tests_total": 2,
+   "error_detail": null
+  },
+  {
+   "kind": "submit",
+   "ts": "2026-11-08T09:27:00.000Z",
+   "verdict": "Wrong Answer",
+   "tests_passed": 19,
+   "tests_total": 57,
+   "error_detail": "Input: [[8,10],[2,7],[9,2],[4,10]]\nOutput: 16.00000\nExpected: 25.50000",
+   "source": "capture_submit"
+  }
+ ],
+ "submit_capture_reliable": true
+}

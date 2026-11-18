@@ -27,8 +27,9 @@ TEST_SHARE = 9 / 28   # 19 dev / 9 test (D-045)
 # six files: new sessions in every test file, Merge Sorted Array's algorithm case in algorithm/dev.
 # T-050 (rule 2) moves the 8 unsealed sessions to dev in every suite: dev-v5 / dev-v4 / dev-v3, test-v3.
 # T-046 (D-079) remaps failure labels: failure dev-v5 (no test label changed, so failure test stays test-v3).
+# T-052 (rule 2) adds the 8 replacement test sessions (syn-031 – syn-038) to every suite: test-v4.
 VERSIONS = {("timeline", "dev"): "dev-v5", ("failure", "dev"): "dev-v5", ("algorithm", "dev"): "dev-v3",
-            ("timeline", "test"): "test-v3", ("failure", "test"): "test-v3", ("algorithm", "test"): "test-v3"}
+            ("timeline", "test"): "test-v4", ("failure", "test"): "test-v4", ("algorithm", "test"): "test-v4"}
 # Test sessions whose failure details the human saw on 2026-11-17 (rule 2: "that case moves to dev and gets a
 # replacement"; T-050). They leave every test file and are appended to dev with the next ids, labels unchanged.
 # Remaining test cases keep their ids, so a test file's ids may skip where a moved case was.

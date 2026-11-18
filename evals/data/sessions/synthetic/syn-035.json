@@ -1,0 +1,74 @@
+{
+ "session_id": "syn-035",
+ "problem": {
+  "slug": "minimum-cost-for-tickets",
+  "title": "Minimum Cost For Tickets",
+  "difficulty": "Medium",
+  "tags": [
+   "array",
+   "dynamic-programming"
+  ],
+  "description": null
+ },
+ "snapshots": [
+  {
+   "ts": "2026-11-07T17:50:00.000Z",
+   "code": "class Solution:\n    def mincostTickets(self, days: List[int], costs: List[int]) -> int:\n        lengths = [1, 7, 30]\n        total = 0\n        for i, d in enumerate(days):\n            best = None\n",
+   "language": "python3"
+  },
+  {
+   "ts": "2026-11-07T17:54:00.000Z",
+   "code": "class Solution:\n    def mincostTickets(self, days: List[int], costs: List[int]) -> int:\n        lengths = [1, 7, 30]\n        total = 0\n        for i, d in enumerate(days):\n            best = None\n            for cost, length in zip(costs, lengths):\n                count = 0\n                j = i\n                while j < len(days) and days[j] < d + length:\n                    count += 1\n                    j += 1\n                rate = cost / count\n                if best is None or rate < best[0]:\n                    best = (rate, cost, length)\n            total += best[1]\n        return total\n",
+   "language": "python3"
+  },
+  {
+   "ts": "2026-11-07T18:03:00.000Z",
+   "code": "class Solution:\n    def mincostTickets(self, days: List[int], costs: List[int]) -> int:\n        covered = [False] * 365\n        lengths = [1, 7, 30]\n        total = 0\n        for i, d in enumerate(days):\n            if covered[d]:\n                continue\n            best = None\n            for cost, length in zip(costs, lengths):\n                count = 0\n                j = i\n                while j < len(days) and days[j] < d + length:\n                    count += 1\n                    j += 1\n                rate = cost / count\n                if best is None or rate < best[0]:\n                    best = (rate, cost, length)\n            total += best[1]\n            for x in range(d, d + best[2]):\n                covered[x] = True\n        return total\n",
+   "language": "python3"
+  }
+ ],
+ "events": [
+  {
+   "kind": "run",
+   "ts": "2026-11-07T17:56:00.000Z",
+   "status": "Wrong Answer (sample tests)",
+   "tests_passed": 0,
+   "tests_total": 2,
+   "error_detail": "Output: 22\nExpected: 11"
+  },
+  {
+   "kind": "run",
+   "ts": "2026-11-07T17:59:00.000Z",
+   "status": "Wrong Answer (sample tests)",
+   "tests_passed": 0,
+   "tests_total": 2,
+   "error_detail": "Output: 22\nExpected: 11"
+  },
+  {
+   "kind": "run",
+   "ts": "2026-11-07T18:04:00.000Z",
+   "status": "Passed sample tests",
+   "tests_passed": 2,
+   "tests_total": 2,
+   "error_detail": null
+  },
+  {
+   "kind": "run",
+   "ts": "2026-11-07T18:08:00.000Z",
+   "status": "Passed sample tests",
+   "tests_passed": 2,
+   "tests_total": 2,
+   "error_detail": null
+  },
+  {
+   "kind": "submit",
+   "ts": "2026-11-07T18:11:00.000Z",
+   "verdict": "Wrong Answer",
+   "tests_passed": 9,
+   "tests_total": 70,
+   "error_detail": "Input: [1,4,6,9,10,11,12,13,14,15,16,17,18,20,21,22,23,27,28]\n[3,13,45]\nOutput: 45\nExpected: 44",
+   "source": "capture_submit"
+  }
+ ],
+ "submit_capture_reliable": true
+}

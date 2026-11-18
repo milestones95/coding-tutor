@@ -1,0 +1,43 @@
+{
+ "session_id": "syn-034",
+ "problem": {
+  "slug": "minimum-falling-path-sum",
+  "title": "Minimum Falling Path Sum",
+  "difficulty": "Medium",
+  "tags": [
+   "array",
+   "dynamic-programming",
+   "matrix"
+  ],
+  "description": null
+ },
+ "snapshots": [
+  {
+   "ts": "2026-11-06T12:30:00.000Z",
+   "code": "class Solution:\n    def minFallingPathSum(self, matrix: List[List[int]]) -> int:\n        n = len(matrix)\n        prev = matrix[0][:]\n        for r in range(1, n):\n",
+   "language": "python3"
+  },
+  {
+   "ts": "2026-11-06T12:33:00.000Z",
+   "code": "class Solution:\n    def minFallingPathSum(self, matrix: List[List[int]]) -> int:\n        n = len(matrix)\n        prev = matrix[0][:]\n        for r in range(1, n):\n            cur = [0] * n\n            for c in range(n):\n                best = prev[c]\n                if c > 0:\n                    best = min(best, prev[c - 1])\n",
+   "language": "python3"
+  },
+  {
+   "ts": "2026-11-06T12:36:00.000Z",
+   "code": "class Solution:\n    def minFallingPathSum(self, matrix: List[List[int]]) -> int:\n        n = len(matrix)\n        prev = matrix[0][:]\n        for r in range(1, n):\n            cur = [0] * n\n            for c in range(n):\n                best = prev[c]\n                if c > 0:\n                    best = min(best, prev[c - 1])\n                if c < n:\n                    best = min(best, prev[c + 1])\n                cur[c] = matrix[r][c] + best\n            prev = cur\n        return min(prev)\n",
+   "language": "python3"
+  }
+ ],
+ "events": [
+  {
+   "kind": "submit",
+   "ts": "2026-11-06T12:38:00.000Z",
+   "verdict": "Runtime Error",
+   "tests_passed": 0,
+   "tests_total": 52,
+   "error_detail": "IndexError: list index out of range\n    best = min(best, prev[c + 1])\nLine 12 in minFallingPathSum (Solution.py)\nLast executed input: matrix = [[2,1,3],[6,5,4],[7,8,9]]",
+   "source": "capture_submit"
+  }
+ ],
+ "submit_capture_reliable": true
+}

@@ -1,0 +1,71 @@
+{
+ "session_id": "syn-031",
+ "problem": {
+  "slug": "copy-list-with-random-pointer",
+  "title": "Copy List with Random Pointer",
+  "difficulty": "Medium",
+  "tags": [
+   "hash-table",
+   "linked-list"
+  ],
+  "description": null
+ },
+ "snapshots": [
+  {
+   "ts": "2026-11-03T19:12:00.000Z",
+   "code": "\"\"\"\n# Definition for a Node.\nclass Node:\n    def __init__(self, x: int, next: 'Node' = None, random: 'Node' = None):\n        self.val = int(x)\n        self.next = next\n        self.random = random\n\"\"\"\n\nclass Solution:\n    def copyRandomList(self, head: 'Optional[Node]') -> 'Optional[Node]':\n        copies = {}\n\n        def clone(node):\n            if node is None:\n                return None\n",
+   "language": "python3"
+  },
+  {
+   "ts": "2026-11-03T19:16:00.000Z",
+   "code": "\"\"\"\n# Definition for a Node.\nclass Node:\n    def __init__(self, x: int, next: 'Node' = None, random: 'Node' = None):\n        self.val = int(x)\n        self.next = next\n        self.random = random\n\"\"\"\n\nclass Solution:\n    def copyRandomList(self, head: 'Optional[Node]') -> 'Optional[Node]':\n        copies = {}\n\n        def clone(node):\n            if node is None:\n                return None\n            if node in copies:\n                return copies[node]\n            c = Node(node.val)\n            c.next = clone(node.next)\n            c.random = clone(node.random)\n            copies[node] = c\n            return c\n\n        return clone(head)\n",
+   "language": "python3"
+  },
+  {
+   "ts": "2026-11-03T19:20:00.000Z",
+   "code": "\"\"\"\n# Definition for a Node.\nclass Node:\n    def __init__(self, x: int, next: 'Node' = None, random: 'Node' = None):\n        self.val = int(x)\n        self.next = next\n        self.random = random\n\"\"\"\n\nclass Solution:\n    def copyRandomList(self, head: 'Optional[Node]') -> 'Optional[Node]':\n        copies = {}\n        node = head\n        while node:\n            copies[node] = Node(node.val)\n            node = node.next\n",
+   "language": "python3"
+  },
+  {
+   "ts": "2026-11-03T19:23:00.000Z",
+   "code": "\"\"\"\n# Definition for a Node.\nclass Node:\n    def __init__(self, x: int, next: 'Node' = None, random: 'Node' = None):\n        self.val = int(x)\n        self.next = next\n        self.random = random\n\"\"\"\n\nclass Solution:\n    def copyRandomList(self, head: 'Optional[Node]') -> 'Optional[Node]':\n        copies = {}\n        node = head\n        while node:\n            copies[node] = Node(node.val)\n            node = node.next\n        node = head\n        while node:\n            copies[node].next = copies.get(node.next)\n            copies[node].random = copies.get(node.random)\n            node = node.next\n        return copies[head]\n",
+   "language": "python3"
+  }
+ ],
+ "events": [
+  {
+   "kind": "run",
+   "ts": "2026-11-03T19:18:00.000Z",
+   "status": "Runtime Error",
+   "tests_passed": null,
+   "tests_total": 3,
+   "error_detail": "RecursionError: maximum recursion depth exceeded\n    c.next = clone(node.next)\nLine 20 in clone (Solution.py)\nLast executed input: head = [[7,null],[13,0],[11,4],[10,2],[1,0]]"
+  },
+  {
+   "kind": "run",
+   "ts": "2026-11-03T19:24:00.000Z",
+   "status": "Passed sample tests",
+   "tests_passed": 3,
+   "tests_total": 3,
+   "error_detail": null
+  },
+  {
+   "kind": "run",
+   "ts": "2026-11-03T19:26:00.000Z",
+   "status": "Passed sample tests",
+   "tests_passed": 3,
+   "tests_total": 3,
+   "error_detail": null
+  },
+  {
+   "kind": "submit",
+   "ts": "2026-11-03T19:29:00.000Z",
+   "verdict": "Runtime Error",
+   "tests_passed": 3,
+   "tests_total": 19,
+   "error_detail": "KeyError: None\n    return copies[head]\nLine 22 in copyRandomList (Solution.py)\nLast executed input: head = []",
+   "source": "capture_submit"
+  }
+ ],
+ "submit_capture_reliable": true
+}

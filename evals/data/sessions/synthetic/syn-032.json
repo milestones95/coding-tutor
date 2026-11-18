@@ -1,0 +1,59 @@
+{
+ "session_id": "syn-032",
+ "problem": {
+  "slug": "reorder-data-in-log-files",
+  "title": "Reorder Data in Log Files",
+  "difficulty": "Medium",
+  "tags": [
+   "array",
+   "string",
+   "sorting"
+  ],
+  "description": null
+ },
+ "snapshots": [
+  {
+   "ts": "2026-11-04T08:40:00.000Z",
+   "code": "class Solution:\n    def reorderLogFiles(self, logs: List[str]) -> List[str]:\n        letters, digits = [], []\n        for log in logs:\n            ident, rest = log.split(\" \", 1)\n",
+   "language": "python3"
+  },
+  {
+   "ts": "2026-11-04T08:43:00.000Z",
+   "code": "class Solution:\n    def reorderLogFiles(self, logs: List[str]) -> List[str]:\n        letters, digits = [], []\n        for log in logs:\n            ident, rest = log.split(\" \", 1)\n            if rest[0].isdigit():\n                digits.append(log)\n            else:\n                letters.append(log)\n        letters.sort()\n        return letters + digits\n",
+   "language": "python3"
+  },
+  {
+   "ts": "2026-11-04T08:49:00.000Z",
+   "code": "class Solution:\n    def reorderLogFiles(self, logs: list[str]) -> list[str]:\n        letters, digits = [], []\n        for log in logs:\n            ident, rest = log.split(\" \", 1)\n            if rest[0].isdigit():\n                digits.append(log)\n            else:\n                letters.append((rest, {\"id\": ident, \"log\": log}))\n        letters.sort()\n        return [entry[\"log\"] for _, entry in letters] + digits\n",
+   "language": "python3"
+  }
+ ],
+ "events": [
+  {
+   "kind": "run",
+   "ts": "2026-11-04T08:45:00.000Z",
+   "status": "Wrong Answer (sample tests)",
+   "tests_passed": 0,
+   "tests_total": 2,
+   "error_detail": "Output: [\"let1 art can\",\"let2 own kit dig\",\"let3 art zero\",\"dig1 8 1 5 1\",\"dig2 3 6\"]\nExpected: [\"let1 art can\",\"let3 art zero\",\"let2 own kit dig\",\"dig1 8 1 5 1\",\"dig2 3 6\"]"
+  },
+  {
+   "kind": "run",
+   "ts": "2026-11-04T08:50:00.000Z",
+   "status": "Passed sample tests",
+   "tests_passed": 2,
+   "tests_total": 2,
+   "error_detail": null
+  },
+  {
+   "kind": "submit",
+   "ts": "2026-11-04T08:54:00.000Z",
+   "verdict": "Runtime Error",
+   "tests_passed": 62,
+   "tests_total": 69,
+   "error_detail": "TypeError: '<' not supported between instances of 'dict' and 'dict'\n    letters.sort()\nLine 10 in reorderLogFiles (Solution.py)\nLast executed input: logs = [\"g1 act car\",\"a8 act car\",\"zo4 4 7\",\"b2 act car\"]",
+   "source": "capture_submit"
+  }
+ ],
+ "submit_capture_reliable": true
+}

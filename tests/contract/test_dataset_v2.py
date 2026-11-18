@@ -15,7 +15,7 @@ REPO = Path(__file__).resolve().parents[2]
 DATA = REPO / "evals" / "data"
 DIGESTS = json.loads((DATA / "v1_case_digests.json").read_text())
 WANT = {("timeline", "dev"): "dev-v5", ("failure", "dev"): "dev-v5", ("algorithm", "dev"): "dev-v3",
-        ("timeline", "test"): "test-v3", ("failure", "test"): "test-v3", ("algorithm", "test"): "test-v3"}
+        ("timeline", "test"): "test-v4", ("failure", "test"): "test-v4", ("algorithm", "test"): "test-v4"}   # test-v4: T-052
 # T-050 (rule 2, 2026-11-17): v1 test sessions the human unsealed; they moved to dev with their labels.
 # Every other v1 case must still be byte-for-byte where it was.
 MOVED_V1 = {"evals/data/sessions/synthetic/syn-009.json", "evals/data/sessions/synthetic/syn-013.json",

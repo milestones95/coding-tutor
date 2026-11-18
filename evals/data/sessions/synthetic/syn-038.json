@@ -1,0 +1,89 @@
+{
+ "session_id": "syn-038",
+ "problem": {
+  "slug": "lowest-common-ancestor-of-a-binary-search-tree",
+  "title": "Lowest Common Ancestor of a Binary Search Tree",
+  "difficulty": "Medium",
+  "tags": [
+   "tree",
+   "depth-first-search",
+   "binary-search-tree",
+   "binary-tree",
+   "binary-lifting",
+   "lowest-common-ancestor"
+  ],
+  "description": null
+ },
+ "snapshots": [
+  {
+   "ts": "2026-11-10T18:20:00.000Z",
+   "code": "# Definition for a binary tree node.\n# class TreeNode:\n#     def __init__(self, x):\n#         self.val = x\n#         self.left = None\n#         self.right = None\n\nclass Solution:\n    def lowestCommonAncestor(self, root: 'TreeNode', p: 'TreeNode', q: 'TreeNode') -> 'TreeNode':\n        nodes = []\n\n        def inorder(node):\n            if not node:\n                return\n            inorder(node.left)\n            nodes.append(node)\n            inorder(node.right)\n",
+   "language": "python3"
+  },
+  {
+   "ts": "2026-11-10T18:25:00.000Z",
+   "code": "# Definition for a binary tree node.\n# class TreeNode:\n#     def __init__(self, x):\n#         self.val = x\n#         self.left = None\n#         self.right = None\n\nclass Solution:\n    def lowestCommonAncestor(self, root: 'TreeNode', p: 'TreeNode', q: 'TreeNode') -> 'TreeNode':\n        nodes = []\n\n        def inorder(node):\n            if not node:\n                return\n            inorder(node.left)\n            nodes.append(node)\n            inorder(node.right)\n\n        inorder(root)\n        lo, hi = min(p.val, q.val), max(p.val, q.val)\n        for node in nodes:\n            if lo < node.val < hi:\n                return node\n",
+   "language": "python3"
+  },
+  {
+   "ts": "2026-11-10T18:28:00.000Z",
+   "code": "# Definition for a binary tree node.\n# class TreeNode:\n#     def __init__(self, x):\n#         self.val = x\n#         self.left = None\n#         self.right = None\n\nclass Solution:\n    def lowestCommonAncestor(self, root: 'TreeNode', p: 'TreeNode', q: 'TreeNode') -> 'TreeNode':\n        nodes = []\n\n        def inorder(node):\n            if not node:\n                return\n            inorder(node.left)\n            nodes.append(node)\n            inorder(node.right)\n\n        inorder(root)\n        lo, hi = min(p.val, q.val), max(p.val, q.val)\n        for node in nodes:\n            if lo <= node.val <= hi:\n                return node\n",
+   "language": "python3"
+  },
+  {
+   "ts": "2026-11-10T18:31:00.000Z",
+   "code": "# Definition for a binary tree node.\n# class TreeNode:\n#     def __init__(self, x):\n#         self.val = x\n#         self.left = None\n#         self.right = None\n\nclass Solution:\n    def lowestCommonAncestor(self, root: 'TreeNode', p: 'TreeNode', q: 'TreeNode') -> 'TreeNode':\n        node = root\n        while node:\n            if p.val < node.val and q.val < node.val:\n                parent, node = node, node.left\n            elif p.val > node.val and q.val > node.val:\n                parent, node = node, node.right\n",
+   "language": "python3"
+  },
+  {
+   "ts": "2026-11-10T18:34:00.000Z",
+   "code": "# Definition for a binary tree node.\n# class TreeNode:\n#     def __init__(self, x):\n#         self.val = x\n#         self.left = None\n#         self.right = None\n\nclass Solution:\n    def lowestCommonAncestor(self, root: 'TreeNode', p: 'TreeNode', q: 'TreeNode') -> 'TreeNode':\n        node = root\n        while node:\n            if p.val < node.val and q.val < node.val:\n                parent, node = node, node.left\n            elif p.val > node.val and q.val > node.val:\n                parent, node = node, node.right\n            else:\n                break\n        return parent\n",
+   "language": "python3"
+  },
+  {
+   "ts": "2026-11-10T18:40:00.000Z",
+   "code": "# Definition for a binary tree node.\n# class TreeNode:\n#     def __init__(self, x):\n#         self.val = x\n#         self.left = None\n#         self.right = None\n\nclass Solution:\n    def lowestCommonAncestor(self, root: 'TreeNode', p: 'TreeNode', q: 'TreeNode') -> 'TreeNode':\n        node = root\n        parent = root\n        while node:\n            if p.val < node.val and q.val < node.val:\n                parent, node = node, node.left\n            elif p.val > node.val and q.val > node.val:\n                parent, node = node, node.right\n            else:\n                break\n        return parent\n",
+   "language": "python3"
+  },
+  {
+   "ts": "2026-11-10T18:45:00.000Z",
+   "code": "# Definition for a binary tree node.\n# class TreeNode:\n#     def __init__(self, x):\n#         self.val = x\n#         self.left = None\n#         self.right = None\n\nclass Solution:\n    def lowestCommonAncestor(self, root: 'TreeNode', p: 'TreeNode', q: 'TreeNode') -> 'TreeNode':\n        node = root\n        parent = root\n        while node:\n            if p.val < node.val and q.val < node.val:\n                parent, node = node, node.left\n            elif p.val > node.val and q.val > node.val:\n                parent, node = node, node.right\n            else:\n                break\n        print(node.val, parent.val)\n        return parent\n",
+   "language": "python3"
+  }
+ ],
+ "events": [
+  {
+   "kind": "run",
+   "ts": "2026-11-10T18:26:00.000Z",
+   "status": "Wrong Answer (sample tests)",
+   "tests_passed": 0,
+   "tests_total": 3,
+   "error_detail": "Output: 3\nExpected: 6"
+  },
+  {
+   "kind": "run",
+   "ts": "2026-11-10T18:29:00.000Z",
+   "status": "Wrong Answer (sample tests)",
+   "tests_passed": 0,
+   "tests_total": 3,
+   "error_detail": "Output: 2\nExpected: 6"
+  },
+  {
+   "kind": "run",
+   "ts": "2026-11-10T18:35:00.000Z",
+   "status": "Runtime Error",
+   "tests_passed": null,
+   "tests_total": 3,
+   "error_detail": "UnboundLocalError: cannot access local variable 'parent' where it is not associated with a value\n    return parent\nLine 18 in lowestCommonAncestor (Solution.py)\nLast executed input: root = [6,2,8,0,4,7,9,null,null,3,5], p = 2, q = 8"
+  },
+  {
+   "kind": "run",
+   "ts": "2026-11-10T18:41:00.000Z",
+   "status": "Wrong Answer (sample tests)",
+   "tests_passed": 1,
+   "tests_total": 3,
+   "error_detail": "Output: 6\nExpected: 2"
+  }
+ ],
+ "submit_capture_reliable": true
+}

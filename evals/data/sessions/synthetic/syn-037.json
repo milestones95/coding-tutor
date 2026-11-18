@@ -1,0 +1,80 @@
+{
+ "session_id": "syn-037",
+ "problem": {
+  "slug": "longest-absolute-file-path",
+  "title": "Longest Absolute File Path",
+  "difficulty": "Medium",
+  "tags": [
+   "string",
+   "stack",
+   "depth-first-search"
+  ],
+  "description": null
+ },
+ "snapshots": [
+  {
+   "ts": "2026-11-09T21:00:00.000Z",
+   "code": "class Solution:\n    def lengthLongestPath(self, input: str) -> int:\n        stack = [0]\n        for line in input.split(\"\\n\"):\n            depth = line.count(\"\\t\")\n            name = line.lstrip(\"\\t\")\n",
+   "language": "python3"
+  },
+  {
+   "ts": "2026-11-09T21:05:00.000Z",
+   "code": "class Solution:\n    def lengthLongestPath(self, input: str) -> int:\n        stack = [0]\n        deepest = -1\n        best = 0\n        for line in input.split(\"\\n\"):\n            depth = line.count(\"\\t\")\n            name = line.lstrip(\"\\t\")\n            while len(stack) > depth + 1:\n                stack.pop()\n            length = stack[-1] + len(name) + 1\n            if \".\" in name:\n                if depth > deepest:\n                    deepest = depth\n                    best = length\n            else:\n                stack.append(length)\n        return best\n",
+   "language": "python3"
+  },
+  {
+   "ts": "2026-11-09T21:09:00.000Z",
+   "code": "class Solution:\n    def lengthLongestPath(self, input: str) -> int:\n        stack = [0]\n        deepest = -1\n        best = 0\n        for line in input.split(\"\\n\"):\n            depth = line.count(\"\\t\")\n            name = line.lstrip(\"\\t\")\n            while len(stack) > depth + 1:\n                stack.pop()\n            length = stack[-1] + len(name) + 1\n            if \".\" in name:\n                if depth > deepest:\n                    deepest = depth\n                    best = length - 1\n            else:\n                stack.append(length)\n        return best\n",
+   "language": "python3"
+  },
+  {
+   "ts": "2026-11-09T21:15:00.000Z",
+   "code": "class Solution:\n    def lengthLongestPath(self, input: str) -> int:\n        stack = [0]\n        deepest = -1\n        best = 0\n        for line in input.split(\"\\n\"):\n            depth = line.count(\"\\t\")\n            name = line.lstrip(\"\\t\")\n            while len(stack) > depth + 1:\n                stack.pop()\n            length = stack[-1] + len(name) + 1\n            if \".\" in name:\n                if depth > deepest:\n                    deepest = depth\n                    best = length - 1\n                elif depth == deepest:\n                    best = max(best, length - 1)\n            else:\n                stack.append(length)\n        return best\n",
+   "language": "python3"
+  }
+ ],
+ "events": [
+  {
+   "kind": "run",
+   "ts": "2026-11-09T21:06:00.000Z",
+   "status": "Wrong Answer (sample tests)",
+   "tests_passed": 0,
+   "tests_total": 3,
+   "error_detail": "Output: 21\nExpected: 20"
+  },
+  {
+   "kind": "run",
+   "ts": "2026-11-09T21:10:00.000Z",
+   "status": "Passed sample tests",
+   "tests_passed": 3,
+   "tests_total": 3,
+   "error_detail": null
+  },
+  {
+   "kind": "run",
+   "ts": "2026-11-09T21:16:00.000Z",
+   "status": "Passed sample tests",
+   "tests_passed": 3,
+   "tests_total": 3,
+   "error_detail": null
+  },
+  {
+   "kind": "run",
+   "ts": "2026-11-09T21:19:00.000Z",
+   "status": "Passed sample tests",
+   "tests_passed": 3,
+   "tests_total": 3,
+   "error_detail": null
+  },
+  {
+   "kind": "submit",
+   "ts": "2026-11-09T21:22:00.000Z",
+   "verdict": "Wrong Answer",
+   "tests_passed": 19,
+   "tests_total": 26,
+   "error_detail": "Input: \"a\\n\\taa\\n\\t\\taaa\\n\\t\\t\\tfile1.txt\\naaaaaaaaaaaaaaaaaaaaa\\n\\tsth.png\"\nOutput: 18\nExpected: 29",
+   "source": "capture_submit"
+  }
+ ],
+ "submit_capture_reliable": true
+}

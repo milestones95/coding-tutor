@@ -1,0 +1,108 @@
+{
+ "session_id": "syn-033",
+ "problem": {
+  "slug": "sliding-window-median",
+  "title": "Sliding Window Median",
+  "difficulty": "Hard",
+  "tags": [
+   "array",
+   "hash-table",
+   "sliding-window",
+   "heap-priority-queue",
+   "treap"
+  ],
+  "description": null
+ },
+ "snapshots": [
+  {
+   "ts": "2026-11-05T20:05:00.000Z",
+   "code": "class Solution:\n    def medianSlidingWindow(self, nums: List[int], k: int) -> List[float]:\n        res = []\n        for i in range(len(nums) - k + 1):\n            w = sorted(nums[i:i + k])\n",
+   "language": "python3"
+  },
+  {
+   "ts": "2026-11-05T20:09:00.000Z",
+   "code": "class Solution:\n    def medianSlidingWindow(self, nums: List[int], k: int) -> List[float]:\n        res = []\n        for i in range(len(nums) - k + 1):\n            w = sorted(nums[i:i + k])\n            if k % 2:\n                res.append(float(w[k // 2]))\n            else:\n                res.append((w[k // 2 - 1] + w[k // 2]) / 2)\n        return res\n",
+   "language": "python3"
+  },
+  {
+   "ts": "2026-11-05T20:19:00.000Z",
+   "code": "class Solution:\n    def medianSlidingWindow(self, nums: List[int], k: int) -> List[float]:\n        window = sorted(nums[:k])\n        res = []\n        for i in range(k, len(nums)):\n",
+   "language": "python3"
+  },
+  {
+   "ts": "2026-11-05T20:22:00.000Z",
+   "code": "class Solution:\n    def medianSlidingWindow(self, nums: List[int], k: int) -> List[float]:\n        window = sorted(nums[:k])\n        res = []\n        for i in range(k, len(nums)):\n            if k % 2:\n                res.append(float(window[k // 2]))\n            else:\n                res.append(float((window[k // 2 - 1] + window[k // 2]) // 2))\n            window.remove(nums[i])\n            bisect.insort(window, nums[i])\n        return res\n",
+   "language": "python3"
+  },
+  {
+   "ts": "2026-11-05T20:29:00.000Z",
+   "code": "class Solution:\n    def medianSlidingWindow(self, nums: List[int], k: int) -> List[float]:\n        window = sorted(nums[:k])\n        res = []\n        for i in range(k, len(nums)):\n            if k % 2:\n                res.append(float(window[k // 2]))\n            else:\n                res.append(float((window[k // 2 - 1] + window[k // 2]) // 2))\n            window.pop(bisect.bisect_left(window, nums[i - k]))\n            bisect.insort(window, nums[i])\n        return res\n",
+   "language": "python3"
+  },
+  {
+   "ts": "2026-11-05T20:35:00.000Z",
+   "code": "class Solution:\n    def medianSlidingWindow(self, nums: List[int], k: int) -> List[float]:\n        window = sorted(nums[:k])\n        res = []\n        for i in range(k, len(nums) + 1):\n            if k % 2:\n                res.append(float(window[k // 2]))\n            else:\n                res.append(float((window[k // 2 - 1] + window[k // 2]) // 2))\n            if i == len(nums):\n                break\n            window.pop(bisect.bisect_left(window, nums[i - k]))\n            bisect.insort(window, nums[i])\n        return res\n",
+   "language": "python3"
+  }
+ ],
+ "events": [
+  {
+   "kind": "run",
+   "ts": "2026-11-05T20:11:00.000Z",
+   "status": "Passed sample tests",
+   "tests_passed": 2,
+   "tests_total": 2,
+   "error_detail": null
+  },
+  {
+   "kind": "run",
+   "ts": "2026-11-05T20:14:00.000Z",
+   "status": "Time Limit Exceeded",
+   "tests_passed": null,
+   "tests_total": 3,
+   "error_detail": "Last executed input: nums = [custom input: 100000 values], k = 50000"
+  },
+  {
+   "kind": "run",
+   "ts": "2026-11-05T20:24:00.000Z",
+   "status": "Runtime Error",
+   "tests_passed": null,
+   "tests_total": 2,
+   "error_detail": "ValueError: list.remove(x): x not in list\n    window.remove(nums[i])\nLine 10 in medianSlidingWindow (Solution.py)\nLast executed input: nums = [1,3,-1,-3,5,3,6,7], k = 3"
+  },
+  {
+   "kind": "run",
+   "ts": "2026-11-05T20:31:00.000Z",
+   "status": "Wrong Answer (sample tests)",
+   "tests_passed": 0,
+   "tests_total": 2,
+   "error_detail": "Output: [1.00000,-1.00000,-1.00000,3.00000,5.00000]\nExpected: [1.00000,-1.00000,-1.00000,3.00000,5.00000,6.00000]"
+  },
+  {
+   "kind": "run",
+   "ts": "2026-11-05T20:36:00.000Z",
+   "status": "Passed sample tests",
+   "tests_passed": 2,
+   "tests_total": 2,
+   "error_detail": null
+  },
+  {
+   "kind": "run",
+   "ts": "2026-11-05T20:38:00.000Z",
+   "status": "Passed sample tests",
+   "tests_passed": 2,
+   "tests_total": 2,
+   "error_detail": null
+  },
+  {
+   "kind": "submit",
+   "ts": "2026-11-05T20:41:00.000Z",
+   "verdict": "Wrong Answer",
+   "tests_passed": 26,
+   "tests_total": 49,
+   "error_detail": "Input: [1,4,2,3]\n4\nOutput: [2.00000]\nExpected: [2.50000]",
+   "source": "capture_submit"
+  }
+ ],
+ "submit_capture_reliable": true
+}
