@@ -21,11 +21,14 @@ def _session(sid):
     return Session.model_validate(json.loads((SYN / f"{sid}.json").read_text()))
 
 
-def test_rules_cover_exactly_two_statuses():
-    from tutor.fields.failure import RULES
-    from tutor.models import Status
+def test_rules_cover_every_status_but_the_three_the_model_decides():
+    # T-047 (D-079): the verdict decides four statuses; WA, RE and OLE go to the model.
+    from tutor.fields.failure import NO_CALL, RULES
+    from tutor.models import FailureType, Status
 
-    assert set(RULES) == {Status.PASSED, Status.FAILED_TOO_SLOW}
+    assert set(Status) - set(RULES) == {Status.FAILED_WRONG_ANSWER, Status.FAILED_RUNTIME_ERROR,
+                                        Status.FAILED_OUTPUT_LIMIT}
+    assert NO_CALL == {FailureType.NONE, FailureType.UNKNOWN} and NO_CALL <= set(RULES.values())
 
 
 def test_predictor_output_shape_for_a_tle(tmp_path):

@@ -1244,3 +1244,15 @@ sessions → `did_not_finish` (rule), no-verdict sessions → `unknown` (rule); 
 other column are kept.
 **Why.** The human chose both at `/test write T-047` ("proceed"). Renumbering keeps the gap rule;
 explaining an unfinished session is the part of did_not_finish a model can add (rule 1).
+
+## D-082 · Failure field v2: two output forms and an `$answer` prompt variable · 2026-11-19 · human
+**Decision.** The failure field has two output forms. `FailureLLMOutput` `{failure_type, explanation}`
+allows only `wrong_approach` / `implementation_bug` and is used for Wrong Answer, Runtime Error and
+Output Limit. `FailureExplanationOutput` `{explanation}` is used for `too_slow` and `did_not_finish`,
+whose type the rule already fixed. Prompt `failure/v2` gains a variable, `$answer`, which code fills
+with the JSON shape for that form; `variables()` fills it only for a prompt that declares it, so v1
+still runs unchanged.
+**Why.** With one form limited to the two types, a too-slow or unfinished session's call would force
+the model to choose a type that is then thrown away, which can pull the explanation toward the wrong
+story. Not chosen: a nullable `failure_type` in one form, because an empty type on a Wrong Answer would
+pass schema validation and need a hand-written second retry. The human chose this at `/build T-047`.

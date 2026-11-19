@@ -313,6 +313,13 @@ Rules:
   `PRAGMA foreign_keys = ON`. A new label is now one `INSERT INTO algorithm_labels` in a migration.
   `tests/contract/test_label_lists.py` keeps the enum, the pinned algorithm prompt, these rows and
   the eval checkers identical.
+- **`0004_failure_types_v2.sql`** (D-079, D-081) rebuilds `session_analysis` with the v2
+  `failure_type` CHECK: `'wrong_approach','implementation_bug','too_slow','did_not_finish','unknown','none'`
+  (`'edge_case_missed'` gone, `'unknown'` added). Stored rows are remapped by the session's status:
+  `edge_case_missed` → `implementation_bug`; any type on a `not_submitted` session → `did_not_finish`
+  and on an `unknown` session → `unknown`, both with source `rule`; NULL stays NULL; every other
+  column is kept. `tests/contract/test_t047_failure_type_lists.py` keeps the enum, this CHECK, the
+  rule table and the model's output form identical. Part 2's scoring migration is `0005` (§17.4).
 - No `CREATE TABLE IF NOT EXISTS` in migrations — a migration that runs twice is a bug.
 - **Rows already stored:** `analysis.db` is derived data; every row can be rebuilt from
   `capture.db` + LLM calls. A migration may therefore transform or rebuild its tables, but
@@ -416,7 +423,9 @@ class SessionAnalysis(BaseModel):
 ```
 
 `Verdict`, `Status`, `StatusSource`, `FailureType`, `AlgorithmLabel` are `StrEnum`s whose
-values are exactly the CHECK lists in §3.2 (`AlgorithmLabel` also has `prefix_sum`, added by migration `0002`, D-044, and `sorting`, added by `0003`, D-070, where the labels become rows of `algorithm_labels`) (`Verdict`: Accepted, Wrong Answer, Time Limit
+values are exactly the CHECK lists in §3.2 (`FailureType` follows `0004_failure_types_v2.sql`, §3.3, D-079:
+`wrong_approach`, `implementation_bug`, `too_slow`, `did_not_finish`, `unknown`, `none`; the verdict decides
+every type but the first two) (`AlgorithmLabel` also has `prefix_sum`, added by migration `0002`, D-044, and `sorting`, added by `0003`, D-070, where the labels become rows of `algorithm_labels`) (`Verdict`: Accepted, Wrong Answer, Time Limit
 Exceeded, Runtime Error, Memory Limit Exceeded, Output Limit Exceeded, Compile Error).
 
 ### 4.3 Status is a fact; human eval labels are what stay hidden
@@ -638,13 +647,15 @@ Adapters translate to and from each SDK's format. The loop (§9) never sees SDK 
 | Field | Decided by |
 |---|---|
 | Problem, time to finish, attempted at, status | Code only (§4.3, §5.1) |
-| Failure type | Rule first: `passed` → `none`; `failed_too_slow` → `too_slow`. Otherwise LLM, with the verdict, tests and error in its input |
-| Failure explanation | LLM, unless status is `passed` (then NULL) |
+| Failure type | Rule first (D-079): `passed` → `none`; `failed_too_slow` → `too_slow`; `not_submitted` → `did_not_finish`; `unknown` → `unknown`. Otherwise (Wrong Answer, Runtime Error, Output Limit) LLM, choosing `wrong_approach` or `implementation_bug`, with the verdict, tests and error in its input |
+| Failure explanation | LLM, unless status is `passed` or `unknown` (then NULL, no call; D-081) |
 | Algorithm type | LLM, from final code (problem tags are given as hints, not answers) |
 | Timeline summary | LLM, from the rendered timeline |
 
-When status is `unknown` or `not_submitted`, the failure-type LLM may choose any type
-except `none`, and is told the outcome is unknown or not submitted.
+Two output forms (D-081): `FailureLLMOutput` `{failure_type, explanation}` with only the two LLM
+types, for the statuses the model decides; `FailureExplanationOutput` `{explanation}` for `too_slow`
+and `did_not_finish`, whose type the rule already fixed, so the model is never asked to choose a type
+that would be thrown away. A `not_submitted` session's prompt says it was not submitted.
 
 ### 6.4 Retries and errors
 
@@ -1383,8 +1394,9 @@ The agent finishes by calling a second tool, `final_answer`. It reads nothing, s
 - On the last step only `FINAL_ANSWER` is offered. No call → `stop_reason = "step_cap"`.
 
 ```python
-FailureKey = Literal["edge_case_missed", "wrong_approach", "too_slow",
-                     "implementation_bug", "did_not_finish", "over_time"]
+# D-079: every failure type, plus over_time. `none` is not a failure and `unknown` has no verdict.
+FailureKey = Literal["wrong_approach", "implementation_bug", "too_slow",
+                     "did_not_finish", "over_time"]
 
 class TopicClaim(BaseModel):
     label: AlgorithmLabel

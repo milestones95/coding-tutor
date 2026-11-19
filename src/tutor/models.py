@@ -53,13 +53,17 @@ class StatusSource(StrEnum):
 
 
 class FailureType(StrEnum):
-    """Why a session failed (eval plan; §3.2 `session_analysis.failure_type` CHECK list)."""
+    """Why a session failed (D-079; the `session_analysis.failure_type` CHECK list from migration 0004).
 
-    EDGE_CASE_MISSED = "edge_case_missed"
+    The verdict decides every type but two (`fields/failure.RULES`); the model chooses only between
+    WRONG_APPROACH and IMPLEMENTATION_BUG. UNKNOWN means no verdict was captured, which is not a failure;
+    a NULL column still means "not analyzed yet"."""
+
     WRONG_APPROACH = "wrong_approach"
-    TOO_SLOW = "too_slow"
     IMPLEMENTATION_BUG = "implementation_bug"
+    TOO_SLOW = "too_slow"
     DID_NOT_FINISH = "did_not_finish"
+    UNKNOWN = "unknown"
     NONE = "none"
 
 
