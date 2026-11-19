@@ -4,7 +4,7 @@
 > only `/test` moves a task to ✅. Every status change gets a dated log line with evidence.
 
 **Last reviewed:** 2026-11-03 (`/pm review`, M1 close)
-**Active milestone:** M2 (planned 2026-11-07)
+**Active milestone:** M5 (planned 2026-11-19)
 **Cost of one full dev eval run:** — *(fill in after the first run)*
 
 Status: ⬜ Not started · 🔄 In progress · ⏸ Blocked (name who/what) · ✅ Done (by `/test` only)
@@ -21,8 +21,8 @@ Size: S (under an hour) · M (one session) · no L — split it
 | M2 | Dataset + eval runner: 28 cases (8 real + 20 synthetic, D-045), split, eval runner (adapter deferred to M7, generator dropped: D-048) | ✅ 2026-11-07 (T-023) | Runner writes a versioned result record for a trivial grader |
 | M3 | Algorithm type, failure reason (status is no longer an LLM field) | ✅ 2026-11-07 (T-028) | Dev baseline recorded per field |
 | M4 | Timeline summary + judge | ✅ 2026-11-08 | Judge agreement ≥ 85% recorded |
-| M5 | Progress Agent + `run_sql` | ⏸ Part 2, after Part 1 (2026-11-03) | One fixture question answered with a logged trajectory |
-| M6 | Part 2 evals | ⏸ Part 2, after Part 1 (2026-11-03) | All five graders produce a baseline |
+| M5 | Fixture DB + Progress Agent + `run_sql` + harness (T-053 – T-060) | 🔄 planned 2026-11-19 | One fixture question answered with a logged trajectory |
+| M6 | Part 2 evals: question set + reference SQL, the 7 graders of §17.7, answer-judge calibration, dev baseline; then Part 2 model comparison (M7's Part 2 half) | ⬜ planned after M5 | All five graders produce a baseline |
 | M7 | Model comparison + test split — **Part 1 only** for now; dataset v2 first (T-038 – T-041) | ✅ 2026-11-19 (T-049) | Comparison table below |
 
 ---
@@ -1270,7 +1270,7 @@ content in any log (counts only).
 
 ---
 
-## Tasks — active milestone: M7 (Part 1): dataset v2, model comparison, first test-split run
+## Tasks — M7 (Part 1) (✅ done 2026-11-19): dataset v2, model comparison, first test-split run
 
 Planned 2026-11-11 (`/pm plan`). Dataset v2 comes first because M7's test score can't measure
 course-correction reporting while the test split holds 0 corrected sessions (T-030), and because
@@ -1484,6 +1484,99 @@ Verdicts: Wrong Answer 4 · Runtime Error 3 · not submitted 1. Difficulty: at l
 
 - 2026-11-19 `/test run milestone` (the human approved in the conversation; `test_approvals.json` holds M7): **✅ PASS.** Run `20261119T130320Z-804fa070`, $1.03, 3 repeats, errors 0, judge v4 read as calibrated by the runner. **Second-generation test split** (types changed after the first M7 run; 8 sessions unsealed and replaced). Aggregates only: failure type, all **1.00** (n=16 cases × 3 = 48; rule 1.00 n=9, LLM 1.00 n=7; real 1.00 n=2, synthetic 1.00 n=14), so every case got its label in all 3 repeats (type consistency 16/16). Explanation checklist **1.00** (n=33 explanations); consistent 1.00, no invented cause 1.00. Gap vs dev (T-048, dev-v6): type 0.00, LLM-decided 0.00, checklist +0.01; the first M7 run's −0.31 LLM-decided gap (failure-v1, test-v2) is gone. Caveat: small samples (LLM-decided n=7, real n=2), so 1.00 here means 7/7, not a ceiling. Test-split log updated. **M7 closed.**
 
+## Tasks — active milestone: M5 (Part 2): fixture DB, `run_sql`, Progress Agent, harness
+
+Planned 2026-11-19 (`/pm plan`), after M7 closed (the Deferred trigger "Part 1's M7 model comparison ✅" is met).
+The design is already settled in architecture §9, §10 and §17 (D-073 – D-078); M5 builds it, M6 grades it.
+**Order:** T-053 (views) first, because the fixture is built through the same migrations and its patterns are
+checked through the views. T-054 and T-055 don't depend on anything else in M5 and can come in either order. Then T-056 → T-057 (fixture),
+T-058 → T-059 (agent), T-060 (checkpoint). **Human work:** approve the fixture's planted rows and texts
+(T-056, T-057), read the checkpoint trajectory (T-060). **Estimated spend:** under $0.50 (T-055 smoke call,
+T-060's one question); no eval runs in M5.
+
+| ID | Task | Owner | Size | Test assets | Status | Traces to |
+|---|---|---|---|---|---|---|
+| T-053 | Migration 0005: scoring rules, time targets, `problem_topics` and `counted_attempts` views | build | M | required | ⬜ | arch §17.4; D-073 – D-075 |
+| T-054 | `run_sql` + read-only connection, every guardrail in code | build | M | required | ⬜ | arch §10; rule 4; eval plan "Tools" |
+| T-055 | `LLMClient.chat()` with tool calls, OpenAI adapter, logged | build | M | required | ⬜ | arch §6.1, §6.2, §6.5; rule 5 |
+| T-056 | Fixture DB: `build_fixture.py`, sessions and planted patterns | test | M | required | ⬜ | arch §17.8; D-078; eval plan "Fixture database" |
+| T-057 | Fixture texts: failure explanations, timeline summaries, gap theme and decoys; fixture frozen | test | M | required | ⬜ | arch §17.7 (judge reads them), §17.8; D-076 |
+| T-058 | Agent prompt v1, `final_answer` tool and claims models, definitions rendered from the DB | build | M | required | ⬜ | arch §7, §17.5, §17.6; D-077 |
+| T-059 | Agent loop + trajectory log | build | M | required | ⬜ | arch §9, §9.1, §17.5; eval plan "Harness" |
+| T-060 | M5 checkpoint: `tutor ask` answers one fixture question with a logged trajectory | build | S | required | ⬜ | M5 checkpoint |
+
+### T-053 · Migration 0005: scoring rules and views
+**Milestone:** M5 · **Size:** M · **Owner:** build · **Test assets:** required · **Traces to:** arch §17.4; D-073 – D-075.
+**Done when:**
+1. `0005_part2_scoring.sql` (+ migrations manifest) applies on a fresh DB and on a version-4 DB, keeping every existing row; its DDL matches §17.4.
+2. `scoring_rules` and `time_targets` hold §17.4's values.
+3. `counted_attempts` is right on hand-built sessions: same-day retry, retry on day 13 vs day 14, a chain of daily retries (one window), an `unknown` cold attempt (`scorable = 0`), passed over target (`solved = 1`, `passed_in_time = 0`), `is_latest` on the last window only.
+4. `problem_topics` uses passed sessions' labels when the problem ever passed, otherwise all its labels; a two-label problem counts in both.
+**Not included:** the fixture (T-056); anything that queries the views for an answer (the agent).
+
+### T-054 · `run_sql` and the read-only connection
+**Milestone:** M5 · **Size:** M · **Owner:** build · **Test assets:** required · **Traces to:** arch §10; rule 4.
+**Done when:**
+1. Contract tests pass for each §10 guardrail, enforced by the connection or authorizer, not by string matching: INSERT, UPDATE, DELETE, DROP, ATTACH and PRAGMA writes refused as `not_allowed`; a slow query stopped at 5 s as `timeout`; 1,000 rows return 200 with `truncated`; multi-statement and empty queries return errors; `open_readonly` refuses a path that isn't the analysis or fixture DB.
+2. `run_sql` never raises: every failure is a `SqlResult` with an error.
+3. `as_message()` matches §10's five formats.
+**Not included:** the agent loop; an MCP adapter (D-010).
+
+### T-055 · `LLMClient.chat()` with tool calls
+**Milestone:** M5 · **Size:** M · **Owner:** build · **Test assets:** required · **Traces to:** arch §6.1, §6.2, §6.5; rule 5.
+**Done when:**
+1. `chat()` matches §6.1's signature and returns `ChatResult` with text and/or tool calls.
+2. The OpenAI adapter translates `Message` (incl. `tool_calls`, `tool_call_id`, `is_error`) and `ToolSpec` both ways; `tool_choice="none"` offers no tool. Checked with scripted responses, no network.
+3. Every chat call is logged like `structured()`: run id, purpose, model, prompt version, tokens, cost, latency.
+4. No SDK import outside `tutor/llm/` (the existing contract test still passes).
+5. One live smoke call with a tool returns a parsed tool call (cost recorded).
+**Not included:** Anthropic and Gemini `chat()` (Part 2 model comparison, after M6); the loop (T-059).
+
+### T-056 · Fixture DB: sessions and planted patterns
+**Milestone:** M5 · **Size:** M · **Owner:** test · **Test assets:** required (this task's output is the asset) · **Depends on:** T-053 · **Traces to:** arch §17.8; D-078; eval plan "Fixture database".
+**Done when:**
+1. `evals/fixtures/build_fixture.py` is seeded and builds `progress.db` through the real migrations, as of a fixed `as_of` in `fixture.json`; rebuilt twice gives byte-identical rows.
+2. Each of §17.8's 10 patterns is one commented block in the script.
+3. A check per pattern, run through the T-053 views, gives the pattern's expected verdict (e.g. DP → struggle, heaps → strength, the tied topics both at 3rd).
+4. **The human approves the planted rows and expected verdicts in the log** before anything is frozen.
+**Not included:** explanation and summary texts (T-057); questions, reference SQL and expected answers (M6).
+
+### T-057 · Fixture texts and freeze
+**Milestone:** M5 · **Size:** M · **Owner:** test · **Test assets:** required · **Depends on:** T-056 · **Traces to:** arch §17.7, §17.8; D-076.
+**Done when:**
+1. Every failed or over-time fixture session has a `failure_explanation`, and every session has a `timeline_summary`, consistent with its planted failure type.
+2. The recurring gap theme appears in 3 failed DP sessions, and each decoy in only one.
+3. **The human approves the texts in the log.**
+4. Fixture and `fixture.json` hashes are committed; the frozen-expectations contract test checks them.
+**Not included:** the answer judge or its calibration (M6).
+
+### T-058 · Agent prompt v1, `final_answer` and definitions
+**Milestone:** M5 · **Size:** M · **Owner:** build · **Test assets:** required · **Depends on:** T-053 · **Traces to:** arch §7, §17.5, §17.6; D-077; rules 6, 9.
+**Done when:**
+1. The §17.5 models (`FinalAnswer`, `TopicClaim`, `ProblemClaim`, `GapClaim`, `Theme`, `FailureKey`) exist, and `FINAL_ANSWER`'s parameters are generated from `FinalAnswer`'s schema.
+2. `prompts/agent/v1.md` (+ manifest, pinned) fills `$schema` from the DB, `$definitions` from `scoring_rules` + `time_targets` (changing a row changes the text), and "Today is YYYY-MM-DD." from `agent.today`.
+3. The prompt states the guardrails but nothing depends on it to enforce them, and it names no fixture problem or planted pattern (rule 9).
+4. No human label reaches the prompt (the verdict-isolation contract test covers the agent prompt).
+**Not included:** the loop (T-059).
+
+### T-059 · Agent loop and trajectory log
+**Milestone:** M5 · **Size:** M · **Owner:** build · **Test assets:** required · **Depends on:** T-054, T-055, T-058 · **Traces to:** arch §9, §9.1, §17.5; eval plan "Harness".
+**Done when** (scripted adapter, no network):
+1. A valid `final_answer` ends the run `answered`; invalid arguments come back as `ERROR (invalid_answer)` and the loop continues.
+2. A SQL error goes back as a tool message, never an exception; a provider error ends the run `error`.
+3. A text-only reply gets "Finish by calling final_answer." and uses a step; on step 10 only `FINAL_ANSWER` is offered; no call → `step_cap`.
+4. The trajectory file has §9.1's events in order, with full rows in each `tool_result`.
+5. The loop is one file.
+**Not included:** graders (M6); `tutor ask` (T-060).
+
+### T-060 · M5 checkpoint: one fixture question end to end
+**Milestone:** M5 · **Size:** S · **Owner:** build · **Test assets:** required · **Depends on:** T-056, T-057, T-059 · **Traces to:** M5 checkpoint.
+**Done when:**
+1. `tutor ask "<question>" --db fixture` runs with `agent.today` from `fixture.json`, against the fixture through `open_readonly`.
+2. With openai:gpt-5.5, one fixture question ends `answered` with a valid `FinalAnswer`, and the trajectory is in `logs/trajectories/`.
+3. The run's cost, steps and latency are recorded here, and **the human reads the trajectory and confirms it in the log**.
+**Not included:** whether the answer is *right* (M6's graders); `tutor ask` against the real `analysis.db`.
+
 ## Eval baselines (dev)
 
 Every number names its versions. Noise band = spread across 3 runs of the same version.
@@ -1557,7 +1650,6 @@ Every item has a trigger: the condition that would make it worth doing.
 | Running code via LeetCode API | Out of scope; verdict already comes from capture | — |
 | Per-session planning / coding / debugging minutes | Open question in eval plan | After M6, if aggregate questions fail for lack of data |
 | Dashboard / UI | Out of scope (UI polish) | Never, for this project's goal |
-| Part 2: Progress Agent, `run_sql`, fixture DB, Part 2 evals (M5, M6, Part 2 half of M7) | Human, 2026-11-03: Part 1 first | Part 1's M7 model comparison ✅ |
 | Sonnet 5.5 judges (needs `_is_calibrated` to match the judge's model first, then calibration on the 20-item sets, then re-grading saved outputs ≈ $1–2) | The human, 2026-11-15: not now; judges stay on gpt-5.5 | A judge-bias question the gpt-5.5 judges can't answer, e.g. a Claude model chosen as the default
 | `tutor prompts lock` (write manifest entries by command) | M3 adds only two prompts; the contract test catches any wrong hash (re-checked 2026-11-07, D-053) | A hand-entered hash causes a wrong commit, or more than 5 prompt versions exist |
 | Rule-based stuck periods in the condenser (eval plan 2026-11-03) | Rule B never fired on 26 real sessions; rule A only with a loose "same status" match (D-026) | Real sessions show long no-edit stretches, or the timeline eval misses struggles the summary can't see |
@@ -1610,3 +1702,4 @@ Every item has a trigger: the condition that would make it worth doing.
 | 2026-11-17 | — | — | T-046 – T-049 | `/pm idea` failure types v2 (the human): **Add** to M7 (D-079). Part 2 waits on it, since §17.5 uses failure types. Displaces: M5's start, and the on-track-field idea queued behind M7. |
 | 2026-11-17 | — | — | T-050 – T-052 | `/pm` re-plan after the human unsealed 8 test sessions (rule 2). Order: T-050 move → T-046 labels + judge v3 → T-047 code → T-048 dev baseline → T-051 / T-052 replacements → T-049 test run. Not chosen: closing M7 after T-048 with the replacements deferred — test would hold no LLM-decided failure case, and the human keeps dataset quality ahead of early numbers. **Scope health:** 7 tasks added since 2026-11-15 (T-046 – T-052) against 3 completed (T-043 – T-045); additions are outpacing completions. Every addition traces to D-079 or rule 2, but M7 is now ~8 tasks from closing and Part 2 waits behind it. |
 | 2026-11-17 | — | — | — | `/pm`: replacement plan fixed with the human. Synthetic, mix set before drafting (bug edge-flavored 2, bug plain 2, wrong approach 3, did not finish 1; WA 4 · RE 3 · not submitted 1), problems drawn by seeded rule, T-051/T-052 before T-047/T-048, T-049 labelled second-generation. Real sessions considered and not chosen (the human): slower, and the mix can't be controlled. Order: T-050 → T-046 → T-051 → T-052 → T-047 → T-048 → T-049. |
+| 2026-11-19 | T-048, T-049; **M7 ✅** | — | T-053 – T-060 | `/pm plan` M5 (Part 2). The Deferred trigger was met when M7 closed, so the Part 2 row left Deferred. 8 tasks, every one traced to arch §9, §10, §17 or D-073 – D-078: views → `run_sql` and `chat()` → fixture rows → fixture texts and freeze → prompt and `final_answer` → loop → checkpoint. M6 stays one line (question set, the 7 graders, judge calibration, baseline). **Not planned:** Anthropic and Gemini `chat()` (Part 2 model comparison, after M6); an MCP adapter (D-010); filling the real `analysis.db` and excluding the 10 live check sessions from 2026-11-18 (only needed when the agent runs on real history); the Part 1 on-track field (still needs `/pm idea`). Open for the human: the fixture's `as_of` (architecture proposes 2026-12-01). |
