@@ -14,8 +14,9 @@ from pathlib import Path
 REPO = Path(__file__).resolve().parents[2]
 DATA = REPO / "evals" / "data"
 DIGESTS = json.loads((DATA / "v1_case_digests.json").read_text())
-WANT = {("timeline", "dev"): "dev-v5", ("failure", "dev"): "dev-v5", ("algorithm", "dev"): "dev-v3",
-        ("timeline", "test"): "test-v4", ("failure", "test"): "test-v4", ("algorithm", "test"): "test-v4"}   # test-v4: T-052
+WANT = {("timeline", "dev"): "dev-v5", ("failure", "dev"): "dev-v6", ("algorithm", "dev"): "dev-v3",
+        ("timeline", "test"): "test-v4", ("failure", "test"): "test-v5", ("algorithm", "test"): "test-v4"}
+# test-v4: T-052. failure dev-v6 / test-v5: T-047 tags not-submitted cases rule_decided (D-079, D-081).
 # T-050 (rule 2, 2026-11-17): v1 test sessions the human unsealed; they moved to dev with their labels.
 # Every other v1 case must still be byte-for-byte where it was.
 MOVED_V1 = {"evals/data/sessions/synthetic/syn-009.json", "evals/data/sessions/synthetic/syn-013.json",
@@ -33,11 +34,16 @@ PREIMAGES = {"implementation_bug": ["edge_case_missed"],
 
 
 def _remapped_from_v1(row, h):
-    """True when `row` equals its frozen v1 row except for a failure label D-079 remapped."""
+    """True when `row` equals its frozen v1 row except for a failure label D-079 remapped, and (T-047) the
+    `rule_decided` tag a did_not_finish case gained when the rule table took over not-submitted sessions."""
     ft = row["expected"].get("failure_type")
-    for old in PREIMAGES.get(ft, []):
-        if _digest({**row, "expected": {**row["expected"], "failure_type": old}}) == h:
-            return True
+    variants = [row]
+    if ft == "did_not_finish" and "rule_decided" in row["tags"]:
+        variants.append({**row, "tags": [t for t in row["tags"] if t != "rule_decided"]})
+    for v in variants:
+        for old in [ft] + PREIMAGES.get(ft, []):
+            if _digest({**v, "expected": {**v["expected"], "failure_type": old}}) == h:
+                return True
     return False
 
 

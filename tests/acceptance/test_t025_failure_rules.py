@@ -13,6 +13,9 @@ Tester-owned (`/test write T-025`, 2026-11-07). Interfaces (D-055):
         for the failure suite. The decider comes from the CASE (tag "rule_decided"), not from
         the output, so an LLM that wrongly claims "rule" can't move its own number.
         summary_line shows "rule X (n=..), llm Y (n=..)".
+
+T-047 (2026-11-18, `/test write`; D-079): the enum loses edge_case_missed and gains unknown, and the rule
+table also decides not_submitted → did_not_finish and unknown → unknown. Sections 1 and 2 follow it.
 """
 
 import json
@@ -34,8 +37,8 @@ sys.path.insert(0, str(REPO))
 def test_failure_type_values_equal_the_schema_check_list():
     from tutor.models import FailureType
 
-    assert {f.value for f in FailureType} == {"edge_case_missed", "wrong_approach", "too_slow",
-                                             "implementation_bug", "did_not_finish", "none"}
+    assert {f.value for f in FailureType} == {"wrong_approach", "too_slow", "implementation_bug",
+                                             "did_not_finish", "unknown", "none"}   # T-047
 
 
 # ---------------------------------------------------------------- 2. the rules
@@ -44,9 +47,9 @@ def test_failure_type_values_equal_the_schema_check_list():
 @pytest.mark.parametrize("status,expected", [
     ("passed", "none"), ("failed_too_slow", "too_slow"),
     ("failed_wrong_answer", None), ("failed_runtime_error", None), ("failed_output_limit", None),
-    ("not_submitted", None), ("unknown", None),
+    ("not_submitted", "did_not_finish"), ("unknown", "unknown"),   # T-047 (D-079)
 ])
-def test_only_passed_and_too_slow_are_decided_by_rule(status, expected):
+def test_the_verdict_decides_all_but_wrong_answer_runtime_error_and_output_limit(status, expected):
     from tutor.fields.failure import failure_rule
     from tutor.models import Status
 

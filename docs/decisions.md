@@ -1229,3 +1229,18 @@ cause with an unseen detail scores 0.5, not 0.
 **Caveat.** As with v2 (D-067), v4 was written after seeing the miss and measured on the same 20
 items, all 4 misses from one session. Three runs show it is stable, not that it generalises; T-049's
 second-generation test run is the first check on unseen explanations.
+
+## D-081 · Failure types v2 in code: migration 0004, and which rule types still get an explanation · 2026-11-18 · human
+**Decision.** (1) T-047's migration is `0004`, not `0005`: only 0001 – 0003 exist and `migrate.py`
+refuses a gap; Part 2's scoring migration (§17.4) becomes `0005`. (2) The verdict decides four types
+with no LLM choice (D-079). `none` (Accepted) and `unknown` (no verdict) make no call and store no
+explanation; with no verdict there is nothing known to explain. `too_slow` and `did_not_finish` keep
+one call, for the explanation only, so a "why it didn't finish" still exists for the judge to grade.
+The model's type answer, if any, is ignored for them. (3) Not-submitted failure cases are tagged
+`rule_decided`, so `by_decider` follows the code: failure dev-v6 / test-v5, tags only, no label
+changed (counts: dev 3, test 1 moved from LLM-decided to rule-decided; LLM-decided dev 17 → 14,
+test 8 → 7). (4) Stored rows: 0004 remaps `edge_case_missed` → `implementation_bug`, not-submitted
+sessions → `did_not_finish` (rule), no-verdict sessions → `unknown` (rule); explanations and every
+other column are kept.
+**Why.** The human chose both at `/test write T-047` ("proceed"). Renumbering keeps the gap rule;
+explaining an unfinished session is the part of did_not_finish a model can add (rule 1).

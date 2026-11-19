@@ -78,8 +78,11 @@ def test_every_failure_case_label_is_a_v2_type_and_rule_cases_match_their_rule()
         for c in _lines(path):
             ft = c["expected"]["failure_type"]
             assert ft in FAILURE_TYPES_V2, c["case_id"]
+            # T-047 (D-079): not submitted → did_not_finish is a rule too, so those cases are rule-decided.
             if "rule_decided" in c["tags"]:
-                assert ft in ("none", "too_slow"), c["case_id"]
+                assert ft in ("none", "too_slow", "did_not_finish"), c["case_id"]
+            if ft == "did_not_finish":
+                assert "rule_decided" in c["tags"], c["case_id"]
 
 
 def test_the_spec_checker_uses_the_same_list():

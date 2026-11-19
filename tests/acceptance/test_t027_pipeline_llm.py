@@ -13,6 +13,9 @@ Tester-owned (`/test write T-027`, 2026-11-07). Interfaces (D-057):
     T-031 (2026-11-08, `/test write`): `--llm` also writes the timeline field
     (session_analysis.timeline_summary + a `timeline_summary` provenance row per session), so the
     call and provenance counts below include it.
+    T-047 (2026-11-18, `/test write`; D-079, D-081): a session with no verdict (`unknown`) is decided by rule
+    with no call and no explanation, so s-unknown (B) now stores (unknown, rule, NULL) and makes no failure
+    call; the counts below drop by one.
     Re-running replaces a session's rows (no duplicates). An LLM error in one field of one
     session is logged to pipeline.jsonl as `llm_field_failed` {session_id, field, error}, leaves
     that field NULL / without rows, and the run goes on. A config error (e.g. an unpriced model)
@@ -112,9 +115,9 @@ def test_llm_fields_are_written_for_every_session(env):
     rows = {r["session_id"]: r for r in q(env, "SELECT * FROM session_analysis")}
     assert set(rows) == {A, B, D}
     assert (rows[A]["failure_type"], rows[A]["failure_type_source"], rows[A]["failure_explanation"]) == ("none", "rule", None)
-    for s in (B, D):
-        assert (rows[s]["failure_type"], rows[s]["failure_type_source"]) == ("implementation_bug", "llm")
-        assert rows[s]["failure_explanation"] == "An index is off by one."
+    assert (rows[B]["failure_type"], rows[B]["failure_type_source"], rows[B]["failure_explanation"]) == ("unknown", "rule", None)
+    assert (rows[D]["failure_type"], rows[D]["failure_type_source"]) == ("implementation_bug", "llm")
+    assert rows[D]["failure_explanation"] == "An index is off by one."
     assert all(r["condenser_version"] == "c1" for r in rows.values())
     labels = q(env, "SELECT session_id, label FROM session_algorithms ORDER BY session_id, label")
     assert labels == [{"session_id": s, "label": lab} for s in sorted((A, B, D)) for lab in ("hash_map", "two_pointers")]
@@ -124,13 +127,14 @@ def test_a_passed_session_makes_no_failure_call(env):
     fake = Router()
     _run(env, fake)
     failure_calls = [c for c in fake.calls if "failure_type" in json.dumps(c["schema"])]
-    assert len(failure_calls) == 2 and len(fake.calls) == 8, "3 algorithm + 2 failure (A passed) + 3 timeline calls"
+    assert len(failure_calls) == 1 and len(fake.calls) == 7, \
+        "3 algorithm + 1 failure (A passed, B has no verdict) + 3 timeline calls"
 
 
 def test_provenance_names_prompt_model_run_and_call(env):
     _run(env, Router(), run_id="run-prov")
     prov = q(env, "SELECT * FROM field_provenance ORDER BY session_id, field")
-    assert {(p["session_id"], p["field"]) for p in prov} == {(A, "algorithm"), (B, "algorithm"), (B, "failure"),
+    assert {(p["session_id"], p["field"]) for p in prov} == {(A, "algorithm"), (B, "algorithm"),
                                                             (D, "algorithm"), (D, "failure"),
                                                             (A, "timeline_summary"), (B, "timeline_summary"),
                                                             (D, "timeline_summary")}
@@ -150,7 +154,7 @@ def test_rerunning_replaces_rows_without_duplicates(env):
     assert len(q(env, "SELECT * FROM session_analysis")) == 3
     assert len(q(env, "SELECT * FROM session_algorithms")) == 6
     prov = q(env, "SELECT run_id FROM field_provenance")
-    assert len(prov) == 8 and {p["run_id"] for p in prov} == {"run-2"}
+    assert len(prov) == 7 and {p["run_id"] for p in prov} == {"run-2"}
 
 
 def test_an_llm_error_leaves_that_field_null_and_the_run_goes_on(env):
@@ -161,7 +165,7 @@ def test_an_llm_error_leaves_that_field_null_and_the_run_goes_on(env):
     assert len(q(env, "SELECT * FROM session_algorithms WHERE session_id = ?", D)) == 2, "the other field still lands"
     assert not q(env, "SELECT * FROM field_provenance WHERE session_id = ? AND field = 'failure'", D)
     b = q(env, "SELECT failure_type FROM session_analysis WHERE session_id = ?", B)
-    assert b[0]["failure_type"] == "implementation_bug"
+    assert b[0]["failure_type"] == "unknown"   # T-047: by rule, no call
     events = [json.loads(x) for x in (env / "logs" / "pipeline.jsonl").read_text().splitlines()]
     failed = [e for e in events if e.get("event") == "llm_field_failed"]
     assert len(failed) == 1 and failed[0]["session_id"] == D and failed[0]["field"] == "failure"

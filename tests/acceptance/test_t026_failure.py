@@ -19,6 +19,12 @@
     runner: predictor_named("failure", *, settings, client=None, model=None), output
         {"failure_type", "source", "explanation"}, prompt_versions {"failure": "v1"}, .last_usage
         (None when no call was made).
+
+T-047 (2026-11-18, `/test write`; D-079, D-081) changes what this file pins: the model chooses only
+wrong_approach or implementation_bug (anything else is invalid and retried); not_submitted is
+did_not_finish by rule with one call for the explanation; unknown is decided by rule with no call; prompt
+failure/v2 is pinned. v1 must still exist unchanged (checked in test_t047). Tests below that named
+edge_case_missed or the v1 pin now follow v2; the full v2 behaviour is in test_t047_failure_types_v2_code.py.
 """
 
 import json
@@ -33,7 +39,7 @@ from _llm_fake import FakeAdapter
 REPO = Path(__file__).resolve().parents[2]
 SYN = REPO / "evals" / "data" / "sessions" / "synthetic"
 T0 = datetime(2026, 11, 1, 10, 0, tzinfo=UTC)
-TYPES = ["edge_case_missed", "wrong_approach", "too_slow", "implementation_bug", "did_not_finish"]
+TYPES = ["wrong_approach", "implementation_bug"]   # T-047: the only types the model chooses
 
 
 @pytest.fixture
@@ -100,31 +106,28 @@ def test_too_slow_keeps_the_rule_type_and_takes_only_the_explanation(settings):
 def test_a_wrong_answer_is_decided_by_the_model(settings):
     from tutor.fields.failure import failure
 
-    client, fake = _client(settings, [_ans("edge_case_missed", "Empty input returns the wrong value.")])
+    client, fake = _client(settings, [_ans("implementation_bug", "Empty input returns the wrong value.")])
     r = failure(_session(verdict="Wrong Answer", passed=50, total=52), client=client, settings=settings, run_id="r")
-    assert (r.output.failure_type.value, r.output.source) == ("edge_case_missed", "llm")
+    assert (r.output.failure_type.value, r.output.source) == ("implementation_bug", "llm")
     assert r.output.explanation == "Empty input returns the wrong value."
     assert r.usage.input_tokens == 1000
 
 
-@pytest.mark.parametrize("verdict,reliable", [("Wrong Answer", True), (None, True), (None, False)])
-def test_the_model_may_not_answer_none(settings, verdict, reliable):
+def test_the_model_may_not_answer_none(settings):
     from tutor.fields.failure import failure
 
-    client, fake = _client(settings, [_ans("none"), _ans("did_not_finish")])
-    r = failure(_session(verdict=verdict, reliable=reliable, passed=1, total=5), client=client, settings=settings,
-                run_id="r")
-    assert r.output.failure_type.value == "did_not_finish" and len(fake.calls) == 2
+    client, fake = _client(settings, [_ans("none"), _ans("wrong_approach")])
+    r = failure(_session(verdict="Wrong Answer", passed=1, total=5), client=client, settings=settings, run_id="r")
+    assert r.output.failure_type.value == "wrong_approach" and len(fake.calls) == 2
 
 
-def test_not_submitted_and_unknown_say_so_in_the_prompt(settings):
+def test_not_submitted_says_so_in_the_prompt(settings):
+    # T-047: unknown makes no call any more (test_t047), so only not_submitted's prompt is checked here.
     from tutor.fields.failure import failure
 
-    client, fake = _client(settings, [_ans("did_not_finish"), _ans("did_not_finish")])
+    client, fake = _client(settings, [_ans("implementation_bug")])
     failure(_session(reliable=True), client=client, settings=settings, run_id="r")
-    failure(_session(reliable=False), client=client, settings=settings, run_id="r")
     assert "not submitted" in _sent(fake, 0).lower()
-    assert "unknown" in _sent(fake, 1).lower()
 
 
 # ---------------------------------------------------------------- 2. the input
@@ -148,20 +151,20 @@ def test_the_call_is_logged_with_field_and_prompt_version(settings):
     client, _ = _client(settings, [_ans("wrong_approach")])
     failure(_session(verdict="Wrong Answer", passed=1, total=9), client=client, settings=settings, run_id="r-log")
     row = json.loads((settings.paths.logs / "llm_calls.jsonl").read_text().splitlines()[-1])
-    assert (row["field"], row["prompt_version"], row["run_id"]) == ("failure", "v1", "r-log")
+    assert (row["field"], row["prompt_version"], row["run_id"]) == ("failure", "v2", "r-log")   # T-047 pin
 
 
 # ---------------------------------------------------------------- 3. the prompt file
 
 
-def test_the_prompt_is_versioned_pinned_and_offers_every_non_none_type(settings):
+def test_the_prompt_is_versioned_pinned_and_offers_every_type_the_model_chooses(settings):
     from tutor.prompts import load_prompt
 
-    assert settings.prompts.get("failure") == "v1"
-    p = load_prompt("failure", "v1")
-    assert json.loads((REPO / "prompts" / "manifest.json").read_text()).get("failure/v1.md") == p.sha256
+    assert settings.prompts.get("failure") == "v2"   # T-047
+    p = load_prompt("failure", "v2")
+    assert json.loads((REPO / "prompts" / "manifest.json").read_text()).get("failure/v2.md") == p.sha256
     assert "timeline" in p.variables
-    text = (REPO / "prompts" / "failure" / "v1.md").read_text()
+    text = (REPO / "prompts" / "failure" / "v2.md").read_text()
     assert all(t in text for t in TYPES), "the prompt must offer every type the model may choose"
     slugs = {json.loads(r)["problem"]["slug"] for r in (SYN / "specs.jsonl").read_text().splitlines() if r.strip()}
     assert not [s for s in slugs if s in text], "rule 9: no dataset problem named"
@@ -189,7 +192,7 @@ def root(tmp_path):
     f.parent.mkdir(parents=True)
     rows = [_row(1, "syn-004", "none", ["rule_decided"], ["KEYFACT-SENTINEL-k1"]),
             _row(2, "syn-005", "too_slow", ["rule_decided"], ["KEYFACT-SENTINEL-k2"]),
-            _row(3, "syn-009", "edge_case_missed", [], ["KEYFACT-SENTINEL-k3"])]
+            _row(3, "syn-009", "implementation_bug", [], ["KEYFACT-SENTINEL-k3"])]   # T-047: v2 label
     f.write_text("".join(json.dumps(r) + "\n" for r in rows))
     return tmp_path / "evals"
 
@@ -198,7 +201,7 @@ def test_the_runner_records_both_deciders_versions_and_cost(root, settings, tmp_
     from tutor.evals.runner import predictor_named, run, summary_line
     from tutor.prompts import load_prompt
 
-    client, fake = _client(settings, [_ans("wrong_approach", "Rescans the stack."), _ans("edge_case_missed")])
+    client, fake = _client(settings, [_ans("wrong_approach", "Rescans the stack."), _ans("implementation_bug")])
     pred = predictor_named("failure", settings=settings, client=client)
     # T-037 adds the explanation judge to the failure suite's default graders; this test is about the
     # predictor's record, so it names the type grader explicitly (`/test write` correction, 2026-11-08)
@@ -210,8 +213,8 @@ def test_the_runner_records_both_deciders_versions_and_cost(root, settings, tmp_
               graders=[FailureTypeExact()])
 
     assert len(fake.calls) == 2, "Accepted makes no call"
-    assert rec["prompt_versions"] == {"failure": "v1"}
-    assert rec["prompt_sha256"] == {"failure": load_prompt("failure", "v1").sha256}
+    assert rec["prompt_versions"] == {"failure": "v2"}   # T-047 pin
+    assert rec["prompt_sha256"] == {"failure": load_prompt("failure", "v2").sha256}
     assert (rec["provider"], rec["model"]) == ("openai", "gpt-5.5")
     a = rec["aggregates"]
     assert a["by_decider"]["rule"] == {"accuracy": 1.0, "n": 2} and a["by_decider"]["llm"] == {"accuracy": 1.0, "n": 1}
@@ -221,7 +224,7 @@ def test_the_runner_records_both_deciders_versions_and_cost(root, settings, tmp_
     assert outs["failure-dev-002"]["output"] == {"failure_type": "too_slow", "source": "rule",
                                                  "explanation": "Rescans the stack."}
     assert rec["cost_usd_total"] == pytest.approx(0.04)
-    assert "prompt failure-v1" in summary_line(rec)
+    assert "prompt failure-v2" in summary_line(rec)
 
 
 def test_no_label_or_case_text_reaches_the_model(root, settings, tmp_path):

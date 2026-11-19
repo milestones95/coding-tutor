@@ -1275,14 +1275,14 @@ All counted over problems whose latest cold attempt is inside the lookback and `
 - The agent always states the lookback it used. "Today" is given in the system prompt
   (§17.6).
 
-### 17.4 Migration `0004_part2_scoring.sql`
+### 17.4 Migration `0005_part2_scoring.sql` (renumbered from 0004 by D-081)
 
 Adds two rule tables and two views. Existing rows: untouched. Cost to apply: none (no LLM
 calls, no rebuild). The views read only `sessions`, `problems`, `session_algorithms` and the
 new tables, so they are identical in `analysis.db` and the fixture.
 
 ```sql
--- 0004_part2_scoring.sql (D-073, D-074, D-075)
+-- 0005_part2_scoring.sql (D-073, D-074, D-075; numbered 0005 by D-081)
 -- Existing rows: untouched. Re-running costs nothing. Changing a number is a new migration.
 CREATE TABLE scoring_rules (
   key    TEXT PRIMARY KEY,

@@ -36,7 +36,7 @@ def test_each_is_in_test_in_every_suite_and_nowhere_in_dev():
         test = [r for r in _rows(suite, "test") if r["session"].get("synthetic_path") in PATHS]
         dev = [r for r in _rows(suite, "dev") if r["session"].get("synthetic_path") in PATHS]
         assert len(test) == 8 and not dev, suite
-        assert {r["dataset_version"] for r in test} == {"test-v4"}
+        assert {r["dataset_version"] for r in test} == {"test-v5" if suite == "failure" else "test-v4"}   # T-047
 
 
 def test_the_cases_carry_the_specs_labels():

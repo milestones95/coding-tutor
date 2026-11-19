@@ -28,8 +28,13 @@ TEST_SHARE = 9 / 28   # 19 dev / 9 test (D-045)
 # T-050 (rule 2) moves the 8 unsealed sessions to dev in every suite: dev-v5 / dev-v4 / dev-v3, test-v3.
 # T-046 (D-079) remaps failure labels: failure dev-v5 (no test label changed, so failure test stays test-v3).
 # T-052 (rule 2) adds the 8 replacement test sessions (syn-031 – syn-038) to every suite: test-v4.
-VERSIONS = {("timeline", "dev"): "dev-v5", ("failure", "dev"): "dev-v5", ("algorithm", "dev"): "dev-v3",
-            ("timeline", "test"): "test-v4", ("failure", "test"): "test-v4", ("algorithm", "test"): "test-v4"}
+# T-047 (D-079, D-081) tags not-submitted failure cases `rule_decided` (the rule table now decides them); no label
+# changes: failure dev-v6, failure test-v5.
+VERSIONS = {("timeline", "dev"): "dev-v5", ("failure", "dev"): "dev-v6", ("algorithm", "dev"): "dev-v3",
+            ("timeline", "test"): "test-v4", ("failure", "test"): "test-v5", ("algorithm", "test"): "test-v4"}
+# Statuses whose failure type the verdict alone decides (D-079): Accepted → none, TLE/MLE → too_slow, not
+# submitted → did_not_finish. The fourth rule, no verdict → unknown, has no case in the dataset.
+RULE_STATUSES = ("Accepted", "Time Limit Exceeded", "Memory Limit Exceeded", "not submitted")
 # Test sessions whose failure details the human saw on 2026-11-17 (rule 2: "that case moves to dev and gets a
 # replacement"; T-050). They leave every test file and are appended to dev with the next ids, labels unchanged.
 # Remaining test cases keep their ids, so a test file's ids may skip where a moved case was.
@@ -173,6 +178,8 @@ def main():
                             and remap(old, VERDICT_STATUS[r["status"]]) == want["failure_type"]):
                         raise SystemExit(f"{c['case_id']}: its label changed; that needs its own reason and version")
                     c = {**c, "expected": want}
+                if suite == "failure" and r["status"] in RULE_STATUSES and "rule_decided" not in c["tags"]:
+                    c = {**c, "tags": c["tags"] + ["rule_decided"]}   # the one allowed tag change (T-047)
                 cases.append({**c, "dataset_version": version})
                 have.add(_ref(c["session"]))
             for r in sorted((r for r in rows if where[r["key"]] == sp), key=lambda r: r["key"]):
@@ -181,7 +188,7 @@ def main():
                 if suite == "algorithm" and not r["labels"]["algorithms"]:
                     continue  # no label in the fixed list applies (D-050)
                 tags = (["near_miss"] if r["near_miss"] else []) + (["rule_decided"] if suite == "failure" and r["status"] in
-                        ("Accepted", "Time Limit Exceeded", "Memory Limit Exceeded") else [])
+                        RULE_STATUSES else [])
                 nxt = max((int(c["case_id"].rsplit("-", 1)[1]) for c in cases), default=0) + 1
                 cases.append({"case_id": f"{suite}-{sp}-{nxt:03d}", "suite": suite, "split": sp,
                               "dataset_version": version, "source": r["source"], "session": r["session"],
