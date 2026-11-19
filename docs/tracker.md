@@ -23,7 +23,7 @@ Size: S (under an hour) · M (one session) · no L — split it
 | M4 | Timeline summary + judge | ✅ 2026-11-08 | Judge agreement ≥ 85% recorded |
 | M5 | Progress Agent + `run_sql` | ⏸ Part 2, after Part 1 (2026-11-03) | One fixture question answered with a logged trajectory |
 | M6 | Part 2 evals | ⏸ Part 2, after Part 1 (2026-11-03) | All five graders produce a baseline |
-| M7 | Model comparison + test split — **Part 1 only** for now; dataset v2 first (T-038 – T-041) | 🔄 planned 2026-11-11 | Comparison table below |
+| M7 | Model comparison + test split — **Part 1 only** for now; dataset v2 first (T-038 – T-041) | ✅ 2026-11-19 (T-049) | Comparison table below |
 
 ---
 
@@ -1295,7 +1295,7 @@ T-041 ≈ $7; the comparison and test run are costed when planned (≈ $10–20)
 | T-046 | Failure types v2 labels: remap script (edge case → bug; not submitted → did not finish; no verdict → unknown), dev and test remapped mechanically, new dataset versions, counts-only report | test | S | required | ✅ 2026-11-17 `/test run` (the human confirmed) | D-079; eval plan "Failure types"; rule 10 |
 | T-047 | Failure types v2 code: migration 0004 for the `failure_type` CHECK, enum, rule table, LLM output limited to wrong approach / bug, prompt `failure/v2`, architecture §3.2/§4/§17.5 | build | M | required | ✅ 2026-11-19 | D-079; D-081; D-082; eval plan "Failure types" |
 | T-048 | Dev re-baseline: failure suite on the v2 dataset, gpt-5.5, 3 repeats (≈ $2) | test | S | none | ✅ | D-079; eval plan "measure a baseline" |
-| T-049 | Test split, failure suite only, gpt-5.5, 3 repeats (≈ $1); **runs only with the human's approval** | test | S | none | ⬜ | D-079; eval plan "Run test at milestones"; rule 2 |
+| T-049 | Test split, failure suite only, gpt-5.5, 3 repeats (≈ $1); **runs only with the human's approval** | test | S | none | ✅ | D-079; eval plan "Run test at milestones"; rule 2 |
 
 ### T-038 · Dataset v2 specs
 **Milestone:** M7 · **Size:** M · **Owner:** test · **Traces to:** eval plan "Cover every failure type…; include a few sessions where the first approach was already right"; T-028 finding (cue-free DP / backtracking); T-030 finding (0 corrected sessions in test).
@@ -1482,6 +1482,8 @@ Verdicts: Wrong Answer 4 · Runtime Error 3 · not submitted 1. Difficulty: at l
 **Milestone:** M7 · **Size:** S · **Owner:** test · **Traces to:** D-079; rule 2.
 **Depends on:** T-052 (without the replacements, test has no LLM-decided failure case). **Reported as a second-generation test split:** the failure types changed after the M7 test run and 8 test sessions were unsealed, so this is not a first look at unseen data. **Done when:** with the human's approval in the conversation, the failure suite runs on the rebuilt test split, aggregates only; the Test-split log gets the dev/test pair. Closes M7.
 
+- 2026-11-19 `/test run milestone` (the human approved in the conversation; `test_approvals.json` holds M7): **✅ PASS.** Run `20261119T130320Z-804fa070`, $1.03, 3 repeats, errors 0, judge v4 read as calibrated by the runner. **Second-generation test split** (types changed after the first M7 run; 8 sessions unsealed and replaced). Aggregates only: failure type, all **1.00** (n=16 cases × 3 = 48; rule 1.00 n=9, LLM 1.00 n=7; real 1.00 n=2, synthetic 1.00 n=14), so every case got its label in all 3 repeats (type consistency 16/16). Explanation checklist **1.00** (n=33 explanations); consistent 1.00, no invented cause 1.00. Gap vs dev (T-048, dev-v6): type 0.00, LLM-decided 0.00, checklist +0.01; the first M7 run's −0.31 LLM-decided gap (failure-v1, test-v2) is gone. Caveat: small samples (LLM-decided n=7, real n=2), so 1.00 here means 7/7, not a ceiling. Test-split log updated. **M7 closed.**
+
 ## Eval baselines (dev)
 
 Every number names its versions. Noise band = spread across 3 runs of the same version.
@@ -1527,6 +1529,8 @@ Run only via `/test milestone`. Aggregates only.
 | 2026-11-15 | M7 | failure type, all @ model openai:gpt-5.5, condenser c1, 3 repeats | 0.95 (failure-v1, dev-v3; rule 1.00 n=10, LLM 0.89 n=9) | **0.79** (test-v2; rule 1.00 n=8, **LLM 0.58 n=8**) | **−0.16** (LLM-decided −0.31), outside the ±0.00 band |
 | 2026-11-15 | M7 | failure explanation checklist @ model openai:gpt-5.5, condenser c1, 3 repeats | 0.96 (failure-explanation-judge-v2, calibrated) | **0.98** (consistent 0.97, no invented cause 1.00; n=33) | +0.02 |
 | 2026-11-15 | M7 | timeline checklist @ model openai:gpt-5.5, condenser c1, 3 repeats | 0.98 ±0.03 (timeline-v3, dev-v4, timeline-judge-v1, calibrated) | **0.97** (first approach 0.92, no invented correction 0.88 n=33, ≤ 5 sentences 1.00, others ≥ 0.98) | −0.01, inside the band |
+| 2026-11-19 | M7 (2nd gen, T-049) | failure type, all @ prompt failure-v2, model openai:gpt-5.5, condenser c1, 3 repeats | 1.00 (dev-v6; rule 1.00 n=13, LLM 1.00 n=14) | **1.00** (test-v5; rule 1.00 n=9, LLM 1.00 n=7; real n=2, synthetic n=14) | 0.00, inside the 0.00 band |
+| 2026-11-19 | M7 (2nd gen, T-049) | failure explanation checklist @ prompt failure-v2, model openai:gpt-5.5, condenser c1, judge failure-explanation-judge-v4 (calibrated), 3 repeats | 0.99 ±0.02 (dev-v6) | **1.00** (consistent 1.00, no invented cause 1.00; n=33) | +0.01, inside the band |
 
 M7 test run (T-045): runs 20261116T015552Z-a95d2a9f, 20261116T015659Z-002ff9ab, 20261116T020147Z-8aa36695 at git 603375b (working tree dirty only from the tracker and untracked files outside `src/`, `prompts/`, `evals/`). Cost **$3.73** (0.25 + 1.06 + 2.42). Result records hold aggregates only (`cases` empty in all three, checked by count). **Finding:** failure type on LLM-decided cases drops from 0.89 to 0.58 (n=8, 3 repeats). Per the eval plan this reads as overfit to dev, but n is small and the 4 test-only model-decided failures were written by the human in v2 (T-038), so a harder test mix can't be ruled out; telling the two apart would need the case details, which stay sealed. Algorithm consistency also drops (0.81 vs 1.00). Everything else holds. Next step is `/pm`'s: a general failure-type fix tuned on dev only (rule 9), if the human wants one.
 
