@@ -84,12 +84,14 @@ def test_dw1_0003_exists_and_its_header_says_what_happens_to_existing_rows():
 
 def test_dw1_a_fresh_db_migrates_to_version_3(tmp_path, settings):
     path = tmp_path / "fresh.db"
-    assert migrate(path, settings=settings) == [1, 2, 3]
+    # `/test write T-047` correction, 2026-11-19: 0004 (failure types v2, D-081) follows 0003, so check the
+    # first three applied, not the whole list (as T-042 did for T-008's `[:2]`).
+    assert migrate(path, settings=settings)[:3] == [1, 2, 3]
     assert migrate(path, settings=settings) == []
 
 
 def test_dw1_a_version_2_db_upgrades_and_keeps_every_row(v2_with_rows, settings):
-    assert migrate(v2_with_rows, settings=settings) == [3]
+    assert migrate(v2_with_rows, settings=settings)[:1] == [3]   # `/test write T-047` correction: later ones follow
     rows = sorted(sqlite3.connect(v2_with_rows).execute("SELECT session_id, label FROM session_algorithms"))
     assert rows == [("s1", "hash_map"), ("s1", "two_pointers"), ("s2", "prefix_sum")]
 
