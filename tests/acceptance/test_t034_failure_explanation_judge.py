@@ -168,3 +168,12 @@ def test_the_set_has_misses_to_catch():
 def test_the_calibration_script_knows_this_judge():
     src = (REPO / "evals/calibrate/calibrate_judge.py").read_text()
     assert "failure_explanation" in src and "FailureExplanationJudge" in src
+
+
+def test_the_pinned_judge_reads_as_calibrated():
+    """T-048 (2026-11-19): v4's calibration entry held a note in `decision`, so the runner (which wants exactly
+    "accept") marked a whole dev run's judge "uncalibrated". The pinned judge must read as calibrated."""
+    from evals.graders.failure_explanation_judge import FailureExplanationJudge
+    from tutor.evals.runner import _is_calibrated
+
+    assert _is_calibrated("failure-explanation-judge", FailureExplanationJudge.version, REPO / "evals" / "calibration.json")

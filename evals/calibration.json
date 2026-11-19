@@ -96,7 +96,9 @@
       ],
       "run_id": "20261118T013301Z-974f2897",
       "date": "2026-11-17",
-      "decision": "accept (D-080); 1.00 and 4/4 on 3 of 3 runs (also 20261118T013954Z-fe68a6e7, 20261118T014140Z-774e2314)"
+      "decision": "accept",
+      "note": "(D-080); 1.00 and 4/4 on 3 of 3 runs (also 20261118T013954Z-fe68a6e7, 20261118T014140Z-774e2314)",
+      "decision_fixed": "2026-11-19 T-048: the decision held a note, so the runner (exact 'accept') read v4 as uncalibrated; note moved to `note`"
     }
   ]
 }
