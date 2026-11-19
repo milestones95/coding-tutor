@@ -19,11 +19,21 @@
   },
   {
    "ts": "2026-11-04T08:43:00.000Z",
-   "code": "class Solution:\n    def reorderLogFiles(self, logs: List[str]) -> List[str]:\n        letters, digits = [], []\n        for log in logs:\n            ident, rest = log.split(\" \", 1)\n            if rest[0].isdigit():\n                digits.append(log)\n            else:\n                letters.append(log)\n        letters.sort()\n        return letters + digits\n",
+   "code": "class Solution:\n    def reorderLogFiles(self, logs: list[str]) -> list[str]:\n        letters, digits = [], []\n        for log in logs:\n            ident, rest = log.split(\" \", 1)\n            if rest[0].isdigit():\n                digits.append(log)\n            else:\n                letters.append(log)\n        letters.sort()\n        return letters + digits\n",
    "language": "python3"
   },
   {
-   "ts": "2026-11-04T08:49:00.000Z",
+   "ts": "2026-11-04T08:48:00.000Z",
+   "code": "class Solution:\n    def reorderLogFiles(self, logs: list[str]) -> list[str]:\n        letters, digits = [], []\n        for log in logs:\n            ident, rest = log.split(\" \", 1)\n            if rest[0].isdigit():\n                digits.append(log)\n            else:\n                letters.append(log)\n        letters.sort(key=lambda log: log.split(\" \", 1)[1])\n        return letters + digits\n",
+   "language": "python3"
+  },
+  {
+   "ts": "2026-11-04T08:55:00.000Z",
+   "code": "class Solution:\n    def reorderLogFiles(self, logs: list[str]) -> list[str]:\n        letters, digits = [], []\n        for log in logs:\n            ident, rest = log.split(\" \", 1)\n            if rest[0].isdigit():\n                digits.append(log)\n            else:\n                letters.append((rest, {\"id\": ident, \"log\": log}))\n        letters.sort(key=lambda log: log.split(\" \", 1)[1])\n        return letters + digits\n",
+   "language": "python3"
+  },
+  {
+   "ts": "2026-11-04T08:58:00.000Z",
    "code": "class Solution:\n    def reorderLogFiles(self, logs: list[str]) -> list[str]:\n        letters, digits = [], []\n        for log in logs:\n            ident, rest = log.split(\" \", 1)\n            if rest[0].isdigit():\n                digits.append(log)\n            else:\n                letters.append((rest, {\"id\": ident, \"log\": log}))\n        letters.sort()\n        return [entry[\"log\"] for _, entry in letters] + digits\n",
    "language": "python3"
   }
@@ -39,7 +49,31 @@
   },
   {
    "kind": "run",
-   "ts": "2026-11-04T08:50:00.000Z",
+   "ts": "2026-11-04T08:49:00.000Z",
+   "status": "Passed sample tests",
+   "tests_passed": 2,
+   "tests_total": 2,
+   "error_detail": null
+  },
+  {
+   "kind": "run",
+   "ts": "2026-11-04T08:52:00.000Z",
+   "status": "Passed sample tests",
+   "tests_passed": 3,
+   "tests_total": 3,
+   "error_detail": null
+  },
+  {
+   "kind": "run",
+   "ts": "2026-11-04T08:56:00.000Z",
+   "status": "Runtime Error",
+   "tests_passed": null,
+   "tests_total": 2,
+   "error_detail": "AttributeError: 'tuple' object has no attribute 'split'\n    letters.sort(key=lambda log: log.split(\" \", 1)[1])\nLine 10 in reorderLogFiles (Solution.py)\nLast executed input: logs = [\"dig1 8 1 5 1\",\"let1 art can\",\"dig2 3 6\",\"let2 own kit dig\",\"let3 art zero\"]"
+  },
+  {
+   "kind": "run",
+   "ts": "2026-11-04T08:59:00.000Z",
    "status": "Passed sample tests",
    "tests_passed": 2,
    "tests_total": 2,
@@ -47,7 +81,7 @@
   },
   {
    "kind": "submit",
-   "ts": "2026-11-04T08:54:00.000Z",
+   "ts": "2026-11-04T09:04:00.000Z",
    "verdict": "Runtime Error",
    "tests_passed": 62,
    "tests_total": 69,
