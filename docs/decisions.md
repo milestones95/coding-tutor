@@ -1256,3 +1256,18 @@ still runs unchanged.
 the model to choose a type that is then thrown away, which can pull the explanation toward the wrong
 story. Not chosen: a nullable `failure_type` in one form, because an empty type on a Wrong Answer would
 pass schema validation and need a hand-written second retry. The human chose this at `/build T-047`.
+
+## D-083 · Agent: one tool call per step, and no answer before a successful query · 2026-11-19 · human
+**Decision.** (1) The agent's `chat()` calls ask the provider for **at most one tool call per reply**
+(OpenAI `parallel_tool_calls=false`; Anthropic `disable_parallel_tool_use`). If a reply still holds
+more than one call, the loop runs only the first and answers each other call with
+`ERROR (one_call_per_step): call one tool per step.` (2) The loop rejects a `final_answer` made before
+any `run_sql` has returned OK, with `ERROR (no_query): run at least one query before answering.` The
+rejection uses a step and is logged, so the trajectory grader (M6) still counts it.
+**Why.** One action per step keeps the loop and each trajectory a plain sequence, and removes the
+case of a `final_answer` sent in the same reply as the query it depends on. Every Part 2 question needs
+data, so an answer with no successful query behind it can only be invented; enforcing it in code
+follows rule 4's pattern (guardrails in code, not in the prompt). A query that failed doesn't count.
+**Temporary, by the human's choice:** parallel tool calls are to be turned back on later (Deferred row
+in the tracker). Turning them on = drop the provider flag and the one-call rule; the no-query rule
+stays. Measure with the efficiency grader (steps, cost) on dev before and after.

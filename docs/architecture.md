@@ -922,6 +922,9 @@ for step in 1..max_steps:
 - The whole loop fits in one file and is readable in one sitting (D-009).
 - **Amended 2026-11-15 (D-077):** the run ends with a `final_answer` tool call, not a
   text-only reply; see §17.5 for the changed steps.
+- **Amended 2026-11-19 (D-083):** one tool call per step (the provider flag is off for parallel
+  calls; extra calls in a reply get `ERROR (one_call_per_step)` and are not run), and a
+  `final_answer` before any successful `run_sql` gets `ERROR (no_query)`. See §17.5.
 
 ### 9.1 Trajectory log
 
@@ -1389,6 +1392,11 @@ The agent finishes by calling a second tool, `final_answer`. It reads nothing, s
   `stop_reason = "answered"`; its arguments are the `AgentResult.answer`.
 - Invalid arguments go back as a tool error (`ERROR (invalid_answer): <pydantic message>`),
   like a SQL error.
+- A `final_answer` before any `run_sql` returned OK goes back as
+  `ERROR (no_query): run at least one query before answering.` (D-083).
+- One tool call per step (D-083): `chat()` asks the provider for no parallel calls; if a reply
+  still holds several, only the first runs and each other gets
+  `ERROR (one_call_per_step): call one tool per step.`
 - A text-only reply gets one user message back, "Finish by calling final_answer.", and the
   loop continues (it uses a step; the trajectory grader sees it).
 - On the last step only `FINAL_ANSWER` is offered. No call → `stop_reason = "step_cap"`.

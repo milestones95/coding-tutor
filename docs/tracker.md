@@ -1528,6 +1528,7 @@ T-060's one question); no eval runs in M5.
 1. `chat()` matches §6.1's signature and returns `ChatResult` with text and/or tool calls.
 2. The OpenAI adapter translates `Message` (incl. `tool_calls`, `tool_call_id`, `is_error`) and `ToolSpec` both ways; `tool_choice="none"` offers no tool. Checked with scripted responses, no network.
 3. Every chat call is logged like `structured()`: run id, purpose, model, prompt version, tokens, cost, latency.
+3a. The OpenAI request turns parallel tool calls off (`parallel_tool_calls=false`, D-083).
 4. No SDK import outside `tutor/llm/` (the existing contract test still passes).
 5. One live smoke call with a tool returns a parsed tool call (cost recorded).
 **Not included:** Anthropic and Gemini `chat()` (Part 2 model comparison, after M6); the loop (T-059).
@@ -1565,6 +1566,8 @@ T-060's one question); no eval runs in M5.
 1. A valid `final_answer` ends the run `answered`; invalid arguments come back as `ERROR (invalid_answer)` and the loop continues.
 2. A SQL error goes back as a tool message, never an exception; a provider error ends the run `error`.
 3. A text-only reply gets "Finish by calling final_answer." and uses a step; on step 10 only `FINAL_ANSWER` is offered; no call → `step_cap`.
+3a. **No answer without data (D-083):** a `final_answer` before any `run_sql` returned OK — first step, or after only failed queries — gets `ERROR (no_query)`, uses a step, is logged, and the run continues; a valid answer after one OK query ends it `answered`.
+3b. **One call per step (D-083):** a reply with two tool calls runs only the first; the second gets `ERROR (one_call_per_step)`.
 4. The trajectory file has §9.1's events in order, with full rows in each `tool_result`.
 5. The loop is one file.
 **Not included:** graders (M6); `tutor ask` (T-060).
@@ -1650,6 +1653,7 @@ Every item has a trigger: the condition that would make it worth doing.
 | Running code via LeetCode API | Out of scope; verdict already comes from capture | — |
 | Per-session planning / coding / debugging minutes | Open question in eval plan | After M6, if aggregate questions fail for lack of data |
 | Dashboard / UI | Out of scope (UI polish) | Never, for this project's goal |
+| Parallel tool calls for the agent (turned off by D-083; the human wants them back) | One action per step keeps the first loop and its trajectories simple to read | After M6 has a dev baseline: turn on, re-run the agent suite on dev, compare steps / cost / step-cap hits with the efficiency grader |
 | Sonnet 5.5 judges (needs `_is_calibrated` to match the judge's model first, then calibration on the 20-item sets, then re-grading saved outputs ≈ $1–2) | The human, 2026-11-15: not now; judges stay on gpt-5.5 | A judge-bias question the gpt-5.5 judges can't answer, e.g. a Claude model chosen as the default
 | `tutor prompts lock` (write manifest entries by command) | M3 adds only two prompts; the contract test catches any wrong hash (re-checked 2026-11-07, D-053) | A hand-entered hash causes a wrong commit, or more than 5 prompt versions exist |
 | Rule-based stuck periods in the condenser (eval plan 2026-11-03) | Rule B never fired on 26 real sessions; rule A only with a loose "same status" match (D-026) | Real sessions show long no-edit stretches, or the timeline eval misses struggles the summary can't see |
@@ -1703,3 +1707,4 @@ Every item has a trigger: the condition that would make it worth doing.
 | 2026-11-17 | — | — | T-050 – T-052 | `/pm` re-plan after the human unsealed 8 test sessions (rule 2). Order: T-050 move → T-046 labels + judge v3 → T-047 code → T-048 dev baseline → T-051 / T-052 replacements → T-049 test run. Not chosen: closing M7 after T-048 with the replacements deferred — test would hold no LLM-decided failure case, and the human keeps dataset quality ahead of early numbers. **Scope health:** 7 tasks added since 2026-11-15 (T-046 – T-052) against 3 completed (T-043 – T-045); additions are outpacing completions. Every addition traces to D-079 or rule 2, but M7 is now ~8 tasks from closing and Part 2 waits behind it. |
 | 2026-11-17 | — | — | — | `/pm`: replacement plan fixed with the human. Synthetic, mix set before drafting (bug edge-flavored 2, bug plain 2, wrong approach 3, did not finish 1; WA 4 · RE 3 · not submitted 1), problems drawn by seeded rule, T-051/T-052 before T-047/T-048, T-049 labelled second-generation. Real sessions considered and not chosen (the human): slower, and the mix can't be controlled. Order: T-050 → T-046 → T-051 → T-052 → T-047 → T-048 → T-049. |
 | 2026-11-19 | T-048, T-049; **M7 ✅** | — | T-053 – T-060 | `/pm plan` M5 (Part 2). The Deferred trigger was met when M7 closed, so the Part 2 row left Deferred. 8 tasks, every one traced to arch §9, §10, §17 or D-073 – D-078: views → `run_sql` and `chat()` → fixture rows → fixture texts and freeze → prompt and `final_answer` → loop → checkpoint. M6 stays one line (question set, the 7 graders, judge calibration, baseline). **Not planned:** Anthropic and Gemini `chat()` (Part 2 model comparison, after M6); an MCP adapter (D-010); filling the real `analysis.db` and excluding the 10 live check sessions from 2026-11-18 (only needed when the agent runs on real history); the Part 1 on-track field (still needs `/pm idea`). Open for the human: the fixture's `as_of` (architecture proposes 2026-12-01). |
+| 2026-11-19 | — | — | — | D-083 (the human): agent makes one tool call per step for now (parallel calls Deferred, to come back after M6's baseline), and the loop rejects a `final_answer` before a successful `run_sql`. Added to T-055 (provider flag) and T-059 (two loop checks); architecture §9 / §17.5 amended. |
