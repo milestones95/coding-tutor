@@ -1,0 +1,6 @@
+{
+  "as_of": "2026-12-01",
+  "seed": 20261121,
+  "fixture_version": "fixture-v1",
+  "note": "Part 2 fixture (T-056, D-078). as_of is the agent's 'today' (§17.6). Built by build_fixture.py; never edit progress.db by hand."
+}
