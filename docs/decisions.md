@@ -1281,3 +1281,13 @@ column line and the 200 rows; one row reads `1 row`; NULL reads `NULL`.
 (which refuses the capture DB the same way) instead of reading global config inside a guardrail. A
 truncated result with no rows would hide the data the model asked for. The human chose both at
 `/test write T-054`.
+
+## D-085 · `run_sql` conventions: refusal by error code, `ReadOnlyPathError`, empty-query text · 2026-11-21 · human
+**Decision.** (1) A query is `not_allowed` when SQLite's result code is `SQLITE_AUTH` (the authorizer
+refused it), read from `sqlite_errorcode`, never by matching the message text. (2) A refused path raises
+`ReadOnlyPathError(ValueError)` from `tutor/db/readonly.py`; it is raised in code and never reaches the
+model. (3) The empty-query message is `ERROR (empty_query): the query is empty.`
+**Why.** An error-code check survives SQLite rewording its messages, and text that only looks like a
+refusal (`not authorized` from `load_extension`) isn't classified as one. The human approved all three at
+`/build T-054`.
+
