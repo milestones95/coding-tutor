@@ -2,5 +2,6 @@
   "0001_init.sql": "4fab915cfa666c3c2faba229f9d28a31d9cd37bdc654f12cae149eb5085048b2",
   "0002_add_prefix_sum.sql": "b20f7b23fa5c5c7e0dbf90bff4e1d929213157994eafa01d96b51ebf0ed909e4",
   "0003_algorithm_labels.sql": "f0ba3c48f71e18686d66c473add7eb7330bd137d3f54bc0ab81bdbdfb2a3b9d0",
-  "0004_failure_types_v2.sql": "3f8c049921172cfe7e1b1fa3a8be10b22e7b5e3a74229b673bd23464c470ced4"
+  "0004_failure_types_v2.sql": "3f8c049921172cfe7e1b1fa3a8be10b22e7b5e3a74229b673bd23464c470ced4",
+  "0005_part2_scoring.sql": "0f0be053dbf7e22ff302f47c8a6f59c07243ced066e8593f27336fa56d311604"
 }
