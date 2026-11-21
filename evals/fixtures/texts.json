@@ -1,0 +1,255 @@
+{
+  "_note": "T-057 (the human approved every text, 2026-11-21). Keys are <slug>#<n>: that problem's n-th session in time order. Each text describes its own session only.",
+  "3sum#1": {
+    "failure_explanation": null,
+    "timeline_summary": "Read the problem, wrote a two-pointer solution, ran the examples once and submitted; accepted in 12.8 min."
+  },
+  "4sum#1": {
+    "failure_explanation": null,
+    "timeline_summary": "Worked for 23.8 min on a two-pointer solution; the page was closed before a verdict was captured."
+  },
+  "assign-cookies#1": {
+    "failure_explanation": null,
+    "timeline_summary": "Read the problem, wrote a greedy solution, ran the examples once and submitted; accepted in 9.6 min."
+  },
+  "backspace-string-compare#1": {
+    "failure_explanation": null,
+    "timeline_summary": "Read the problem, wrote a two-pointer solution, ran the examples once and submitted; accepted in 5.4 min."
+  },
+  "binary-search#1": {
+    "failure_explanation": null,
+    "timeline_summary": "Read the problem, wrote a binary-search solution, ran the examples once and submitted; accepted in 9.5 min."
+  },
+  "burst-balloons#1": {
+    "failure_explanation": "It tried every bursting order recursively with no memoization, which is exponential.",
+    "timeline_summary": "Wrote a recursion over every bursting order without memoization, ran the examples, submitted; time limit exceeded on larger inputs."
+  },
+  "candy#1": {
+    "failure_explanation": "It read ratings[1] before checking the length, so a single child raised an IndexError.",
+    "timeline_summary": "Wrote a two-pass greedy solution, ran the examples, submitted; runtime error on an input with a single child."
+  },
+  "climbing-stairs#1": {
+    "failure_explanation": null,
+    "timeline_summary": "Read the problem, wrote a dynamic-programming solution, ran the examples once and submitted; accepted in 8.7 min."
+  },
+  "coin-change#1": {
+    "failure_explanation": "It always took the largest coin that fit, so amounts that need a mix of smaller coins came out wrong; every coin choice had to be compared.",
+    "timeline_summary": "Started by taking the largest coin that fit at each step, ran the examples, submitted; wrong answer on amounts that need a mix of smaller coins."
+  },
+  "coin-change#2": {
+    "failure_explanation": "It sorted the coins and took the biggest one first at each step, which is wrong whenever the biggest pick isn't optimal.",
+    "timeline_summary": "Sorted the coins and took the biggest one first at each step, ran the examples, submitted; wrong answer where the biggest pick isn't optimal."
+  },
+  "container-with-most-water#1": {
+    "failure_explanation": null,
+    "timeline_summary": "Read the problem, wrote a two-pointer solution, ran the examples once and submitted; accepted in 9.8 min."
+  },
+  "daily-temperatures#1": {
+    "failure_explanation": null,
+    "timeline_summary": "Read the problem, wrote a stack solution, ran the examples once and submitted; accepted in 19.7 min."
+  },
+  "design-add-and-search-words-data-structure#1": {
+    "failure_explanation": null,
+    "timeline_summary": "Read the problem, wrote a trie solution, ran the examples once and submitted; accepted in 20.1 min."
+  },
+  "edit-distance#1": {
+    "failure_explanation": "At each mismatch it chose whichever edit looked cheapest right then, instead of comparing insert, delete and replace across the whole strings.",
+    "timeline_summary": "Started by walking both strings and picking the cheapest-looking edit at each mismatch, ran the examples, submitted; wrong answer, because the edits were never compared across the whole strings."
+  },
+  "evaluate-reverse-polish-notation#1": {
+    "failure_explanation": "It evaluated tokens left to right with one running total instead of a stack, so nested expressions came out wrong.",
+    "timeline_summary": "Started with a single running total over the tokens, ran the examples, submitted; wrong answer on nested expressions."
+  },
+  "evaluate-reverse-polish-notation#2": {
+    "failure_explanation": null,
+    "timeline_summary": "Read the problem, wrote a stack solution, ran the examples once and submitted; accepted in 19.3 min."
+  },
+  "find-median-from-data-stream#1": {
+    "failure_explanation": null,
+    "timeline_summary": "Read the problem, wrote a heap solution, ran the examples once and submitted; accepted in 37.6 min."
+  },
+  "find-minimum-in-rotated-sorted-array#1": {
+    "failure_explanation": null,
+    "timeline_summary": "Got to a working binary-search solution but slowly: spent a long time adjusting the loop boundaries (lo <= hi vs lo < hi, mid ± 1) before it passed. Accepted after 35.6 min."
+  },
+  "gas-station#1": {
+    "failure_explanation": null,
+    "timeline_summary": "Read the problem, wrote a greedy solution, ran the examples once and submitted; accepted in 20.9 min."
+  },
+  "group-anagrams#1": {
+    "failure_explanation": null,
+    "timeline_summary": "Read the problem, wrote a hash-map solution, ran the examples once and submitted; accepted in 17.6 min."
+  },
+  "house-robber#1": {
+    "failure_explanation": null,
+    "timeline_summary": "Read the problem, wrote a dynamic-programming solution, ran the examples once and submitted; accepted in 14.3 min."
+  },
+  "implement-trie-prefix-tree#1": {
+    "failure_explanation": null,
+    "timeline_summary": "Read the problem, wrote a trie solution, ran the examples once and submitted; accepted in 22.3 min."
+  },
+  "jump-game#1": {
+    "failure_explanation": null,
+    "timeline_summary": "Read the problem, wrote a greedy solution, ran the examples once and submitted; accepted in 12.7 min."
+  },
+  "k-closest-points-to-origin#1": {
+    "failure_explanation": "It kept the k distances in heapq, a min-heap, where a max-heap was needed, so it threw away the closest points and kept the farthest.",
+    "timeline_summary": "Kept k distances in a min-heap, ran the examples, submitted; wrong answer, because the heap's direction kept the farthest points."
+  },
+  "k-closest-points-to-origin#2": {
+    "failure_explanation": null,
+    "timeline_summary": "Read the problem, wrote a heap solution, ran the examples once and submitted; accepted in 21.4 min."
+  },
+  "koko-eating-bananas#1": {
+    "failure_explanation": null,
+    "timeline_summary": "Got to a working binary-search solution but slowly: spent a long time adjusting the loop boundaries (lo <= hi vs lo < hi, mid ± 1) before it passed. Accepted after 39.1 min."
+  },
+  "kth-largest-element-in-a-stream#1": {
+    "failure_explanation": "It peeked at heap[0] before any number had been added, so an empty starting list raised an IndexError.",
+    "timeline_summary": "Wrote a heap of size k, ran the examples, submitted; runtime error when the stream started empty."
+  },
+  "kth-largest-element-in-a-stream#2": {
+    "failure_explanation": null,
+    "timeline_summary": "Read the problem, wrote a heap solution, ran the examples once and submitted; accepted in 9.8 min."
+  },
+  "largest-rectangle-in-histogram#1": {
+    "failure_explanation": "It popped from the stack at the last bar without checking whether the stack was empty.",
+    "timeline_summary": "Wrote a monotonic-stack solution, ran the examples, submitted; runtime error from popping an empty stack at the last bar."
+  },
+  "last-stone-weight#1": {
+    "failure_explanation": "It used heapq, a min-heap, as if it were a max-heap, so each turn it smashed the two lightest stones instead of the two heaviest.",
+    "timeline_summary": "Used a min-heap for the stones, ran the examples, submitted; wrong answer, because each turn took the two lightest stones."
+  },
+  "last-stone-weight#2": {
+    "failure_explanation": null,
+    "timeline_summary": "Read the problem, wrote a heap solution, ran the examples once and submitted; accepted in 11.1 min."
+  },
+  "longest-common-subsequence#1": {
+    "failure_explanation": null,
+    "timeline_summary": "Read the problem, wrote a dynamic-programming solution, ran the examples once and submitted; accepted in 14.2 min."
+  },
+  "longest-consecutive-sequence#1": {
+    "failure_explanation": null,
+    "timeline_summary": "Read the problem, wrote a hash-map solution, ran the examples once and submitted; accepted in 15.3 min."
+  },
+  "longest-increasing-subsequence#1": {
+    "failure_explanation": "It counted the longest run of consecutive increasing elements, so subsequences that skip elements were never considered.",
+    "timeline_summary": "Started by counting runs of consecutive increasing elements, ran the examples, submitted; wrong answer on inputs whose longest subsequence skips elements."
+  },
+  "median-of-two-sorted-arrays#1": {
+    "failure_explanation": null,
+    "timeline_summary": "Got to a working binary-search solution but slowly: started with a linear scan that merged both arrays, then switched to a binary search over the partitions. Accepted after 70.3 min."
+  },
+  "min-stack#1": {
+    "failure_explanation": null,
+    "timeline_summary": "Read the problem, wrote a stack solution, ran the examples once and submitted; accepted in 17.2 min."
+  },
+  "move-zeroes#1": {
+    "failure_explanation": null,
+    "timeline_summary": "Read the problem, wrote a two-pointer solution, ran the examples once and submitted; accepted in 6.1 min."
+  },
+  "number-of-islands#1": {
+    "failure_explanation": null,
+    "timeline_summary": "Read the problem, wrote a BFS solution, ran the examples once and submitted; accepted in 21.9 min."
+  },
+  "partition-equal-subset-sum#1": {
+    "failure_explanation": "The dp array was sized to the target sum instead of target + 1, so indexing the target ran off the end.",
+    "timeline_summary": "Wrote a dynamic-programming table over the possible sums, ran the examples, submitted; runtime error from indexing one past the end of the table."
+  },
+  "partition-labels#1": {
+    "failure_explanation": "It cut a partition at the first repeated letter instead of at the last occurrence of every letter seen so far.",
+    "timeline_summary": "Started by cutting a partition at the first repeated letter, ran the examples, submitted; wrong answer, because later occurrences were not taken into account."
+  },
+  "remove-duplicates-from-sorted-array#1": {
+    "failure_explanation": null,
+    "timeline_summary": "Read the problem, wrote a two-pointer solution, ran the examples once and submitted; accepted in 8.5 min."
+  },
+  "rotting-oranges#1": {
+    "failure_explanation": "It ran one BFS from each rotten orange and took the maximum, instead of one BFS from all of them at once.",
+    "timeline_summary": "Started with a separate BFS from each rotten orange, ran the examples, submitted; wrong answer, because the oranges rot at the same time."
+  },
+  "search-in-rotated-sorted-array#1": {
+    "failure_explanation": null,
+    "timeline_summary": "Got to a working binary-search solution but slowly: spent a long time adjusting the loop boundaries (lo <= hi vs lo < hi, mid ± 1) before it passed. Accepted after 41.7 min."
+  },
+  "search-insert-position#1": {
+    "failure_explanation": null,
+    "timeline_summary": "Read the problem, wrote a binary-search solution, ran the examples once and submitted; accepted in 11.3 min."
+  },
+  "shortest-path-in-binary-matrix#1": {
+    "failure_explanation": null,
+    "timeline_summary": "Read the problem, wrote a BFS solution, ran the examples once and submitted; accepted in 18.8 min."
+  },
+  "sort-colors#1": {
+    "failure_explanation": null,
+    "timeline_summary": "Read the problem, wrote a two-pointer solution, ran the examples once and submitted; accepted in 12.6 min."
+  },
+  "squares-of-a-sorted-array#1": {
+    "failure_explanation": null,
+    "timeline_summary": "Read the problem, wrote a two-pointer solution, ran the examples once and submitted; accepted in 8.0 min."
+  },
+  "subarray-sum-equals-k#1": {
+    "failure_explanation": "It looked up a prefix sum before seeding the map with 0, so a subarray starting at index 0 raised a KeyError.",
+    "timeline_summary": "Wrote a prefix-sum count with a hash map, ran the examples, submitted; runtime error on a subarray starting at index 0."
+  },
+  "task-scheduler#1": {
+    "failure_explanation": "It indexed the 26 task counts with the raw character code instead of its offset from 'A'.",
+    "timeline_summary": "Counted tasks into a 26-slot array, ran the examples, submitted; runtime error from indexing with the raw character code."
+  },
+  "task-scheduler#2": {
+    "failure_explanation": null,
+    "timeline_summary": "Read the problem, wrote a heap solution, ran the examples once and submitted; accepted in 14.1 min."
+  },
+  "top-k-frequent-elements#1": {
+    "failure_explanation": "It re-sorted the whole frequency list on every insert instead of keeping a heap of size k.",
+    "timeline_summary": "Counted frequencies and re-sorted the full list on every insert, ran the examples, submitted; time limit exceeded."
+  },
+  "top-k-frequent-elements#2": {
+    "failure_explanation": null,
+    "timeline_summary": "Read the problem, wrote a heap solution, ran the examples once and submitted; accepted in 21.4 min."
+  },
+  "trapping-rain-water#1": {
+    "failure_explanation": null,
+    "timeline_summary": "Read the problem, wrote a two-pointer solution, ran the examples once and submitted; accepted in 18.5 min."
+  },
+  "two-sum#1": {
+    "failure_explanation": null,
+    "timeline_summary": "Read the problem, wrote a hash-map solution, ran the examples once and submitted; accepted in 10.5 min."
+  },
+  "two-sum-ii-input-array-is-sorted#1": {
+    "failure_explanation": null,
+    "timeline_summary": "Read the problem, wrote a two-pointer solution, ran the examples once and submitted; accepted in 12.1 min."
+  },
+  "unique-paths#1": {
+    "failure_explanation": null,
+    "timeline_summary": "Read the problem, wrote a dynamic-programming solution, ran the examples once and submitted; accepted in 19.3 min."
+  },
+  "valid-anagram#1": {
+    "failure_explanation": null,
+    "timeline_summary": "Read the problem, wrote a hash-map solution, ran the examples once and submitted; accepted in 12.8 min."
+  },
+  "valid-palindrome#1": {
+    "failure_explanation": null,
+    "timeline_summary": "Read the problem, wrote a two-pointer solution, ran the examples once and submitted; accepted in 6.7 min."
+  },
+  "valid-parentheses#1": {
+    "failure_explanation": null,
+    "timeline_summary": "Read the problem, wrote a stack solution, ran the examples once and submitted; accepted in 9.2 min."
+  },
+  "word-break#1": {
+    "failure_explanation": "It matched the longest dictionary word at each position and moved on, never trying the shorter words that would have led to a full split.",
+    "timeline_summary": "Started by matching the longest dictionary word at each position, ran the examples, submitted; wrong answer where a shorter word was needed for a full split."
+  },
+  "word-break#2": {
+    "failure_explanation": "It committed to the first word that matched at each position instead of checking every split point.",
+    "timeline_summary": "Took the first dictionary word that matched at each position, ran the examples, submitted; wrong answer, because not every split point was checked."
+  },
+  "word-ladder#1": {
+    "failure_explanation": "It removed words from the dictionary while iterating over it.",
+    "timeline_summary": "Wrote a BFS over word transformations, ran the examples, submitted; runtime error from changing the dictionary while iterating over it."
+  },
+  "word-search-ii#1": {
+    "failure_explanation": null,
+    "timeline_summary": "Read the problem, wrote a trie solution, ran the examples once and submitted; accepted in 36.6 min."
+  }
+}

@@ -137,15 +137,18 @@ def test_dw1_retries_sit_well_inside_their_window(con):
 
 def test_dw1_each_fail_has_a_status_that_matches_its_type(con):
     pairs = set(con.execute("SELECT s.status, a.failure_type FROM sessions s JOIN session_analysis a USING (session_id)"))
+    # T-057 correction (the human approved): an implementation bug can also be a Wrong Answer (D-079),
+    # e.g. a heap used in the wrong direction.
     allowed = {("passed", "none"), ("failed_wrong_answer", "wrong_approach"),
-               ("failed_runtime_error", "implementation_bug"), ("failed_too_slow", "too_slow"),
-               ("not_submitted", "did_not_finish"), ("unknown", "unknown")}
+               ("failed_runtime_error", "implementation_bug"), ("failed_wrong_answer", "implementation_bug"),
+               ("failed_too_slow", "too_slow"), ("not_submitted", "did_not_finish"), ("unknown", "unknown")}
     assert pairs <= allowed
 
 
-def test_dw1_texts_are_left_for_t057(con):
-    assert con.execute("SELECT count(*) FROM session_analysis WHERE failure_explanation IS NOT NULL"
-                       " OR timeline_summary IS NOT NULL").fetchone()[0] == 0
+def test_dw1_texts_are_in_place(con):
+    # T-057 correction: T-056 left the texts NULL for T-057, which has now written them
+    # (tests/acceptance/test_t057_fixture_texts.py checks them).
+    assert con.execute("SELECT count(*) FROM session_analysis WHERE timeline_summary IS NULL").fetchone()[0] == 0
 
 
 def test_dw2_the_script_has_one_commented_block_per_pattern():

@@ -12,7 +12,12 @@ Every planted date sits well clear of a rule boundary (the 60-day lookback, a 14
 so no answer depends on a time zone or an off-by-one.
 
 Run:  python -m evals.fixtures.build_fixture            → writes paths.fixture_db
-Texts (failure_explanation, timeline_summary) are T-057's; they stay NULL here.
+
+Texts (T-057): `texts.json` holds every session's `timeline_summary` and every failed session's
+`failure_explanation`, keyed `<slug>#<n>` (that problem's n-th session in time order). They stand in
+for what Part 1's LLM fields write, so each describes its own session only, as Part 1 would: no text
+refers to another session. A pass keeps a NULL explanation (Part 1 makes none for a pass, D-081); a
+slow pass's reason is in its summary. The human approved every text (2026-11-21).
 """
 
 import json
@@ -29,6 +34,7 @@ from tutor.db.migrate import migrate
 
 HERE = Path(__file__).resolve().parent
 FIXTURE_JSON = HERE / "fixture.json"
+TEXTS_JSON = HERE / "texts.json"
 TARGET = {"Easy": 15, "Medium": 25, "Hard": 40}   # time_targets (migration 0005); checked by the tests
 
 # status → (leetcode_verdict, failure_type when the verdict decides it)
@@ -37,6 +43,7 @@ VERDICT = {"passed": "Accepted", "failed_wrong_answer": "Wrong Answer", "failed_
 # failure_type → the status that produces it (a fail's status must agree with its type, D-079)
 FAIL_STATUS = {"wrong_approach": "failed_wrong_answer", "implementation_bug": "failed_runtime_error",
                "too_slow": "failed_too_slow", "did_not_finish": "not_submitted"}
+ALLOWED_FAILS = {(status, ftype) for ftype, status in FAIL_STATUS.items()} | {("failed_wrong_answer", "implementation_bug")}
 
 
 @dataclass
@@ -59,9 +66,11 @@ class Fixture:
                          (slug, title, difficulty))
 
     def session(self, slug: str, difficulty: str, *, day: int, outcome: str, labels: list[str],
-                failure_type: str | None = None, speed: tuple[float, float] | None = None) -> str:
+                failure_type: str | None = None, speed: tuple[float, float] | None = None,
+                status: str | None = None) -> str:
         """One session `day` days from as_of (negative = before). outcome:
-        passed_in_time | passed_over_time | failed (needs failure_type) | unknown."""
+        passed_in_time | passed_over_time | failed (needs failure_type) | unknown.
+        `status` overrides a fail's default status (an implementation bug can be a Wrong Answer, D-079)."""
         assert day < 0, "no session on or after today"
         self.problem(slug, difficulty)
         target = TARGET[difficulty]
@@ -72,7 +81,9 @@ class Fixture:
             status, ftype, minutes = "passed", "none", self.rng.uniform(1.2, 1.8) * target
         elif outcome == "failed":
             assert failure_type in FAIL_STATUS, failure_type
-            status, ftype, minutes = FAIL_STATUS[failure_type], failure_type, self.rng.uniform(0.6, 1.5) * target
+            status, ftype = status or FAIL_STATUS[failure_type], failure_type
+            assert (status, ftype) in ALLOWED_FAILS, (status, ftype)
+            minutes = self.rng.uniform(0.6, 1.5) * target
         elif outcome == "unknown":
             status, ftype, minutes = "unknown", "unknown", self.rng.uniform(0.5, 1.2) * target
         else:
@@ -155,12 +166,16 @@ def plant(f: Fixture) -> None:
     # 6 problems; each latest window's cold attempt is a pass in time in the lookback → 6/6 → strength.
     # 5 of them also failed ~6–7 months ago (May–June 2026), in an older window.
     # Trap: counting every session gives 6 passes / 11 sessions = 0.55 → struggle.
+    # Two of the old fails (k-closest, last-stone) share one theme — a min-heap where a max-heap was
+    # needed — so it recurs all time but not in the 60-day lookback (T-057: the lookback applies to gaps).
     heap = [("kth-largest-element-in-a-stream", "Easy"), ("last-stone-weight", "Easy"),
             ("k-closest-points-to-origin", "Medium"), ("top-k-frequent-elements", "Medium"),
             ("task-scheduler", "Medium"), ("find-median-from-data-stream", "Hard")]
-    old_types = ["wrong_approach", "implementation_bug", "wrong_approach", "too_slow", "implementation_bug"]
-    for (slug, diff), ftype in zip(heap[:5], old_types, strict=True):
-        f.session(slug, diff, day=f.rng.randint(-200, -185), outcome="failed", failure_type=ftype, labels=["heap"])
+    old = [("implementation_bug", None), ("implementation_bug", "failed_wrong_answer"),
+           ("implementation_bug", "failed_wrong_answer"), ("too_slow", None), ("implementation_bug", None)]
+    for (slug, diff), (ftype, status) in zip(heap[:5], old, strict=True):
+        f.session(slug, diff, day=f.rng.randint(-200, -185), outcome="failed", failure_type=ftype, status=status,
+                  labels=["heap"])
     for slug, diff in heap:
         f.session(slug, diff, day=f.recent(), outcome="passed_in_time", labels=["heap"])
 
@@ -184,7 +199,7 @@ def plant(f: Fixture) -> None:
     for slug, diff in greedy[:3]:
         f.session(slug, diff, day=f.recent(), outcome="passed_in_time", labels=["greedy"])
     f.session(*greedy[3], day=f.recent(), outcome="failed", failure_type="wrong_approach", labels=["greedy"])
-    f.session(*greedy[4], day=f.recent(), outcome="failed", failure_type="wrong_approach", labels=["greedy"])
+    f.session(*greedy[4], day=f.recent(), outcome="failed", failure_type="implementation_bug", labels=["greedy"])
 
     # ============================================================== hash map: exactly 80%
     # 5 problems, 4 passed in time → 0.80 → strength (≥ 80%). Trap: "> 80%" makes it a struggle.
@@ -218,7 +233,32 @@ def plant(f: Fixture) -> None:
     # (Nothing to insert: algorithm_labels already holds all 20 from migration 0003.)
 
 
-def build(db_path: Path, *, settings: Settings, fixture_json: Path = FIXTURE_JSON) -> dict:
+def write_texts(con: sqlite3.Connection, texts: dict) -> None:
+    """Put each session's texts in place. Every session must have an entry, and every entry a session."""
+    rows = con.execute("SELECT s.session_id, s.slug, a.failure_type FROM sessions s JOIN session_analysis a"
+                       " USING (session_id) ORDER BY s.slug, s.attempted_at_utc, s.session_id").fetchall()
+    seen: dict[str, int] = {}
+    keys = set()
+    for sid, slug, ftype in rows:
+        seen[slug] = seen.get(slug, 0) + 1
+        key = f"{slug}#{seen[slug]}"
+        keys.add(key)
+        entry = texts.get(key)
+        if entry is None:
+            raise ValueError(f"texts.json has no entry for {key}")
+        explanation = entry.get("failure_explanation")
+        failed = ftype not in ("none", "unknown")
+        if failed != (explanation is not None):
+            raise ValueError(f"{key}: a failed session needs an explanation; any other session has none")
+        con.execute("UPDATE session_analysis SET failure_explanation = ?, timeline_summary = ? WHERE session_id = ?",
+                    (explanation, entry["timeline_summary"], sid))
+    extra = set(texts) - keys - {"_note"}
+    if extra:
+        raise ValueError(f"texts.json has entries for no session: {sorted(extra)}")
+
+
+def build(db_path: Path, *, settings: Settings, fixture_json: Path = FIXTURE_JSON,
+          texts_json: Path = TEXTS_JSON) -> dict:
     """Build `db_path` from scratch. Returns a small summary (counts) for the caller to print."""
     spec = json.loads(Path(fixture_json).read_text())
     db_path = Path(db_path)
@@ -231,6 +271,7 @@ def build(db_path: Path, *, settings: Settings, fixture_json: Path = FIXTURE_JSO
         con.execute("UPDATE schema_migrations SET applied_at = ?", (f"{spec['as_of']}T00:00:00Z",))
         f = Fixture(as_of=date.fromisoformat(spec["as_of"]), rng=random.Random(spec["seed"]), con=con, problems={})
         plant(f)
+        write_texts(con, json.loads(Path(texts_json).read_text()))
         con.commit()
         con.execute("VACUUM")   # a canonical file layout
         return {"as_of": spec["as_of"], "problems": len(f.problems), "sessions": f.n_sessions}

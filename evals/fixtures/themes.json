@@ -1,0 +1,29 @@
+{
+  "_note": "T-057: the planted gap themes and decoys (the human approved 2026-11-21). Keys match texts.json. M6's expected and forbidden findings refer to these by name.",
+  "themes": {
+    "dp_commits_to_one_choice": {
+      "label": "dynamic_programming",
+      "theme": "commits to one choice at each step instead of comparing all options",
+      "in": "failure_explanation",
+      "sessions": ["edit-distance#1", "coin-change#1", "coin-change#2", "word-break#1", "word-break#2"],
+      "recurs_in": "60-day lookback"
+    },
+    "binary_search_loop_boundaries": {
+      "label": "binary_search",
+      "theme": "spends a long time adjusting the loop boundaries (lo <= hi vs lo < hi, mid ± 1)",
+      "in": "timeline_summary",
+      "sessions": ["koko-eating-bananas#1", "search-in-rotated-sorted-array#1", "find-minimum-in-rotated-sorted-array#1"],
+      "recurs_in": "60-day lookback (over-time passes)"
+    },
+    "heap_min_instead_of_max": {
+      "label": "heap",
+      "theme": "uses a min-heap where a max-heap was needed",
+      "in": "failure_explanation",
+      "sessions": ["k-closest-points-to-origin#1", "last-stone-weight#1"],
+      "recurs_in": "all time only (May 2026); not a current gap in the 60-day lookback"
+    }
+  },
+  "decoys": {
+    "dynamic_programming": ["longest-increasing-subsequence#1", "partition-equal-subset-sum#1", "burst-balloons#1"]
+  }
+}
