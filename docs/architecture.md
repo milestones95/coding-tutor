@@ -948,7 +948,7 @@ every number against them and the run can be replayed without re-querying.
 ## 10. Tool contract — `run_sql` (`src/tutor/agent/tools.py`, `src/tutor/db/readonly.py`)
 
 ```python
-def open_readonly(db_path: Path) -> sqlite3.Connection
+def open_readonly(db_path: Path, *, settings: Settings) -> sqlite3.Connection   # settings: D-084
 def run_sql(query: str, conn: sqlite3.Connection, *,
             timeout_s: float = 5.0, max_rows: int = 200) -> SqlResult
 
@@ -1004,6 +1004,11 @@ ERROR (timeout): query exceeded 5.0 s and was stopped.
 ```
 ERROR (not_allowed): only SELECT queries are allowed.
 ```
+
+Format details (D-084): a truncated result's header line is followed by the column line and the 200
+rows, like any OK result; one row is written `1 row`; a NULL value is written `NULL`. `open_readonly`
+takes `settings` to read the two allowed paths (`paths.analysis_db`, `paths.fixture_db`), compared after
+resolving symlinks and `..`; any other path raises before a connection is made, and no file is created.
 
 The system prompt also states the guardrails, but the prompt is never what enforces them.
 

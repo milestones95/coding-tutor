@@ -1271,3 +1271,13 @@ follows rule 4's pattern (guardrails in code, not in the prompt). A query that f
 **Temporary, by the human's choice:** parallel tool calls are to be turned back on later (Deferred row
 in the tracker). Turning them on = drop the provider flag and the one-call rule; the no-query rule
 stays. Measure with the efficiency grader (steps, cost) on dev before and after.
+
+## D-084 · `open_readonly` takes settings; `as_message()` details · 2026-11-21 · human
+**Decision.** (1) `open_readonly(db_path, *, settings)`: the path allowlist reads `paths.analysis_db` and
+`paths.fixture_db` from the `Settings` passed in, compared after resolving; any other path raises before
+connecting and creates no file. (2) `as_message()`: a truncated result is the truncation line, then the
+column line and the 200 rows; one row reads `1 row`; NULL reads `NULL`.
+**Why.** §10's signature had no way to know the configured paths; passing settings matches `migrate()`
+(which refuses the capture DB the same way) instead of reading global config inside a guardrail. A
+truncated result with no rows would hide the data the model asked for. The human chose both at
+`/test write T-054`.
