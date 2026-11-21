@@ -620,6 +620,17 @@ class Usage(BaseModel):
 ```
 
 - `model=None` uses the per-field model from config (§11), so model comparison is a flag.
+  For `chat()`, `purpose` plays the part of `field` (`llm.fields.<purpose>`, else `llm.default`).
+- **`chat()` under the hood (D-086).** The adapter interface gains
+  `chat(*, model, messages, tools, tool_choice, timeout_s) -> AdapterChatResponse` with `text: str | None`,
+  `tool_calls: list[AdapterToolCall(id, name, arguments: str)]` (the raw JSON text), tokens, and the
+  request / response bodies. The client parses each `arguments` into a dict: text that isn't a JSON
+  object is `invalid_output`, resent unchanged within `llm.max_output_retries`, then `LLMOutputInvalid`.
+  Whether the arguments fit the *tool's* schema is the loop's check, sent back to the model as a tool
+  error (§17.5). Transient retries, logging (`kind: "chat"`, `field` = purpose) and bodies are as for
+  `structured()`. OpenAI: the Responses API, tools as strict function schemas, `parallel_tool_calls`
+  always false (D-083), `tool_choice="none"` offers no tool; a tool message is a
+  `function_call_output` whose text carries the error (`ERROR (…)`), since that API has no error flag.
 - `structured()` fills the prompt with `variables`, asks the provider for JSON matching
   `output.model_json_schema()` using the provider's native mechanism (adapter's job), and
   **always** validates with pydantic regardless of what the provider promises.

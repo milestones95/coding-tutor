@@ -12,14 +12,23 @@ Each script item is played once per call, in order:
     dict / list    -> JSON-encoded, then as str
     BaseException  -> raised (e.g. LLMProviderError(..., retryable=True))
     AdapterResponse-> returned as is
+
+`chat()` (`/test write T-055`, D-086) plays its own script, `chat_script`, one item per call:
+    {"text": str | None, "tool_calls": [{"id", "name", "arguments"}]}
+                   -> an AdapterChatResponse; `arguments` given as a dict is JSON-encoded, given as a
+                      str it is passed through raw (so a malformed one can be scripted)
+    BaseException  -> raised
+    AdapterChatResponse -> returned as is
 """
 
 import json
 
 
 class FakeAdapter:
-    def __init__(self, script, *, input_tokens: int = 1000, output_tokens: int = 500):
+    def __init__(self, script=(), *, chat_script=(), input_tokens: int = 1000, output_tokens: int = 500):
         self.script = list(script)
+        self.chat_script = list(chat_script)
+        self.chat_calls: list[dict] = []
         self.input_tokens = input_tokens
         self.output_tokens = output_tokens
         self.calls: list[dict] = []
@@ -42,5 +51,27 @@ class FakeAdapter:
                 output_tokens=self.output_tokens,
                 request={"model": kw.get("model"), "messages": [m.model_dump() for m in kw.get("messages", [])]},
                 response={"text": item},
+            )
+        return item
+
+    def chat(self, **kw):
+        from tutor.llm.adapters import AdapterChatResponse, AdapterToolCall
+
+        self.chat_calls.append(kw)
+        if not self.chat_script:
+            raise AssertionError(f"FakeAdapter: chat script exhausted after {len(self.chat_calls) - 1} call(s)")
+        item = self.chat_script.pop(0)
+        if isinstance(item, BaseException):
+            raise item
+        if isinstance(item, dict):
+            calls = [AdapterToolCall(id=c["id"], name=c["name"],
+                                     arguments=c["arguments"] if isinstance(c["arguments"], str)
+                                     else json.dumps(c["arguments"]))
+                     for c in item.get("tool_calls", [])]
+            return AdapterChatResponse(
+                text=item.get("text"), tool_calls=calls,
+                input_tokens=self.input_tokens, output_tokens=self.output_tokens,
+                request={"model": kw.get("model"), "messages": [m.model_dump() for m in kw.get("messages", [])]},
+                response={"scripted": item},
             )
         return item

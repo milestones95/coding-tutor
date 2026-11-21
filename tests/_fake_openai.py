@@ -7,6 +7,7 @@ names are case-insensitive).
 
     server = start_fake_openai(monkeypatch, key="sk-...", output={"problem_slug": "two-sum"})
     server.replies = [(429, None), ("slow", 3)]   # queued; default reply is "ok"
+    server.outputs = [[{...output item...}, ...]]  # queued `output` lists for /responses (T-055: tool calls)
     server.requests                              # [{"path", "headers", "body"}]
     server.close()
 """
@@ -16,11 +17,22 @@ import threading
 import time
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 
-def _responses_body(text):
+def text_item(text):
+    """A Responses API assistant message output item."""
+    return {"type": "message", "id": "msg_t006", "status": "completed", "role": "assistant",
+            "content": [{"type": "output_text", "text": text, "annotations": []}]}
+
+
+def function_call_item(call_id, name, arguments):
+    """A Responses API function-call output item; `arguments` is the raw JSON text (T-055)."""
+    return {"type": "function_call", "id": f"fc_{call_id}", "call_id": call_id, "name": name,
+            "arguments": arguments, "status": "completed"}
+
+
+def _responses_body(text, output=None):
     return {
         "id": "resp_t006", "object": "response", "created_at": 0, "status": "completed", "model": "gpt-5.5",
-        "output": [{"type": "message", "id": "msg_t006", "status": "completed", "role": "assistant",
-                    "content": [{"type": "output_text", "text": text, "annotations": []}]}],
+        "output": output if output is not None else [text_item(text)],
         "parallel_tool_calls": False, "tool_choice": "auto", "tools": [],
         "usage": {"input_tokens": 1200, "output_tokens": 300, "total_tokens": 1500,
                   "input_tokens_details": {"cached_tokens": 0}, "output_tokens_details": {"reasoning_tokens": 0}},
@@ -43,6 +55,7 @@ class FakeOpenAI:
         self.output = output
         self.requests: list[dict] = []
         self.replies: list[tuple] = []
+        self.outputs: list[list[dict]] = []
         outer = self
 
         class Handler(BaseHTTPRequestHandler):
@@ -61,7 +74,10 @@ class FakeOpenAI:
                         kind = "ok"
                     if kind == "ok":
                         text = json.dumps(outer.output)
-                        body = _chat_body(text) if self.path.endswith("/chat/completions") else _responses_body(text)
+                        if self.path.endswith("/chat/completions"):
+                            body = _chat_body(text)
+                        else:
+                            body = _responses_body(text, outer.outputs.pop(0) if outer.outputs else None)
                         self._send(200, body)
                     else:
                         self._send(kind, {"error": {"message": f"simulated {kind}", "type": "simulated",

@@ -1291,3 +1291,15 @@ model. (3) The empty-query message is `ERROR (empty_query): the query is empty.`
 refusal (`not authorized` from `load_extension`) isn't classified as one. The human approved all three at
 `/build T-054`.
 
+## D-086 · `chat()` internals: adapter shape, argument parsing, OpenAI tool errors · 2026-11-21 · human
+**Decision.** (1) Adapters gain `chat(*, model, messages, tools, tool_choice, timeout_s) ->
+AdapterChatResponse` (`text`, `tool_calls` with raw JSON `arguments`, tokens, request/response), the same
+shape as `structured()`. (2) The client parses tool-call arguments; text that isn't a JSON object is
+`invalid_output`, resent unchanged within the output-retry budget, then `LLMOutputInvalid`. Arguments
+that parse but don't fit the tool's schema are the loop's to send back as a tool error. (3) OpenAI has
+no tool-error flag, so a tool error is an ordinary `function_call_output` whose text starts `ERROR (…)`.
+(4) The OpenAI adapter always sends `parallel_tool_calls = false` (D-083); turning it back on is a
+change there. OpenAI chat uses the Responses API, like `structured()`.
+**Why.** A tool call whose arguments can't be read is no call at all, so it can't go to the loop; one
+whose arguments are readable but wrong is a mistake the model should see and fix, and the trajectory
+grader should count. The human chose all four at `/test write T-055`.
