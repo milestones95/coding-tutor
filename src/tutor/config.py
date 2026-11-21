@@ -75,6 +75,7 @@ class LLM(_Section):
 
 class Agent(_Section):
     max_steps: int
+    today: date | None = None   # unset → local date; the eval runner sets the fixture's as_of (§17.6)
 
 
 class Sql(_Section):

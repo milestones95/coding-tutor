@@ -36,9 +36,11 @@ timeout_s = 60
 algorithm = "v2"
 failure = "v2"                               # T-047 (D-079, D-081)
 timeline = "v3"
+agent = "v1"                                 # T-058 (D-088)
 
 [agent]
 max_steps = 10
+# today = "2026-12-01"                     # unset -> local date in time.timezone (§17.6)
 
 [sql]
 timeout_s = 5
