@@ -22,7 +22,7 @@
   },
   "burst-balloons#1": {
     "failure_explanation": "It tried every bursting order recursively with no memoization, which is exponential.",
-    "timeline_summary": "Wrote a recursion over every bursting order without memoization, ran the examples, submitted; time limit exceeded on larger inputs."
+    "timeline_summary": "Started with a brute force over every bursting order, switched to a recursion that splits on the last balloon, never added memoization, submitted; time limit exceeded on larger inputs."
   },
   "candy#1": {
     "failure_explanation": "It read ratings[1] before checking the length, so a single child raised an IndexError.",
@@ -114,7 +114,7 @@
   },
   "largest-rectangle-in-histogram#1": {
     "failure_explanation": "It popped from the stack at the last bar without checking whether the stack was empty.",
-    "timeline_summary": "Wrote a monotonic-stack solution, ran the examples, submitted; runtime error from popping an empty stack at the last bar."
+    "timeline_summary": "Started with a nested loop over every pair of bars, switched to a monotonic stack when the examples ran slowly, submitted; runtime error from popping an empty stack at the last bar."
   },
   "last-stone-weight#1": {
     "failure_explanation": "It used heapq, a min-heap, as if it were a max-heap, so each turn it smashed the two lightest stones instead of the two heaviest.",
@@ -158,7 +158,7 @@
   },
   "partition-labels#1": {
     "failure_explanation": "It cut a partition at the first repeated letter instead of at the last occurrence of every letter seen so far.",
-    "timeline_summary": "Started by cutting a partition at the first repeated letter, ran the examples, submitted; wrong answer, because later occurrences were not taken into account."
+    "timeline_summary": "Tried sorting the letters first, dropped that, then cut a partition at the first repeated letter, ran the examples, submitted; wrong answer, because later occurrences were not taken into account."
   },
   "remove-duplicates-from-sorted-array#1": {
     "failure_explanation": null,
@@ -190,7 +190,7 @@
   },
   "subarray-sum-equals-k#1": {
     "failure_explanation": "It looked up a prefix sum before seeding the map with 0, so a subarray starting at index 0 raised a KeyError.",
-    "timeline_summary": "Wrote a prefix-sum count with a hash map, ran the examples, submitted; runtime error on a subarray starting at index 0."
+    "timeline_summary": "Started with a sliding window, saw that negative numbers break it, switched to a prefix-sum count with a hash map, submitted; runtime error on a subarray starting at index 0."
   },
   "task-scheduler#1": {
     "failure_explanation": "It indexed the 26 task counts with the raw character code instead of its offset from 'A'.",
@@ -246,7 +246,7 @@
   },
   "word-ladder#1": {
     "failure_explanation": "It removed words from the dictionary while iterating over it.",
-    "timeline_summary": "Wrote a BFS over word transformations, ran the examples, submitted; runtime error from changing the dictionary while iterating over it."
+    "timeline_summary": "Started with a DFS over word transformations, switched to BFS for the shortest path, submitted; runtime error from changing the dictionary while iterating over it."
   },
   "word-search-ii#1": {
     "failure_explanation": null,

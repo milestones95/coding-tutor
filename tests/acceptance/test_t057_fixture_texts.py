@@ -174,3 +174,24 @@ def test_the_failure_type_mix_is_the_approved_one(rows):
 
     mix = Counter(r[2] for r in rows.values() if r[2] not in ("none", "unknown"))
     assert mix == {"wrong_approach": 9, "implementation_bug": 9, "too_slow": 2}
+
+
+# ------------------------------------------------------------------ pivots (the human asked, 2026-11-21)
+
+PIVOTS = {"burst-balloons#1": "time limit exceeded", "partition-labels#1": "later occurrences",
+          "largest-rectangle-in-histogram#1": "empty stack", "subarray-sum-equals-k#1": "index 0",
+          "word-ladder#1": "while iterating"}
+
+
+def test_some_failed_sessions_change_course_before_failing(rows):
+    # Real sessions pivot; these summaries show a switch, then still end on the cause their explanation names.
+    for key, cause in PIVOTS.items():
+        summary = rows[key][5]
+        assert re.search(r"\b(switched to|dropped that)\b", summary), key
+        assert cause in summary.split(";")[-1], key
+
+
+def test_the_theme_sessions_do_not_pivot(rows):
+    for key in THEMES["themes"]["dp_commits_to_one_choice"]["sessions"]:
+        assert not re.search(r"\b(switched to|dropped that)\b", rows[key][5]), key
+
