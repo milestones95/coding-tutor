@@ -1314,3 +1314,18 @@ an expected finding.
 Dated history is true and useful, so penalizing it would grade a better answer down. The human chose this
 at `/test write T-057`; M6's answer judge and its calibration set apply it.
 
+## D-088 · `failure_types` is a fixed five-field object; agent prompt layout · 2026-11-21 · human
+**Decision.** (1) `GapClaim.failure_types` is `FailureCounts`: `wrong_approach`, `implementation_bug`,
+`too_slow`, `did_not_finish`, `over_time`, all required integers ≥ 0, replacing `dict[FailureKey, int]`.
+One `GapClaim` per gap topic; several themes per topic go in its `themes` list; counts stay per topic.
+(2) Models and `FINAL_ANSWER` in `tutor/agent/answer.py`; `build_system_prompt(conn, *, settings) ->
+SystemPrompt` and `agent_today(settings)` in `tutor/agent/system_prompt.py`; `agent.today` added to
+config. (3) `$schema` is the verbatim DDL of the nine objects the agent queries, from `sqlite_master`;
+`schema_migrations`, `field_provenance` and `condensed_timelines` are hidden. (4) A fourth variable,
+`$limits`, renders the guardrail numbers from config.
+**Why.** OpenAI strict mode turns a dict into an object that allows no keys, so every gap claim would have
+arrived as `{}` and failed the `claims` grader whatever the agent found. Fixed keys work in strict mode and
+grade without a "missing means zero" rule. Counts per theme can't be checked by SQL (no column records a
+theme), and a session can fit two themes. Reading the DDL and the numbers from the DB and config keeps the
+prompt from drifting from what is stored and enforced. Hiding `condensed_timelines` is revisited when the
+agent runs on real data. The human chose all four at `/test write T-058`.

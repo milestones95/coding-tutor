@@ -1053,7 +1053,7 @@ The system prompt also states the guardrails, but the prompt is never what enfor
 | `llm.timeout_s` | `60` | |
 | `prompts.<name>` | `v1` | pinned version per prompt |
 | `agent.max_steps` | `10` | |
-| `agent.today` | unset → local date | set by the eval runner from the fixture's `as_of` (§17.6) |
+| `agent.today` | unset → local date | set by the eval runner from the fixture's `as_of` (§17.6) ISO date; env `TUTOR__AGENT__TODAY` |
 | `sql.timeout_s` | `5` | |
 | `sql.max_rows` | `200` | |
 | env `ANTHROPIC_API_KEY`, `OPENAI_API_KEY`, `GEMINI_API_KEY` | — | from `.env` (gitignored; OpenAI and Anthropic keys present). A missing key → `LLMConfigError` only when that provider is used. Leftover `LCA_*` lines in `.env` are ignored |
@@ -1438,10 +1438,17 @@ class Theme(BaseModel):
     theme: str                        # one short phrase
     session_ids: list[str] = Field(min_length=2)
 
+class FailureCounts(BaseModel):         # D-088: fixed keys, all required, zeros allowed
+    wrong_approach: int = Field(ge=0)
+    implementation_bug: int = Field(ge=0)
+    too_slow: int = Field(ge=0)
+    did_not_finish: int = Field(ge=0)
+    over_time: int = Field(ge=0)          # passed, but over the time target
+
 class GapClaim(BaseModel):
     label: AlgorithmLabel
-    failure_types: dict[FailureKey, int]
-    themes: list[Theme] = []
+    failure_types: FailureCounts          # counts over the topic's sessions in the lookback
+    themes: list[Theme] = []              # one topic can hold several themes
 
 class FinalAnswer(BaseModel):
     answer: str                       # prose shown to the user
@@ -1453,6 +1460,38 @@ class FinalAnswer(BaseModel):
 
 Rates are not claimed: the grader computes them from the counts, so rounding cannot fail a
 correct answer.
+
+**Amended 2026-11-21 (D-088):** `failure_types` was `dict[FailureKey, int]`. OpenAI's strict mode (D-086)
+can't express a dict: the rewritten schema is an object with no properties and no extra keys, so the model
+could only send `{}`. It is now `FailureCounts`, the five `FailureKey` fields always present. Models and
+`FINAL_ANSWER` live in `tutor/agent/answer.py`; `FINAL_ANSWER.parameters` is
+`FinalAnswer.model_json_schema()`.
+
+**System prompt (T-058, D-088).** `tutor/agent/system_prompt.py`:
+
+```python
+SCHEMA_OBJECTS = ("sessions", "problems", "session_analysis", "session_algorithms", "algorithm_labels",
+                  "scoring_rules", "time_targets", "problem_topics", "counted_attempts")
+
+@dataclass(frozen=True)
+class SystemPrompt:
+    prompt: LoadedPrompt     # agent/<pinned version>
+    text: str                # what the model receives
+    today: date
+    schema_sha256: str       # of the rendered $schema text, logged beside the prompt's own hash (§7)
+
+def agent_today(settings: Settings) -> date          # agent.today, else today in time.timezone
+def build_system_prompt(conn: sqlite3.Connection, *, settings: Settings) -> SystemPrompt
+```
+
+- `$schema`: each `SCHEMA_OBJECTS` entry's `sqlite_master.sql`, verbatim, read through the connection it is
+  given (the read-only one in real use). Bookkeeping (`schema_migrations`, `field_provenance`) and
+  `condensed_timelines` are not shown.
+- `$definitions`: sentences rendered in code from every `scoring_rules` and `time_targets` row.
+- `$limits`: the guardrails as the code enforces them, from `sql.max_rows` and `sql.timeout_s`.
+- `$today`: `agent_today(settings)` as `YYYY-MM-DD`; the template says "Today is $today."
+- The prompt reads schema and rule rows only, never session data, so its text is the same on an empty DB
+  and on the fixture. It doesn't suggest `PRAGMA`, which `run_sql` refuses (T-054).
 
 ### 17.6 "Today"
 
