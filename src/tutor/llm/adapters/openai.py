@@ -8,18 +8,26 @@
   default, which honours `OPENAI_BASE_URL` (the contract tests point it at a local server).
 - `store=False`: OpenAI doesn't keep the session code; the request/response are already in
   `logs/llm_bodies/`.
+
+`chat()` (D-086) uses the same Responses API. Our messages become its input items: text messages
+are role items; an assistant's tool calls are `function_call` items; a tool result is a
+`function_call_output` tied to its call by `call_id`. That API has no "this result is an error" flag,
+so a tool error travels as its text, which starts `ERROR (…)`. Tools are strict function schemas, and
+`parallel_tool_calls` is always false: one tool call per step (D-083).
 """
 
+import json
 import os
 import re
+from typing import Any
 
 import openai
 from openai.types.responses import EasyInputMessageParam, ResponseTextConfigParam
 
-from tutor.llm.adapters import AdapterResponse
+from tutor.llm.adapters import AdapterChatResponse, AdapterResponse, AdapterToolCall
 from tutor.llm.adapters.schema import strict_schema  # re-exported: shared with the Anthropic adapter
 from tutor.llm.errors import LLMConfigError, LLMProviderError
-from tutor.llm.messages import Message
+from tutor.llm.messages import Message, ToolSpec
 
 KEY_ENV = "OPENAI_API_KEY"
 
@@ -42,12 +50,8 @@ class OpenAIAdapter:
         try:
             resp = self._client.responses.create(model=model, input=list(input_items), text=text, store=False,
                                                  timeout=timeout_s)
-        except openai.APIStatusError as e:
-            status = e.status_code
-            raise LLMProviderError(self._scrub(f"OpenAI HTTP {status}: {e.message}"),
-                                   retryable=status == 429 or status >= 500, status_code=status) from None
-        except openai.APIConnectionError as e:  # includes APITimeoutError
-            raise LLMProviderError(f"OpenAI {type(e).__name__}: {e}", retryable=True) from None
+        except (openai.APIStatusError, openai.APIConnectionError) as e:
+            raise self._provider_error(e) from None
         usage = resp.usage
         return AdapterResponse(
             text=resp.output_text or "",
@@ -56,6 +60,37 @@ class OpenAIAdapter:
             request=request,
             response=resp.model_dump(mode="json"),
         )
+
+    def chat(self, *, model: str, messages: list[Message], tools: list[ToolSpec], tool_choice: str,
+             timeout_s: float) -> AdapterChatResponse:
+        request: dict[str, Any] = {"model": model, "input": _chat_items(messages), "store": False}
+        if tool_choice != "none" and tools:   # "none" offers no tool at all
+            request["tools"] = [_function_tool(t) for t in tools]
+            request["tool_choice"] = tool_choice
+            request["parallel_tool_calls"] = False   # D-083: one tool call per step
+        try:
+            resp = self._client.responses.create(**request, timeout=timeout_s)
+        except (openai.APIStatusError, openai.APIConnectionError) as e:
+            raise self._provider_error(e) from None
+        calls = [AdapterToolCall(id=item.call_id, name=item.name, arguments=item.arguments)
+                 for item in resp.output if item.type == "function_call"]
+        usage = resp.usage
+        return AdapterChatResponse(
+            text=resp.output_text or None,
+            tool_calls=calls,
+            input_tokens=usage.input_tokens if usage else 0,
+            output_tokens=usage.output_tokens if usage else 0,
+            request=request,
+            response=resp.model_dump(mode="json"),
+        )
+
+    def _provider_error(self, e: openai.APIStatusError | openai.APIConnectionError) -> LLMProviderError:
+        """One translation of SDK errors for both calls: 429 / 5xx / connection retryable, other 4xx not."""
+        if isinstance(e, openai.APIStatusError):
+            status = e.status_code
+            return LLMProviderError(self._scrub(f"OpenAI HTTP {status}: {e.message}"),
+                                    retryable=status == 429 or status >= 500, status_code=status)
+        return LLMProviderError(f"OpenAI {type(e).__name__}: {e}", retryable=True)   # connection / timeout
 
     def _scrub(self, text: str) -> str:
         """Provider error messages can quote the key back; never let it travel further."""
@@ -71,3 +106,23 @@ def _input_item(m: Message) -> EasyInputMessageParam:
 
 def _schema_name(name: str) -> str:
     return re.sub(r"[^A-Za-z0-9_-]", "_", name)[:64] or "output"
+
+
+def _chat_items(messages: list[Message]) -> list[dict[str, Any]]:
+    """Our messages as Responses API input items, in order."""
+    items: list[dict[str, Any]] = []
+    for m in messages:
+        if m.role == "tool":
+            items.append({"type": "function_call_output", "call_id": m.tool_call_id, "output": m.content})
+            continue
+        if m.content:   # an assistant turn that only calls a tool has no text to send
+            items.append({"role": m.role, "content": m.content})
+        for call in m.tool_calls:
+            items.append({"type": "function_call", "call_id": call.id, "name": call.name,
+                          "arguments": json.dumps(call.arguments)})
+    return items
+
+
+def _function_tool(tool: ToolSpec) -> dict[str, Any]:
+    return {"type": "function", "name": tool.name, "description": tool.description,
+            "parameters": strict_schema(tool.parameters), "strict": True}

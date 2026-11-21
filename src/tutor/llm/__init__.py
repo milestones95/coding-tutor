@@ -3,8 +3,8 @@
 Everything else in `tutor` calls an LLM only through `LLMClient`.
 """
 
-from tutor.llm.client import LLMClient, LLMResult, ModelRef, Usage
+from tutor.llm.client import ChatResult, LLMClient, LLMResult, ModelRef, Usage
 from tutor.llm.errors import LLMConfigError, LLMError, LLMOutputInvalid, LLMProviderError
 
-__all__ = ["LLMClient", "LLMResult", "ModelRef", "Usage",
+__all__ = ["ChatResult", "LLMClient", "LLMResult", "ModelRef", "Usage",
            "LLMError", "LLMConfigError", "LLMOutputInvalid", "LLMProviderError"]

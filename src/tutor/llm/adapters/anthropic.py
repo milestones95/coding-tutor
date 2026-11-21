@@ -18,10 +18,10 @@ import os
 
 import anthropic
 
-from tutor.llm.adapters import AdapterResponse
+from tutor.llm.adapters import AdapterChatResponse, AdapterResponse
 from tutor.llm.adapters.schema import strict_schema
 from tutor.llm.errors import LLMConfigError, LLMProviderError
-from tutor.llm.messages import Message
+from tutor.llm.messages import Message, ToolSpec
 
 KEY_ENV = "ANTHROPIC_API_KEY"
 # Thinking shares this budget with the answer. The Part 1 answers are a few hundred tokens; the
@@ -39,6 +39,11 @@ class AnthropicAdapter:
             raise LLMConfigError(f"{KEY_ENV} is not set; put it in .env to use an anthropic: model")
         self._key = key
         self._client = anthropic.Anthropic(api_key=key, max_retries=0)
+
+    def chat(self, *, model: str, messages: list[Message], tools: list[ToolSpec], tool_choice: str,
+             timeout_s: float) -> AdapterChatResponse:
+        """Not built yet: Anthropic `chat()` comes with the Part 2 model comparison (T-055 "Not included")."""
+        raise LLMConfigError("chat() isn't supported for anthropic: models yet; use an openai: model")
 
     def structured(self, *, model: str, messages: list[Message], schema: dict, schema_name: str,
                    timeout_s: float) -> AdapterResponse:

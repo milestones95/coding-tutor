@@ -12,6 +12,11 @@
    Anything else propagates at once.
 4. Every attempt is one line in `<paths.logs>/llm_calls.jsonl` (§6.5), and the call's request
    and response bodies go to `<paths.logs>/llm_bodies/<call_id>.json`.
+
+`chat()` (D-086) shares steps 1, 2 and 4 and the transient-retry table. Its "invalid output" is a
+tool call whose arguments aren't a JSON object: that request is resent unchanged (there is no schema
+error to show the model), within the same `llm.max_output_retries`. Arguments that are a JSON object
+but don't fit the tool are returned as they are: the agent loop answers them with a tool error.
 """
 
 import json
@@ -20,14 +25,14 @@ import secrets
 import time
 from collections.abc import Callable, Mapping
 from pathlib import Path
-from typing import Generic, Literal, TypeVar
+from typing import Any, Generic, Literal, TypeVar
 
 from pydantic import BaseModel, ConfigDict, ValidationError
 
 from tutor.config import Settings
-from tutor.llm.adapters import Adapter, AdapterResponse
+from tutor.llm.adapters import Adapter, AdapterChatResponse, AdapterResponse, AdapterToolCall
 from tutor.llm.errors import LLMConfigError, LLMOutputInvalid, LLMProviderError
-from tutor.llm.messages import Message
+from tutor.llm.messages import Message, ToolCall, ToolSpec
 from tutor.llm.pricing import DEFAULT_PRICING, Price, price_for
 from tutor.logs import log_event
 from tutor.prompts import LoadedPrompt
@@ -71,6 +76,31 @@ class LLMResult(BaseModel, Generic[T]):
     attempts: int
     usage: Usage          # summed over every attempt: the failed ones were paid for too (D-027)
     latency_ms: int       # the whole call, including backoff waits
+
+
+class ChatResult(BaseModel):
+    text: str | None
+    tool_calls: list[ToolCall]
+    call_id: str
+    usage: Usage          # summed over every attempt, like LLMResult
+    latency_ms: int
+
+
+class _BadArguments(ValueError):
+    """A tool call's arguments aren't a JSON object."""
+
+
+def _parse_calls(calls: list[AdapterToolCall]) -> list[ToolCall]:
+    parsed = []
+    for c in calls:
+        try:
+            args: Any = json.loads(c.arguments)
+        except ValueError:
+            raise _BadArguments(f"{c.name}: arguments are not valid JSON") from None
+        if not isinstance(args, dict):
+            raise _BadArguments(f"{c.name}: arguments are not a JSON object")
+        parsed.append(ToolCall(id=c.id, name=c.name, arguments=args))
+    return parsed
 
 
 def _real_adapter(provider: str) -> Adapter:
@@ -161,14 +191,12 @@ class LLMClient:
                 self._write_bodies(call_id, bodies)
                 if e.retryable and transient_retries < cfg.max_transient_retries:
                     transient_retries += 1
-                    self._sleep(2 ** transient_retries + random.random())
+                    self._backoff(transient_retries)
                     continue
                 raise
 
             cost = price.cost(resp.input_tokens, resp.output_tokens)
-            totals = Usage(input_tokens=totals.input_tokens + resp.input_tokens,
-                           output_tokens=totals.output_tokens + resp.output_tokens,
-                           cost_usd=totals.cost_usd + cost)
+            totals = _add(totals, resp.input_tokens, resp.output_tokens, cost)
             bodies.append({"attempt": attempt, "request": resp.request, "response": resp.response})
             self._write_bodies(call_id, bodies)
             try:
@@ -188,6 +216,65 @@ class LLMClient:
             return LLMResult(output=parsed, call_id=call_id, attempts=attempt, usage=totals,
                              latency_ms=int((time.monotonic() - call_start) * 1000))
 
+    def chat(self, *, purpose: str, messages: list[Message], tools: list[ToolSpec],
+             tool_choice: Literal["auto", "none"], run_id: str, prompt: LoadedPrompt,
+             model: ModelRef | None = None) -> ChatResult:
+        """One model turn offering `tools` (§6.1). `prompt` names the prompt the messages were built from,
+        for the log; `purpose` picks the model like `field` does (`llm.fields.<purpose>`)."""
+        ref = self.model_for(purpose, model)
+        price = price_for(self._pricing_path, str(ref))
+        adapter = self._adapter(ref.provider)
+        cfg = self._settings.llm
+
+        call_id = secrets.token_hex(8)
+        common = {"call_id": call_id, "kind": "chat", "field": purpose, "prompt_name": prompt.name,
+                  "prompt_version": prompt.version, "prompt_sha256": prompt.sha256,
+                  "provider": ref.provider, "model": ref.model}
+        bodies: list[dict] = []
+        totals = Usage(input_tokens=0, output_tokens=0, cost_usd=0.0)
+        output_retries = transient_retries = attempt = 0
+        call_start = time.monotonic()
+
+        while True:
+            attempt += 1
+            started = time.monotonic()
+            try:
+                resp: AdapterChatResponse = adapter.chat(model=ref.model, messages=list(messages), tools=list(tools),
+                                                         tool_choice=tool_choice, timeout_s=float(cfg.timeout_s))
+            except LLMProviderError as e:
+                self._log(run_id, common, attempt, started, 0, 0, 0.0, "provider_error", str(e))
+                bodies.append({"attempt": attempt, "request": {"model": ref.model,
+                               "messages": [m.model_dump() for m in messages]}, "error": str(e)})
+                self._write_bodies(call_id, bodies)
+                if e.retryable and transient_retries < cfg.max_transient_retries:
+                    transient_retries += 1
+                    self._backoff(transient_retries)
+                    continue
+                raise
+
+            cost = price.cost(resp.input_tokens, resp.output_tokens)
+            totals = _add(totals, resp.input_tokens, resp.output_tokens, cost)
+            bodies.append({"attempt": attempt, "request": resp.request, "response": resp.response})
+            self._write_bodies(call_id, bodies)
+            try:
+                calls = _parse_calls(resp.tool_calls)
+            except _BadArguments as e:
+                self._log(run_id, common, attempt, started, resp.input_tokens, resp.output_tokens, cost,
+                          "invalid_output", str(e))
+                if output_retries < cfg.max_output_retries:
+                    output_retries += 1
+                    continue   # resend unchanged: no schema error to show the model
+                raise LLMOutputInvalid(f"{purpose}: tool-call arguments still unreadable after {attempt} attempts: "
+                                       f"{e}") from None
+
+            self._log(run_id, common, attempt, started, resp.input_tokens, resp.output_tokens, cost, "ok", None)
+            return ChatResult(text=resp.text or None, tool_calls=calls, call_id=call_id, usage=totals,
+                              latency_ms=int((time.monotonic() - call_start) * 1000))
+
+    def _backoff(self, retry: int) -> None:
+        """Before transient retry `retry` (1-based): 2**retry seconds + jitter in [0, 1) (§6.4)."""
+        self._sleep(2 ** retry + random.random())
+
     # ------------------------------------------------------------ logging
 
     def _log(self, run_id, common, attempt, started, input_tokens, output_tokens, cost, outcome, error):
@@ -200,3 +287,8 @@ class LLMClient:
         path = self._bodies_dir / f"{call_id}.json"
         path.write_text(json.dumps({"call_id": call_id, "exchanges": attempts}, indent=2, default=str,
                                    ensure_ascii=False))
+
+
+def _add(totals: Usage, input_tokens: int, output_tokens: int, cost: float) -> Usage:
+    return Usage(input_tokens=totals.input_tokens + input_tokens,
+                 output_tokens=totals.output_tokens + output_tokens, cost_usd=totals.cost_usd + cost)
