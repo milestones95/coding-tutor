@@ -150,7 +150,8 @@ def v3_with_rows(tmp_path, settings):
 
 
 def test_dw1_0004_remaps_stored_rows_by_status(v3_with_rows, settings):
-    assert migrate(v3_with_rows, settings=settings) == [4]
+    # T-053 correction: 0005 now follows, so a v3 DB applies 4 first (then 5); the test is about 4.
+    assert migrate(v3_with_rows, settings=settings)[:1] == [4]
     con = sqlite3.connect(v3_with_rows)
     got = {r[0]: r[1:] for r in con.execute(
         "SELECT session_id, failure_type, failure_type_source, failure_explanation FROM session_analysis")}
