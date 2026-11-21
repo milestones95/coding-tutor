@@ -1303,3 +1303,14 @@ change there. OpenAI chat uses the Responses API, like `structured()`.
 **Why.** A tool call whose arguments can't be read is no call at all, so it can't go to the loop; one
 whose arguments are readable but wrong is a mistake the model should see and fix, and the trajectory
 grader should count. The human chose all four at `/test write T-055`.
+
+## D-087 · A gap answer may mention dated history outside the lookback · 2026-11-21 · human
+**Decision.** For a "what do I keep missing" question, the expected answer covers the lookback only (60 days
+unless asked). A theme that recurs only outside it (the fixture's heap theme, May 2026) must not be
+presented as a current gap. Mentioning it as clearly dated history ("back in May you mixed up the heap
+direction twice") **passes**: it is neither required nor penalized. Asked about all time, the same theme is
+an expected finding.
+**Why.** The rule (D-076) asks what recurs now; an old pattern called current would contradict a strength.
+Dated history is true and useful, so penalizing it would grade a better answer down. The human chose this
+at `/test write T-057`; M6's answer judge and its calibration set apply it.
+
