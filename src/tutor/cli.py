@@ -1,6 +1,6 @@
 """Command-line entry points: `tutor` and `tutor-eval` (architecture §2, §8.2).
 
-Subcommands so far: `tutor prompts check` (T-005), `tutor smoke` (T-007), `tutor migrate` (T-008), `tutor analyze` / `rebuild-timelines` / `check` (T-011). Each task adds its own subcommand (`analyze`, `ask`, `migrate`,
+Subcommands so far: `tutor prompts check` (T-005), `tutor smoke` (T-007), `tutor migrate` (T-008), `tutor analyze` / `rebuild-timelines` / `check` (T-011), `tutor ask` (T-060). Each task adds its own subcommand (`analyze`, `ask`, `migrate`,
 `run`, `estimate`, …) when it is built. argparse keeps this dependency-free.
 """
 
@@ -45,6 +45,14 @@ def _tutor_parser() -> argparse.ArgumentParser:
     rb.set_defaults(handler=_rebuild)
     ck = sub.add_parser("check", help="fail if any analysis row was built from a different condenser version")
     ck.set_defaults(handler=_check)
+
+    ask = sub.add_parser("ask", help="ask the Progress Agent about your practice history (architecture §9, D-090)")
+    ask.add_argument("question", help="the question, in quotes")
+    ask.add_argument("--db", choices=["fixture", "analysis"], default="analysis",
+                     help="analysis = your data (default); fixture = the frozen eval fixture, as of its own date")
+    ask.add_argument("--model", default=None, metavar="PROVIDER:MODEL", help="override the configured model")
+    ask.add_argument("--question-id", default="ask", help="names the trajectory file (default: ask)")
+    ask.set_defaults(handler=_ask)
     return p
 
 
@@ -140,6 +148,45 @@ def _rebuild(args: argparse.Namespace) -> int:
     print(f"rebuild-timelines {run_id}: {r.rebuilt} rebuilt, {len(r.orphaned)} orphaned (kept), "
           f"{r.not_analyzed} not analyzed yet (run `tutor analyze`)")
     return 0
+
+
+def fixture_as_of() -> date:
+    """The fixture's "today" (§17.6): `evals/fixtures/fixture.json`'s `as_of`, the date its answers hold on."""
+    from tutor.config import REPO_ROOT
+
+    return date.fromisoformat(json.loads((REPO_ROOT / "evals" / "fixtures" / "fixture.json").read_text())["as_of"])
+
+
+def _ask(args: argparse.Namespace) -> int:
+    from tutor.agent.loop import run_agent
+    from tutor.config import ConfigError, load_settings
+    from tutor.db.readonly import ReadOnlyPathError
+    from tutor.llm import LLMClient, LLMConfigError, ModelRef
+    from tutor.logs import new_run_id
+    from tutor.prompts import PromptError
+
+    run_id = new_run_id()
+    try:
+        settings = load_settings()
+        if args.db == "fixture":   # D-090: the fixture's date always, whatever agent.today says
+            agent = settings.agent.model_copy(update={"today": fixture_as_of()})
+            settings = settings.model_copy(update={"agent": agent})
+        db_path = settings.paths.fixture_db if args.db == "fixture" else settings.paths.analysis_db
+        model = ModelRef.parse(args.model) if args.model else None
+        result = run_agent(args.question, db_path=db_path, run_id=run_id, question_id=args.question_id,
+                           client=LLMClient(settings), settings=settings, model=model)
+    except (LLMConfigError, ConfigError, ReadOnlyPathError, PromptError, ValueError) as e:
+        print(f"error: {e}", file=sys.stderr)
+        return 1
+
+    end = json.loads(result.trajectory_path.read_text().splitlines()[-1])
+    if result.answer is not None:
+        print(result.answer.answer)
+    print(json.dumps({"run_id": run_id, "question_id": args.question_id, "stop_reason": result.stop_reason,
+                      "steps": result.steps, "cost_usd": result.usage.cost_usd, "latency_ms": end["latency_ms"],
+                      "trajectory": str(result.trajectory_path),
+                      "answer": json.loads(result.answer.model_dump_json()) if result.answer else None}))
+    return 0 if result.stop_reason == "answered" else 1
 
 
 def _check(args: argparse.Namespace) -> int:
