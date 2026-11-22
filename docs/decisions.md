@@ -1406,3 +1406,28 @@ The human chose to keep 6 / 2 knowing two test cases make a coarse check: more j
 calibration (T-068) more variety, and the fixture's 3 themes don't support many more distinct questions. The
 human approved every question, finding and factual part at `/test write T-062`, including 4 edits that make
 sentences stand on their own.
+
+## D-094 · The agent suite in the eval runner: loading, running, the record, estimate, test runs · 2026-11-22 · human
+**Decision.** (1) Agent cases load as `AgentCase` (the §17.7 shape, extra fields refused) through the same
+`load_cases`; `load_findings(split, *, root, milestone)` reads `<split>/findings.json` behind the same test-split
+lock. (2) `tutor-eval run|estimate --suite agent --predictor agent [--model P:M]` runs `run_agent` once per case and
+repeat, always on `paths.fixture_db` with today = `fixture.json`'s `as_of` (config ignored, as `tutor ask --db
+fixture`), run id = the record's, question id = `<case_id>.r<repeat>`. The agent gets the question only. (3) Graders
+get `output = {answer (FinalAnswer as dict, or null), stop_reason, steps}` and `ctx.trajectory_path`; step-cap and
+error runs are graded like any other; a row's `error` is set only when an exception escapes. (4) The record adds
+`fixture_version`, `fixture_sha256`, `today`, `schema_sha256`, `max_steps`; `condenser_version` is null; rows add
+`kind`, `check`, `stop_reason`, `steps`, `trajectory_path`; aggregates replace `by_source` with `by_kind` and add
+`efficiency` (`runs`; `steps` median, max; tokens total, mean; `cost_usd` total, per case; `latency_ms` median, max;
+`stop_reasons` answered / step_cap / error). `consistency` compares the `FinalAnswer` without `answer` across repeats.
+(5) `estimate` = cases × repeats × the mean cost per case of the last dev agent run in `index.jsonl` with the same
+provider, model and prompt version (`basis: "history:<run_id>"`), else an upper bound at `max_steps`
+(`basis: "upper_bound"`). (6) A test-split run keeps aggregates only and writes trajectories to a temporary
+directory removed after grading; LLM request bodies are logged as for Part 1's test runs. (7) Until T-064 the suite
+has no graders: `metric` and `accuracy` are null and the record is still written.
+**Why.** §17.7's case has no session, so Part 1's `Case` can't hold it; one loader keeps one lock (rule 2). The
+fixture's answers hold only on its date. Step-cap and error runs are exactly what the trajectory grader must see, so
+dropping them as errors would hide failures. Each version field is something a later number must name (rule 7);
+efficiency is the eval plan's seventh row, logged now so M8 can compare models. Prose always differs, so comparing
+it would make consistency meaningless. An estimate from a real run is honest about cost; with none, a stated upper
+bound beats a guess. A trajectory holds the question and answer, so leaving it on disk would break "aggregates
+only". The human chose all seven at `/test write T-063`.
