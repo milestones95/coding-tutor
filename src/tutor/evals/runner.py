@@ -9,17 +9,21 @@ A predictor is any callable `Session -> dict` with `.name` and `.version`: the k
 now, the LLM fields from M3.
 """
 
+import hashlib
 import json
+import shutil
+import statistics
 import subprocess
 import sys
+import tempfile
 import time
-from datetime import UTC, datetime
+from datetime import UTC, date, datetime
 from pathlib import Path
 from typing import Any, Protocol
 
 from tutor.condense import CONDENSER_VERSION
 from tutor.config import REPO_ROOT, Settings
-from tutor.evals.cases import DEFAULT_ROOT, CaseError, load_case_session, load_cases
+from tutor.evals.cases import DEFAULT_ROOT, AgentCase, Case, CaseError, load_case_session, load_cases
 from tutor.llm import LLMClient, ModelRef
 from tutor.llm.client import Usage
 from tutor.llm.pricing import DEFAULT_PRICING, price_for
@@ -54,6 +58,8 @@ def graders_for(suite: str) -> list:
         from evals.graders.timeline_judge import TimelineJudge
 
         return [TimelineJudge()]
+    if suite == "agent":      # the agent graders arrive in T-064 – T-067; until then a run records efficiency only
+        return []
     raise NotImplementedError(f"no graders for suite {suite!r} yet (failure: M3, timeline: M4)")
 
 
@@ -185,8 +191,70 @@ class FailureRulesPredictor:
         return {"failure_type": ft.value, "source": "rule", "explanation": None}
 
 
+FIXTURES = REPO_ROOT / "evals" / "fixtures"
+
+
+def fixture_meta() -> dict:
+    """`fixture.json`: the fixture's `as_of` (the agent's "today", §17.6) and its version."""
+    return json.loads((FIXTURES / "fixture.json").read_text())
+
+
+class AgentPredictor:
+    """The Progress Agent as a runner predictor (D-094). It holds what every run shares: the settings with
+    today pinned to the fixture's date, the model, and the rendered system prompt's versions. Each call is one
+    `run_agent` run, the same loop `tutor ask` uses (§8.2: never a copy), on the fixture database."""
+
+    name = "agent"
+
+    def __init__(self, settings: Settings, *, client: LLMClient | None = None, model: ModelRef | None = None):
+        from tutor.agent.loop import PURPOSE
+        from tutor.agent.system_prompt import build_system_prompt
+        from tutor.db.readonly import open_readonly
+
+        meta = fixture_meta()
+        self.today = date.fromisoformat(meta["as_of"])
+        self.fixture_version = meta["fixture_version"]
+        # today is the fixture's whatever config says: its answers hold on that date only (D-090, D-094)
+        self.settings = settings.model_copy(update={"agent": settings.agent.model_copy(update={"today": self.today})})
+        self.db_path = Path(self.settings.paths.fixture_db)
+        self._client, self._model = client or LLMClient(settings), model
+        self.ref = self._client.model_for(PURPOSE, model)
+        self.price = self._client.price_for(PURPOSE, model)     # LLMConfigError now, not on case 1
+        self.provider = self.ref.provider
+        conn = open_readonly(self.db_path, settings=self.settings)
+        try:
+            system = build_system_prompt(conn, settings=self.settings)
+        finally:
+            conn.close()
+        self.version = system.prompt.version
+        self.prompt_versions = {system.prompt.name: system.prompt.version}
+        self.prompt_sha256 = {system.prompt.name: system.prompt.sha256}
+        self.schema_sha256 = system.schema_sha256
+        self.system_tokens = len(system.text) // 4      # a rough count, for the upper-bound estimate only
+        self.max_steps = self.settings.agent.max_steps
+        self.fixture_sha256 = hashlib.sha256(self.db_path.read_bytes()).hexdigest()
+        self.run_id = new_run_id()
+
+    def upper_bound_per_case(self) -> float:
+        """A run that uses every step. Each step resends the conversation, so step s reads the system prompt
+        plus ~1,500 tokens per earlier step; ~500 tokens out per step (D-095). Deliberately high."""
+        steps = range(1, self.max_steps + 1)
+        tokens_in = sum(self.system_tokens + 1500 * (s - 1) for s in steps)
+        return self.price.cost(tokens_in, 500 * self.max_steps)
+
+    def __call__(self, question: str, *, question_id: str, logs: Path | None = None):
+        """One agent run. `logs` redirects the trajectory (a test-split run's temporary directory)."""
+        from tutor.agent.loop import run_agent
+
+        settings = self.settings
+        if logs is not None:
+            settings = settings.model_copy(update={"paths": settings.paths.model_copy(update={"logs": logs})})
+        return run_agent(question, db_path=self.db_path, run_id=self.run_id, question_id=question_id,
+                         client=self._client, settings=settings, model=self._model)
+
+
 def predictor_named(name: str, *, settings: Settings | None = None, client: LLMClient | None = None,
-                    model: ModelRef | None = None) -> Predictor:
+                    model: ModelRef | None = None) -> "Predictor | AgentPredictor":
     _evals_importable()
     if name == "keyword_baseline":
         from evals.graders.keyword_baseline import KeywordBaseline
@@ -208,8 +276,12 @@ def predictor_named(name: str, *, settings: Settings | None = None, client: LLMC
         if settings is None:
             raise ValueError("the timeline predictor needs settings")
         return TimelinePredictor(settings, client=client, model=model)
+    if name == "agent":
+        if settings is None:
+            raise ValueError("the agent predictor needs settings")
+        return AgentPredictor(settings, client=client, model=model)
     raise ValueError(f"unknown predictor {name!r}; available: keyword_baseline, algorithm, failure, failure_rules, "
-                     "timeline")
+                     "timeline, agent")
 
 
 def _git() -> tuple[str, bool]:
@@ -223,12 +295,45 @@ def _now() -> str:
     return datetime.now(UTC).isoformat(timespec="seconds").replace("+00:00", "Z")
 
 
-def estimate(suite: str, split: str, *, predictor: Predictor, repeats: int = 1, root: Path | None = None,
-             milestone: str | None = None) -> dict:
+def _check_pairing(suite: str, predictor: object) -> None:
+    """The agent predictor answers questions; the others read sessions. A mismatch is a usage error."""
+    if (suite == "agent") != isinstance(predictor, AgentPredictor):
+        raise ValueError("--suite agent runs with --predictor agent, and --predictor agent only with --suite agent")
+
+
+def estimate(suite: str, split: str, *, predictor: "Predictor | AgentPredictor", repeats: int = 1, root: Path | None = None,
+             milestone: str | None = None, results_dir: Path | None = None) -> dict:
     """Projected calls and cost; makes no predictor calls. Non-LLM predictors cost nothing."""
-    cases = load_cases(suite, split, root=root or DEFAULT_ROOT, milestone=milestone)
+    _check_pairing(suite, predictor)
+    root = root or DEFAULT_ROOT
+    cases = load_cases(suite, split, root=root, milestone=milestone)
+    calls = len(cases) * repeats
+    if isinstance(predictor, AgentPredictor):
+        per_case, basis = _agent_cost_per_case(predictor, results_dir or root / "results")
+        return {"cases": len(cases), "calls": calls, "cost_usd": round(calls * per_case, 6), "basis": basis}
     per_call = float(getattr(predictor, "est_cost_per_call", 0.0))
-    return {"cases": len(cases), "calls": len(cases) * repeats, "cost_usd": round(len(cases) * repeats * per_call, 6)}
+    return {"cases": len(cases), "calls": calls, "cost_usd": round(calls * per_call, 6)}
+
+
+def _agent_cost_per_case(predictor: AgentPredictor, results_dir: Path) -> tuple[float, str]:
+    """The mean cost per run of the last dev agent run with this provider, model and prompt (D-094 5), else
+    the predictor's upper bound. Reads `index.jsonl` only, so it never calls the model."""
+    index = results_dir / "index.jsonl"
+    last = None
+    if index.is_file():
+        for line in index.read_text().splitlines():
+            try:
+                r = json.loads(line)
+            except json.JSONDecodeError:
+                continue
+            runs = (r.get("aggregates") or {}).get("efficiency", {}).get("runs")
+            if (r.get("suite"), r.get("split")) == ("agent", "dev") and runs \
+                    and r.get("provider") == predictor.provider and r.get("model") == predictor.ref.model \
+                    and r.get("prompt_versions") == predictor.prompt_versions:
+                last = r
+    if last is not None:
+        return last["cost_usd_total"] / last["aggregates"]["efficiency"]["runs"], f"history:{last['run_id']}"
+    return predictor.upper_bound_per_case(), "upper_bound"
 
 
 CALIBRATED_AT = 0.85   # rule 8: a judge's numbers count only at this agreement with the human's grades
@@ -272,11 +377,16 @@ def _by_metric(rows: list[dict]) -> dict[str, dict]:
     return {m: {"mean": sum(v) / len(v), "n": len(v)} for m, v in values.items()}
 
 
-def run(suite: str, split: str, *, predictor: Predictor, settings: Settings, repeats: int = 1,
+def run(suite: str, split: str, *, predictor: "Predictor | AgentPredictor", settings: Settings, repeats: int = 1,
         milestone: str | None = None, root: Path | None = None, results_dir: Path | None = None,
         graders: list | None = None, judge_client: LLMClient | None = None) -> dict:
+    _check_pairing(suite, predictor)
     root = root or DEFAULT_ROOT
-    cases = load_cases(suite, split, root=root, milestone=milestone)   # refuses a locked test split first
+    if isinstance(predictor, AgentPredictor):      # a question, not a session: its own loop below (D-094)
+        return _run_agent_suite(split, predictor=predictor, repeats=repeats, milestone=milestone, root=root,
+                                results_dir=results_dir, graders=graders, judge_client=judge_client,
+                                settings=settings)
+    cases = [c for c in load_cases(suite, split, root=root, milestone=milestone) if isinstance(c, Case)]
     _evals_importable()
     from evals.graders.base import GradeContext
 
@@ -371,12 +481,144 @@ def run(suite: str, split: str, *, predictor: Predictor, settings: Settings, rep
         },
         "cost_usd_total": round(sum(r["cost_usd"] + r["judge_cost_usd"] for r in rows), 6),
     }
-    out = (results_dir or root / "results")
-    (out / suite).mkdir(parents=True, exist_ok=True)
-    (out / suite / f"{run_id}.json").write_text(json.dumps(record, indent=2, ensure_ascii=False) + "\n")
+    _save(record, results_dir or root / "results")
+    return record
+
+
+def _save(record: dict, out: Path) -> None:
+    """`<out>/<suite>/<run_id>.json` and one summary line (no per-case rows) in `<out>/index.jsonl` (§8.3)."""
+    (out / record["suite"]).mkdir(parents=True, exist_ok=True)
+    (out / record["suite"] / f"{record['run_id']}.json").write_text(
+        json.dumps(record, indent=2, ensure_ascii=False) + "\n")
     with (out / "index.jsonl").open("a", encoding="utf-8") as f:
         f.write(json.dumps({k: v for k, v in record.items() if k != "cases"}, ensure_ascii=False) + "\n")
+
+
+# ------------------------------------------------------------------ the agent suite (T-063, D-094)
+
+def _claims(answer: dict | None) -> str:
+    """What consistency compares: the claims block without the prose, which differs every run."""
+    return json.dumps({k: v for k, v in (answer or {}).items() if k != "answer"} if answer else None, sort_keys=True)
+
+
+def _end_event(path: Path) -> dict:
+    lines = path.read_text().splitlines()
+    end = json.loads(lines[-1]) if lines else {}
+    return end if end.get("type") == "end" else {}
+
+
+def _efficiency(rows: list[dict]) -> dict:
+    """The eval plan's efficiency row, per run of the agent (D-094 4). Rows that raised have no run."""
+    ran = [r for r in rows if r["stop_reason"] is not None]
+    if not ran:
+        return {"runs": 0, "steps": None, "input_tokens": None, "output_tokens": None, "cost_usd": None,
+                "latency_ms": None, "stop_reasons": {"answered": 0, "step_cap": 0, "error": 0}}
+
+    def col(k: str) -> list:
+        return [r[k] for r in ran]
+
+    return {"runs": len(ran),
+            "steps": {"median": statistics.median(col("steps")), "max": max(col("steps"))},
+            "input_tokens": {"total": sum(col("input_tokens")), "mean": statistics.mean(col("input_tokens"))},
+            "output_tokens": {"total": sum(col("output_tokens")), "mean": statistics.mean(col("output_tokens"))},
+            "cost_usd": {"total": round(sum(col("cost_usd")), 6), "per_case": sum(col("cost_usd")) / len(ran)},
+            "latency_ms": {"median": statistics.median(col("latency_ms")), "max": max(col("latency_ms"))},
+            "stop_reasons": {s: sum(r["stop_reason"] == s for r in ran) for s in ("answered", "step_cap", "error")}}
+
+
+def _run_agent_suite(split: str, *, predictor: AgentPredictor, settings: Settings, repeats: int, milestone: str | None,
+                     root: Path, results_dir: Path | None, graders: list | None,
+                     judge_client: LLMClient | None) -> dict:
+    """Every case × repeat is one `run_agent` run; its trajectory is graded, then (test split) thrown away."""
+    cases: list[AgentCase] = load_cases("agent", split, root=root, milestone=milestone)   # the lock first
+    _evals_importable()
+    graders = graders if graders is not None else graders_for("agent")
+    judges = [g for g in graders if getattr(g, "kind", None) == "llm_judge"]
+    run_id, started = new_run_id(), _now()
+    predictor.run_id = run_id                  # trajectories and logged calls carry the record's id
+    if judges:
+        judge_client = judge_client or LLMClient(settings)
+        for j in judges:
+            j.run_id = run_id
+    sealed = split == "test"
+    scratch = Path(tempfile.mkdtemp(prefix="tutor-agent-test-")) if sealed else None   # D-094 6
+    rows: list[dict] = []
+    try:
+        for case in cases:
+            for rep in range(1, repeats + 1):
+                rows.append(_agent_row(case, rep, predictor, graders, judges, judge_client, scratch))
+    finally:
+        if scratch is not None:
+            shutil.rmtree(scratch, ignore_errors=True)
+
+    by_case: dict[str, set[str]] = {}
+    for r in rows:
+        by_case.setdefault(r["case_id"], set()).add(_claims(r["output"].get("answer")))
+    sha, dirty = _git()
+    kinds = ("factual", "judgment")
+    record = {
+        "run_id": run_id, "suite": "agent", "split": split,
+        "dataset_version": cases[0].dataset_version if cases else f"{split}-v1",
+        "started_at": started, "finished_at": _now(), "git_sha": sha, "git_dirty": dirty,
+        "provider": predictor.provider, "model": predictor.ref.model,
+        "prompt_versions": dict(predictor.prompt_versions), "prompt_sha256": dict(predictor.prompt_sha256),
+        "condenser_version": None,             # the agent reads stored fields, never condensed events itself
+        "fixture_version": predictor.fixture_version, "fixture_sha256": predictor.fixture_sha256,
+        "today": predictor.today.isoformat(), "schema_sha256": predictor.schema_sha256,
+        "max_steps": predictor.max_steps,
+        "judge": _judge_info(judges[0], judge_client, root) if judges and judge_client else None,
+        "repeats": repeats,
+        "metric": graders[0].name if graders else None,
+        "cases": [] if sealed else rows,       # rule 2: test runs keep aggregates only
+        "aggregates": {
+            "accuracy": (sum((r["grades"][0]["value"] if r["grades"] else 0.0) for r in rows) / len(rows))
+                        if graders and rows else None,
+            "by_kind": {k: {"n": len({r["case_id"] for r in rows if r["kind"] == k}),
+                            "by_metric": _by_metric([r for r in rows if r["kind"] == k])} for k in kinds},
+            "consistency": (sum(len(v) == 1 for v in by_case.values()) / len(by_case)) if by_case else None,
+            "errors": sum(1 for r in rows if r["error"]),
+            "by_metric": _by_metric(rows),
+            "efficiency": _efficiency(rows),
+        },
+        "cost_usd_total": round(sum(r["cost_usd"] + r["judge_cost_usd"] for r in rows), 6),
+    }
+    _save(record, results_dir or root / "results")
     return record
+
+
+def _agent_row(case: AgentCase, rep: int, predictor: AgentPredictor, graders: list, judges: list,
+               judge_client: LLMClient | None, scratch: Path | None) -> dict:
+    """One run of one case: the agent gets the question only (rule 1); graders get case, output, trajectory."""
+    from evals.graders.base import GradeContext
+
+    row: dict = {"case_id": case.case_id, "repeat": rep, "kind": case.expected.get("kind"),
+                 "check": case.expected.get("check"), "output": {}, "trajectory_path": None, "grades": [],
+                 "error": None, "stop_reason": None, "steps": 0, "cost_usd": 0.0, "judge_cost_usd": 0.0,
+                 "latency_ms": 0, "input_tokens": 0, "output_tokens": 0}
+    try:
+        result = predictor(case.question, question_id=f"{case.case_id}.r{rep}", logs=scratch)
+    except Exception as e:     # a bug or setup failure mid-run is a scored error, not a crashed run
+        row["error"] = f"{type(e).__name__}: {e}"
+        return row
+    answer = json.loads(result.answer.model_dump_json()) if result.answer else None
+    end = _end_event(result.trajectory_path)
+    row.update(output={"answer": answer, "stop_reason": result.stop_reason, "steps": result.steps},
+               trajectory_path=str(result.trajectory_path), stop_reason=result.stop_reason, steps=result.steps,
+               cost_usd=result.usage.cost_usd, input_tokens=result.usage.input_tokens,
+               output_tokens=result.usage.output_tokens, latency_ms=int(end.get("latency_ms", 0)))
+    ctx = GradeContext(trajectory_path=result.trajectory_path, client=judge_client if judges else None)
+    for gr in graders:
+        is_judge = gr in judges
+        try:
+            row["grades"] += [g.model_dump() for g in gr.grade(case, row["output"], ctx)]
+        except Exception as e:
+            row["error"] = f"judge: {type(e).__name__}: {e}" if is_judge else f"grader: {type(e).__name__}: {e}"
+            row["grades"] = []
+            break
+        finally:
+            ju = getattr(gr, "last_usage", None) if is_judge else None
+            row["judge_cost_usd"] += ju.cost_usd if ju else 0.0
+    return row
 
 
 def _judge_label(judge: dict | None) -> str:
@@ -390,6 +632,8 @@ def summary_line(record: dict) -> str:
         return "—" if v is None else f"{v:.2f}"
 
     a = record["aggregates"]
+    if record["suite"] == "agent":
+        return _agent_summary(record, fmt)
     parts = [f"{src} {fmt(a['by_source'][src]['accuracy'])} (n={a['by_source'][src]['n']})" for src in ("real", "synthetic")]
     if "by_decider" in a:
         parts += [f"{d} {fmt(a['by_decider'][d]['accuracy'])} (n={a['by_decider'][d]['n']})" for d in ("rule", "llm")]
@@ -402,3 +646,17 @@ def summary_line(record: dict) -> str:
             f"dataset {record['dataset_version']}, condenser {record['condenser_version']}, "
             f"judge {_judge_label(record['judge'])} | {', '.join(parts)} | errors {a['errors']} | "
             f"consistency {fmt(a['consistency'])} | ${record['cost_usd_total']:.4f} | run {record['run_id']}")
+
+
+def _agent_summary(record: dict, fmt: Any) -> str:
+    a, e = record["aggregates"], record["aggregates"]["efficiency"]
+    prompts = ", ".join(f"{n}-{v}" for n, v in record["prompt_versions"].items())
+    sr = e["stop_reasons"]
+    runs = (f"answered {sr['answered']}/{e['runs']}, step_cap {sr['step_cap']}, error {sr['error']} | "
+            f"steps median {e['steps']['median']} max {e['steps']['max']} | "
+            f"latency median {e['latency_ms']['median']} ms max {e['latency_ms']['max']} ms") if e["runs"] else "no runs"
+    return (f"agent {record['metric'] or '—'} {fmt(a['accuracy'])} @ prompt {prompts}, "
+            f"model {record['provider']}:{record['model']}, dataset {record['dataset_version']}, "
+            f"fixture {record['fixture_version']}, judge {_judge_label(record['judge'])} | {runs} | "
+            f"errors {a['errors']} | consistency {fmt(a['consistency'])} | ${record['cost_usd_total']:.4f} | "
+            f"run {record['run_id']}")

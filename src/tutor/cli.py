@@ -217,7 +217,8 @@ def _eval_parser() -> argparse.ArgumentParser:
         c = sub.add_parser(name, help=helptext)
         c.add_argument("--suite", required=True, choices=["failure", "algorithm", "timeline", "agent"])
         c.add_argument("--split", default="dev", choices=["dev", "test"])
-        c.add_argument("--predictor", required=True, help="what produces the output, e.g. keyword_baseline")
+        c.add_argument("--predictor", required=True,
+                       help="what produces the output, e.g. keyword_baseline; `agent` for --suite agent")
         c.add_argument("--repeats", type=int, default=1)
         c.add_argument("--milestone", default=None, help="required for --split test, and must be approved")
         c.add_argument("--model", default=None, metavar="PROVIDER:MODEL",
@@ -249,7 +250,8 @@ def _eval_run(args: argparse.Namespace) -> int:
         settings = load_settings()
         predictor = _eval_predictor(args, settings)
         est = estimate(args.suite, args.split, predictor=predictor, repeats=args.repeats, milestone=args.milestone)
-        print(f"estimate: {est['calls']} calls, ${est['cost_usd']:.4f}", file=sys.stderr)
+        basis = f" ({est['basis']})" if "basis" in est else ""
+        print(f"estimate: {est['calls']} calls, ${est['cost_usd']:.4f}{basis}", file=sys.stderr)
         record = run(args.suite, args.split, predictor=predictor, settings=settings,
                      repeats=args.repeats, milestone=args.milestone)
     except _eval_errors() as e:
@@ -269,7 +271,9 @@ def _eval_estimate(args: argparse.Namespace) -> int:
     except _eval_errors() as e:
         print(f"error: {e}", file=sys.stderr)
         return 1
-    print(f"{args.suite}/{args.split}: {est['cases']} cases × {args.repeats} = {est['calls']} calls, ${est['cost_usd']:.4f}")
+    basis = f" ({est['basis']})" if "basis" in est else ""
+    print(f"{args.suite}/{args.split}: {est['cases']} cases × {args.repeats} = {est['calls']} calls, "
+          f"${est['cost_usd']:.4f}{basis}")
     return 0
 
 

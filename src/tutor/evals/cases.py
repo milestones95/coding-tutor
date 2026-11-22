@@ -12,7 +12,7 @@ forget it.
 
 import json
 from pathlib import Path
-from typing import Literal
+from typing import Literal, overload
 
 from pydantic import BaseModel, ConfigDict, ValidationError, model_validator
 
@@ -69,6 +69,20 @@ class Case(_Model):
         return self
 
 
+class AgentCase(_Model):
+    """One agent-suite case (architecture §17.7, D-094): a question and its answer key. No session: the agent
+    reads the fixture. `expected` (reference SQL and result, finding ids) never reaches the agent."""
+    case_id: str
+    suite: Literal["agent"]
+    split: Literal["dev", "test"]
+    dataset_version: str
+    question: str
+    expected: dict
+    label_source: Literal["human_approved"]
+    tags: list[str] = []
+    notes: str = ""
+
+
 def _check_lock(root: Path, milestone: str | None) -> None:
     approvals = root / "test_approvals.json"
     if milestone is None:
@@ -81,7 +95,19 @@ def _check_lock(root: Path, milestone: str | None) -> None:
         raise SplitLockedError(f"milestone {milestone!r} isn't approved in {approvals.name}")
 
 
-def load_cases(suite: str, split: str, *, root: Path | None = None, milestone: str | None = None) -> list[Case]:
+@overload
+def load_cases(suite: Literal["agent"], split: str, *, root: Path | None = None,
+               milestone: str | None = None) -> list[AgentCase]: ...
+@overload
+def load_cases(suite: Literal["failure", "algorithm", "timeline"], split: str, *, root: Path | None = None,
+               milestone: str | None = None) -> list[Case]: ...
+@overload
+def load_cases(suite: str, split: str, *, root: Path | None = None,
+               milestone: str | None = None) -> list[Case] | list[AgentCase]: ...
+
+
+def load_cases(suite: str, split: str, *, root: Path | None = None,
+               milestone: str | None = None) -> list[Case] | list[AgentCase]:
     if suite not in SUITES:
         raise ValueError(f"unknown suite {suite!r}; one of {SUITES}")
     if split not in SPLITS:
@@ -94,12 +120,13 @@ def load_cases(suite: str, split: str, *, root: Path | None = None, milestone: s
         _check_lock(root, milestone)
     if not path.is_file():
         raise CaseError(f"no cases file at {path}")
-    out: list[Case] = []
+    model: type[Case] | type[AgentCase] = AgentCase if suite == "agent" else Case
+    out: list = []
     for n, line in enumerate(path.read_text().splitlines(), 1):
         if not line.strip():
             continue
         try:
-            case = Case.model_validate(json.loads(line))
+            case = model.model_validate(json.loads(line))
         except (json.JSONDecodeError, ValidationError) as e:
             raise CaseError(f"{path.name}:{n}: {e}") from None
         if (case.suite, case.split) != (suite, split):
@@ -110,6 +137,26 @@ def load_cases(suite: str, split: str, *, root: Path | None = None, milestone: s
     if dupes:
         raise CaseError(f"{path.name}: duplicate case ids {dupes}")
     return out
+
+
+def load_findings(split: str, *, root: Path | None = None, milestone: str | None = None) -> dict[str, dict]:
+    """`evals/data/agent/<split>/findings.json`: finding id → {case_id, kind, source, text} (D-093). The test
+    split's findings sit behind the same lock as its cases (D-094), because they are its answer key."""
+    if split not in SPLITS:
+        raise ValueError(f"unknown split {split!r}; one of {SPLITS}")
+    root = (root or DEFAULT_ROOT).resolve()
+    if split == "test":
+        _check_lock(root, milestone)
+    path = root / "data" / "agent" / split / "findings.json"
+    try:
+        findings = json.loads(path.read_text())
+    except FileNotFoundError:
+        raise CaseError(f"no findings file at {path}") from None
+    except json.JSONDecodeError as e:
+        raise CaseError(f"{path.name}: {e}") from None
+    if not isinstance(findings, dict) or not all(isinstance(v, dict) and "text" in v for v in findings.values()):
+        raise CaseError(f"{path.name}: must map finding id → {{case_id, kind, source, text}}")
+    return findings
 
 
 def load_case_session(case: Case, *, settings: Settings, root: Path | None = None) -> Session:

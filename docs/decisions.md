@@ -1431,3 +1431,19 @@ efficiency is the eval plan's seventh row, logged now so M8 can compare models. 
 it would make consistency meaningless. An estimate from a real run is honest about cost; with none, a stated upper
 bound beats a guess. A trajectory holds the question and answer, so leaving it on disk would break "aggregates
 only". The human chose all seven at `/test write T-063`.
+
+## D-095 · Agent-suite build details: the estimate's upper bound, the fixture reader, predictor pairing · 2026-11-22 · human
+**Decision.** (1) With no matching history, `estimate --suite agent` charges a run that uses all `max_steps`:
+step *s* reads the rendered system prompt (characters ÷ 4) plus 1,500 tokens per earlier step, and writes 500
+tokens. At gpt-5.5's $5 / $30 per M tokens and 10 steps that is **$0.58 per case** (86,800 in, 5,000 out), about
+10× the M5 checkpoint run (2 steps, 5,846 in, 942 out, $0.057). It is labelled `upper_bound`; once a dev run
+exists, `history:<run_id>` replaces it. (2) The runner reads `evals/fixtures/fixture.json` itself
+(`fixture_meta()`); `tutor ask` keeps its own `fixture_as_of()` in `cli.py`, so two short readers of one file
+exist. (3) `run` and `estimate` refuse a suite / predictor mismatch (`--suite agent` needs `--predictor agent`
+and the reverse) with a usage error.
+**Why.** (1) Every step resends the whole conversation, so cost grows with the square of the steps; a bound that
+ignored that would undercount exactly the runs that loop. The builder first quoted $0.3–0.4, from a wrong price
+assumption; the measured figure is recorded instead. (2) The runner must not import the CLI, and moving the
+helper would touch T-060's code for no behavioural gain. (3) The agent predictor takes a question and the others
+a session; a mismatch would otherwise fail on the first case with an unrelated error. The human approved (1) and
+(2) at `/build T-063`; (3) is the type checker's catch, kept because it turns a confusing crash into a clear message.

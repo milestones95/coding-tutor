@@ -1,0 +1,141 @@
+"""Unit tests for the agent suite's runner internals (T-063, builder-owned). No network, no LLM calls."""
+
+import json
+from pathlib import Path
+
+import pytest
+
+import tutor.evals.runner as r
+
+
+# ------------------------------------------------------------------ consistency compares claims only
+
+def test_claims_drop_the_prose_and_sort_keys():
+    a = {"answer": "one way", "lookback_days": 60, "topics": []}
+    b = {"topics": [], "answer": "another way", "lookback_days": 60}
+    assert r._claims(a) == r._claims(b)
+    assert r._claims(a) != r._claims({**a, "lookback_days": 30})
+
+
+def test_no_answer_has_its_own_claims_value():
+    assert r._claims(None) == "null"
+    assert r._claims(None) != r._claims({"answer": "x"})
+
+
+# ------------------------------------------------------------------ efficiency
+
+def _row(steps, cost=0.0, stop="answered", tin=0, tout=0, lat=0):
+    return {"steps": steps, "cost_usd": cost, "stop_reason": stop, "input_tokens": tin, "output_tokens": tout,
+            "latency_ms": lat}
+
+
+def test_efficiency_median_of_an_even_count_is_the_midpoint():
+    e = r._efficiency([_row(2, lat=10), _row(3, lat=30)])
+    assert e["steps"] == {"median": 2.5, "max": 3} and e["latency_ms"] == {"median": 20, "max": 30}
+
+
+def test_efficiency_skips_rows_that_never_ran():
+    e = r._efficiency([_row(2, cost=0.1), _row(0, stop=None)])
+    assert e["runs"] == 1 and e["cost_usd"] == {"total": 0.1, "per_case": 0.1}
+
+
+def test_efficiency_with_no_runs_is_explicitly_empty():
+    e = r._efficiency([])
+    assert e["runs"] == 0 and e["steps"] is None
+    assert e["stop_reasons"] == {"answered": 0, "step_cap": 0, "error": 0}
+
+
+def test_efficiency_counts_each_stop_reason():
+    e = r._efficiency([_row(2), _row(10, stop="step_cap"), _row(1, stop="error"), _row(3)])
+    assert e["stop_reasons"] == {"answered": 2, "step_cap": 1, "error": 1}
+
+
+# ------------------------------------------------------------------ estimate: history, then the upper bound
+
+class _Ref:
+    model = "gpt-5.5"
+
+
+class _Price:
+    def cost(self, tokens_in, tokens_out):
+        return tokens_in * 1e-6 + tokens_out * 2e-6
+
+
+class _Pred:
+    """Just what `_agent_cost_per_case` and `upper_bound_per_case` read."""
+    provider, ref, prompt_versions = "openai", _Ref(), {"agent": "v1"}
+    system_tokens, max_steps, price = 4000, 3, _Price()
+    upper_bound_per_case = r.AgentPredictor.upper_bound_per_case
+
+    def __init__(self):
+        pass
+
+
+def _index(tmp_path, *records):
+    (tmp_path / "index.jsonl").write_text("".join(json.dumps(x) + "\n" for x in records) + "not json\n")
+
+
+def _rec(run_id, *, split="dev", model="gpt-5.5", prompt="v1", total=1.0, runs=10, suite="agent"):
+    return {"run_id": run_id, "suite": suite, "split": split, "provider": "openai", "model": model,
+            "prompt_versions": {"agent": prompt}, "cost_usd_total": total,
+            "aggregates": {"efficiency": {"runs": runs}}}
+
+
+def test_history_uses_the_last_matching_dev_run(tmp_path):
+    _index(tmp_path, _rec("old", total=5.0), _rec("new", total=1.0))
+    assert r._agent_cost_per_case(_Pred(), tmp_path) == (0.1, "history:new")
+
+
+@pytest.mark.parametrize("other", [_rec("t", split="test"), _rec("m", model="gpt-other"),
+                                   _rec("p", prompt="v2"), _rec("s", suite="failure"), _rec("z", runs=0)])
+def test_history_ignores_runs_that_dont_match(tmp_path, other):
+    _index(tmp_path, other)
+    assert r._agent_cost_per_case(_Pred(), tmp_path)[1] == "upper_bound"
+
+
+def test_the_upper_bound_charges_every_step_its_whole_conversation():
+    # steps 1..3 read 4000, 5500, 7000 tokens = 16,500 in; 3 × 500 = 1,500 out
+    assert _Pred().upper_bound_per_case() == pytest.approx(16500 * 1e-6 + 1500 * 2e-6)
+
+
+# ------------------------------------------------------------------ pairing and the scratch directory
+
+def test_the_agent_predictor_only_pairs_with_the_agent_suite():
+    with pytest.raises(ValueError):
+        r._check_pairing("failure", object.__new__(r.AgentPredictor))
+    with pytest.raises(ValueError):
+        r._check_pairing("agent", object())
+    r._check_pairing("agent", object.__new__(r.AgentPredictor))
+
+
+def test_a_test_split_scratch_directory_is_removed_even_when_a_run_raises(tmp_path, monkeypatch):
+    from _agent_suite import agent_case, agent_world, write_root
+
+    root = write_root(tmp_path, [], [agent_case(1, split="test")], approved=["M-T"])
+    w, p = agent_world(tmp_path, [])
+    made = []
+    real = r.tempfile.mkdtemp
+    monkeypatch.setattr(r.tempfile, "mkdtemp", lambda **kw: made.append(real(**kw)) or made[-1])
+
+    def boom(question, *, question_id, logs=None):
+        assert logs is not None and Path(logs) == Path(made[0]), "a test run writes trajectories to scratch"
+        raise RuntimeError("bug mid-run")
+
+    monkeypatch.setattr(r.AgentPredictor, "__call__", lambda self, q, **kw: boom(q, **kw))
+    rec = r.run("agent", "test", predictor=p, settings=w.settings, milestone="M-T", root=root,
+                results_dir=tmp_path / "results")
+    assert rec["aggregates"]["errors"] == 1 and rec["cases"] == []
+    assert made and not Path(made[0]).exists()
+
+
+def test_a_run_that_raises_is_a_scored_error_and_the_record_is_still_written(tmp_path, monkeypatch):
+    from _agent_suite import agent_case, agent_world, write_root
+
+    root = write_root(tmp_path, [agent_case(1)])
+    w, p = agent_world(tmp_path, [])
+    monkeypatch.setattr(r.AgentPredictor, "__call__", lambda self, q, **kw: (_ for _ in ()).throw(KeyError("x")))
+    rec = r.run("agent", "dev", predictor=p, settings=w.settings, root=root, results_dir=tmp_path / "results")
+    (row,) = rec["cases"]
+    assert row["error"] == "KeyError: 'x'" and row["stop_reason"] is None
+    assert rec["aggregates"]["efficiency"]["runs"] == 0
+    assert (tmp_path / "results" / "agent" / f"{rec['run_id']}.json").is_file()
