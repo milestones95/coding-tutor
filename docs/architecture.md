@@ -899,11 +899,11 @@ at failure details, so rule 2 still holds.
 
 ```python
 def run_agent(question: str, *, db_path: Path, run_id: str, question_id: str,
-              client: LLMClient, model: ModelRef | None = None,
-              max_steps: int = 10) -> AgentResult
+              client: LLMClient, settings: Settings, model: ModelRef | None = None,
+              max_steps: int | None = None) -> AgentResult      # None → agent.max_steps (D-089)
 
 class AgentResult(BaseModel):
-    answer: str | None
+    answer: FinalAnswer | None        # D-089: the final_answer arguments (§17.5)
     stop_reason: Literal["answered", "step_cap", "error"]
     steps: int
     usage: Usage
@@ -936,6 +936,20 @@ for step in 1..max_steps:
 - **Amended 2026-11-19 (D-083):** one tool call per step (the provider flag is off for parallel
   calls; extra calls in a reply get `ERROR (one_call_per_step)` and are not run), and a
   `final_answer` before any successful `run_sql` gets `ERROR (no_query)`. See §17.5.
+- **Amended 2026-11-21 (D-089, T-059):**
+  - The connection is `open_readonly(db_path, settings=settings)`; a refused path raises
+    `ReadOnlyPathError` before any model call. `LLMConfigError` also raises (a setup mistake).
+  - `LLMProviderError` and `LLMOutputInvalid` end the run `stop_reason="error"`; `end` carries the message.
+  - Errors the loop itself sends back, each a tool message with `is_error=True`:
+    `ERROR (invalid_answer): <pydantic message>`, `ERROR (no_query): run at least one query before
+    answering.`, `ERROR (one_call_per_step): call one tool per step.`, `ERROR (unknown_tool): …` (a
+    tool that doesn't exist) and `ERROR (invalid_arguments): …` (a `run_sql` call without a string
+    `query`). Every tool call id gets exactly one tool message.
+  - A reply with several calls runs only the first. If that is a valid `final_answer`, the run ends
+    `answered`; the extras are still logged as `one_call_per_step`.
+  - On the last step only `FINAL_ANSWER` is offered; a text reply or a rejected answer there ends the
+    run `step_cap`, with no nudge.
+  - "A successful `run_sql`" means `ok`; a truncated result is ok.
 
 ### 9.1 Trajectory log
 
@@ -953,6 +967,18 @@ for step in 1..max_steps:
 
 `tool_result` stores the full rows returned (≤ 200), so the grounding grader can check
 every number against them and the run can be replayed without re-querying.
+
+**Amended 2026-11-21 (D-089):**
+- `start.prompt_version` is `<name>-<version>` (`agent-v1`); `db` is `fixture` or `analysis` by the
+  resolved path; `provider` / `model` are the model the client will use for purpose `agent`.
+- A loop error (`invalid_answer`, `no_query`, `one_call_per_step`, `unknown_tool`, `invalid_arguments`)
+  is a `tool_result` with `ok: false`, `error: {"type", "message"}`, empty `columns` / `rows`,
+  `row_count: 0`, `elapsed_ms: 0`. A valid `final_answer` has no `tool_result`: its arguments are in its
+  `model_call` and in `end.answer`.
+- A nudge is its own event, so the trajectory grader counts it exactly:
+  `{"type": "nudge", "step": 1, "text": "Finish by calling final_answer."}`.
+- `end` = `stop_reason`, `answer` (the `FinalAnswer` as JSON, or null), `steps`, `input_tokens`,
+  `output_tokens`, `cost_usd`, `latency_ms`, `error` (null unless `stop_reason = "error"`).
 
 ---
 

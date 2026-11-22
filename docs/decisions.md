@@ -1329,3 +1329,18 @@ grade without a "missing means zero" rule. Counts per theme can't be checked by 
 theme), and a session can fit two themes. Reading the DDL and the numbers from the DB and config keeps the
 prompt from drifting from what is stored and enforced. Hiding `condensed_timelines` is revisited when the
 agent runs on real data. The human chose all four at `/test write T-058`.
+
+## D-089 · Agent loop conventions: signature, answer type, loop errors, nudge event · 2026-11-21 · human
+**Decision.** (1) `run_agent` takes `settings` (for `open_readonly`, the prompt, today and the logs path);
+`max_steps=None` means `agent.max_steps`. (2) `AgentResult.answer` is `FinalAnswer | None`. (3) Errors the
+loop raises itself (`invalid_answer`, `no_query`, `one_call_per_step`, plus `unknown_tool` and
+`invalid_arguments`) go back as tool messages and are logged as `tool_result` events with `ok: false`.
+(4) A nudge ("Finish by calling final_answer.") is its own trajectory event. (5) `LLMProviderError` and
+`LLMOutputInvalid` end the run `error`; `LLMConfigError` and a refused DB path raise before the run.
+(6) On the last step a text reply or rejected answer ends the run `step_cap`, no nudge. (7) If the first of
+several calls is a valid `final_answer`, the run ends `answered` and the extras are logged as
+`one_call_per_step`. §9 and §9.1 amended.
+**Why.** §9 was written before `final_answer` (D-077) and one call per step (D-083). Every graded behaviour
+(refusals, recovery, nudges) must be an event the M6 trajectory grader reads, not something it infers from
+gaps. Setup mistakes are not agent behaviour, so they don't produce a trajectory. The human chose all seven
+at `/test write T-059`.
