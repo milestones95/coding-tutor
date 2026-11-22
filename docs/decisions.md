@@ -1373,3 +1373,14 @@ topics with fewer than 5 problems.
 like and computes rates itself. Drawing within each `check` gives the test split every factual question type
 the grader handles except the one with a single question. The human checked the results against the approved
 T-056 fixture table and hand counts from raw rows at `/test write T-061`.
+
+## D-092 · Questions already run during development are never sealed (amends D-091 b) · 2026-11-22 · human
+**Decision.** The agent suite's split draw skips any question already run and read during development; such a
+question is always dev. The first is D-090's M5 checkpoint question, "What are my three weakest topics?". The
+draw is otherwise unchanged (seed 20261121, by `check`, 4 of 12 to test). The cases become **dev-v2 / test-v2**;
+v1 was never run. No question or `reference_result` changed. Fewer keys in the ranking draw shift the seeded
+sequence, so the set and counts slots re-drew as well: two v1 test questions moved to dev and two dev questions
+moved to test, neither of which any agent had run.
+**Why.** Rule 2: a case someone has looked at can't measure generalisation. At T-060 the agent answered the
+checkpoint question and the human read its trajectory, but v1's draw (D-091) didn't know that and sealed it.
+`/test run T-061` caught it; the human approved the correction. A contract check now keeps it out of test.

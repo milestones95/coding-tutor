@@ -98,7 +98,7 @@ def test_every_case_has_the_section_17_7_shape():
         for c in _cases(split):
             assert c["suite"] == "agent" and c["split"] == split, c["case_id"]
             assert c["case_id"].startswith(f"agent-{split}-"), c["case_id"]
-            assert c["dataset_version"] == f"{split}-v1", c["case_id"]
+            assert c["dataset_version"] == f"{split}-v2", c["case_id"]
             assert c["label_source"] == "human_approved", c["case_id"]
             assert set(c["expected"]) == EXPECTED_KEYS, c["case_id"]
             assert c["expected"]["kind"] in ("factual", "judgment"), c["case_id"]
@@ -127,6 +127,13 @@ def test_the_factual_split_is_the_decided_one():
     assert {s: len(_factual(s)) for s in FILES} == FACTUAL_SPLIT
     test_checks = Counter(c["expected"]["check"] for c in _factual("test"))
     assert {k: test_checks.get(k, 0) for k in TEST_PER_CHECK} == TEST_PER_CHECK
+
+
+def test_the_m5_checkpoint_question_is_never_sealed():
+    """D-090's checkpoint question was answered at T-060 and its trajectory read by the human: seen, so dev (rule 2)."""
+    seen = "what are my three weakest topics?"
+    assert seen in {c["question"].strip().lower() for c in _cases("dev")}
+    assert seen not in {c["question"].strip().lower() for c in _cases("test")}
 
 
 @pytest.mark.parametrize("pattern, tag", sorted(REQUIRED_PATTERNS.items()))

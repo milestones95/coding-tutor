@@ -16,7 +16,8 @@ repeating the numbers, so it is the same SQL the agent could write from its syst
     problem_list   slug, last_seen                           oldest first
 
 Split (D-091): factual cases are split by a seeded draw inside each `check`, 4 of 12 to test: one ranking, one
-set and two counts questions; the single problem_list question stays in dev.
+set and two counts questions; the single problem_list question stays in dev. Questions in DEV_ONLY (already
+run and read during development) are never drawn.
 
     uv run python evals/build/build_agent_cases.py --review   # the whole pool, for the human's approval
     uv run python evals/build/build_agent_cases.py --write    # write cases + manifest; prints counts only
@@ -34,7 +35,11 @@ FIXTURE = REPO / "evals" / "fixtures"
 DATA = REPO / "evals" / "data"
 AGENT = DATA / "agent"
 SEED = 20261121
-VERSIONS = {"dev": "dev-v1", "test": "test-v1"}
+# v2 (2026-11-22, T-061 correction): v1's draw put the M5 checkpoint question in test. No question or result changed.
+VERSIONS = {"dev": "dev-v2", "test": "test-v2"}
+# Questions already run and read during development can never be sealed (rule 2). "weakest-three" is the
+# M5 checkpoint question (D-090): the agent answered it at T-060 and the human read the trajectory.
+DEV_ONLY = {"weakest-three"}
 TEST_PER_CHECK = {"topic_ranking": 1, "topic_set": 1, "topic_counts": 2, "problem_list": 0}
 LABEL_SOURCE = "human_approved"
 APPROVED = "2026-11-22"   # the human approved every question and result at /test write T-061
@@ -165,11 +170,11 @@ def pool() -> list[dict]:
 
 
 def split(items: list[dict]) -> dict[str, str]:
-    """key → split: a seeded draw inside each check (D-091)."""
+    """key → split: a seeded draw inside each check, never drawing a DEV_ONLY question (D-091)."""
     rng = random.Random(SEED)
-    out = {}
+    out = {k: "dev" for k in DEV_ONLY}
     for check, n in TEST_PER_CHECK.items():
-        keys = sorted(i["key"] for i in items if i["check"] == check)
+        keys = sorted(i["key"] for i in items if i["check"] == check and i["key"] not in DEV_ONLY)
         test = set(rng.sample(keys, n))
         out.update({k: "test" if k in test else "dev" for k in keys})
     return out
