@@ -1344,3 +1344,15 @@ several calls is a valid `final_answer`, the run ends `answered` and the extras 
 (refusals, recovery, nudges) must be an event the M6 trajectory grader reads, not something it infers from
 gaps. Setup mistakes are not agent behaviour, so they don't produce a trajectory. The human chose all seven
 at `/test write T-059`.
+
+## D-090 · `tutor ask`: flags, fixture date, output, exit codes · 2026-11-21 · human
+**Decision.** `tutor ask "<question>" [--db fixture|analysis] [--model P:M] [--question-id ID]`; `--db`
+defaults to `analysis`. `--db fixture` always uses the fixture's `as_of` as today. Output: the answer prose,
+then one JSON summary line (run id, question id, stop reason, steps, cost, latency, trajectory path, the
+`FinalAnswer`). Exit 0 only when `answered`. The M5 checkpoint question is "What are my three weakest topics?".
+§9 amended.
+**Why.** The fixture's expected answers are computed as of one date, so letting config move "today" would
+only produce wrong answers. One JSON line matches `tutor smoke` and is easy to script; the prose on top is
+for reading. A non-zero exit for `step_cap` lets a script notice a run that didn't answer. The checkpoint
+question exercises the definitions (lookback, scorable problems, ranking) without depending on themes. The
+human chose all of it at `/test write T-060`.

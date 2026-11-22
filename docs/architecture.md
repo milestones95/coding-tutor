@@ -951,6 +951,22 @@ for step in 1..max_steps:
     run `step_cap`, with no nudge.
   - "A successful `run_sql`" means `ok`; a truncated result is ok.
 
+**`tutor ask` (T-060, D-090).**
+
+```
+tutor ask "<question>" [--db fixture|analysis] [--model PROVIDER:MODEL] [--question-id ID]
+```
+
+- `--db` defaults to `analysis` (`paths.analysis_db`). `--db fixture` uses `paths.fixture_db` and always
+  sets `agent.today` to `evals/fixtures/fixture.json`'s `as_of`, whatever config says: the fixture's
+  answers only hold on that date.
+- `--question-id` defaults to `ask`; the run id is a new `new_run_id()`.
+- stdout: the `FinalAnswer.answer` prose (when there is one), then one JSON line: `run_id`,
+  `question_id`, `stop_reason`, `steps`, `cost_usd`, `latency_ms`, `trajectory` (the path) and `answer`
+  (the `FinalAnswer` as JSON, or null).
+- Exit 0 when `answered`; 1 for `step_cap` or `error` (the summary is still printed) and for a setup
+  error (`LLMConfigError`, `ConfigError`, a refused path), whose message goes to stderr.
+
 ### 9.1 Trajectory log
 
 `logs/trajectories/<run_id>/<question_id>.jsonl`, one event per line:
