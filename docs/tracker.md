@@ -4,7 +4,7 @@
 > only `/test` moves a task to ✅. Every status change gets a dated log line with evidence.
 
 **Last reviewed:** 2026-11-03 (`/pm review`, M1 close)
-**Active milestone:** M6 (not yet planned: next is `/pm plan`). M5 ✅ 2026-11-21.
+**Active milestone:** M6 (planned 2026-11-21, T-061 – T-069). M5 ✅ 2026-11-21.
 **Cost of one full dev eval run:** — *(fill in after the first run)*
 
 Status: ⬜ Not started · 🔄 In progress · ⏸ Blocked (name who/what) · ✅ Done (by `/test` only)
@@ -22,8 +22,9 @@ Size: S (under an hour) · M (one session) · no L — split it
 | M3 | Algorithm type, failure reason (status is no longer an LLM field) | ✅ 2026-11-07 (T-028) | Dev baseline recorded per field |
 | M4 | Timeline summary + judge | ✅ 2026-11-08 | Judge agreement ≥ 85% recorded |
 | M5 | Fixture DB + Progress Agent + `run_sql` + harness (T-053 – T-060) | ✅ 2026-11-21 (T-060) | One fixture question answered with a logged trajectory |
-| M6 | Part 2 evals: question set + reference SQL, the 7 graders of §17.7, answer-judge calibration, dev baseline; then Part 2 model comparison (M7's Part 2 half) | ⬜ planned after M5 | All five graders produce a baseline |
+| M6 | Part 2 evals: question set + reference SQL, the 7 graders of §17.7, answer-judge calibration, dev baseline (T-061 – T-069) | ⬜ planned 2026-11-21 | All seven graders produce a dev baseline |
 | M7 | Model comparison + test split — **Part 1 only** for now; dataset v2 first (T-038 – T-041) | ✅ 2026-11-19 (T-049) | Comparison table below |
+| M8 | Part 2 model comparison + the agent's first test-split run (M7's Part 2 half, moved out of M6 2026-11-21) | ⬜ not planned (after M6) | Part 2 rows in the comparison table; test-split aggregates logged |
 
 ---
 
@@ -1484,7 +1485,7 @@ Verdicts: Wrong Answer 4 · Runtime Error 3 · not submitted 1. Difficulty: at l
 
 - 2026-11-19 `/test run milestone` (the human approved in the conversation; `test_approvals.json` holds M7): **✅ PASS.** Run `20261119T130320Z-804fa070`, $1.03, 3 repeats, errors 0, judge v4 read as calibrated by the runner. **Second-generation test split** (types changed after the first M7 run; 8 sessions unsealed and replaced). Aggregates only: failure type, all **1.00** (n=16 cases × 3 = 48; rule 1.00 n=9, LLM 1.00 n=7; real 1.00 n=2, synthetic 1.00 n=14), so every case got its label in all 3 repeats (type consistency 16/16). Explanation checklist **1.00** (n=33 explanations); consistent 1.00, no invented cause 1.00. Gap vs dev (T-048, dev-v6): type 0.00, LLM-decided 0.00, checklist +0.01; the first M7 run's −0.31 LLM-decided gap (failure-v1, test-v2) is gone. Caveat: small samples (LLM-decided n=7, real n=2), so 1.00 here means 7/7, not a ceiling. Test-split log updated. **M7 closed.**
 
-## Tasks — active milestone: M5 (Part 2): fixture DB, `run_sql`, Progress Agent, harness
+## Tasks — M5 (Part 2) (✅ done 2026-11-21): fixture DB, `run_sql`, Progress Agent, harness
 
 Planned 2026-11-19 (`/pm plan`), after M7 closed (the Deferred trigger "Part 1's M7 model comparison ✅" is met).
 The design is already settled in architecture §9, §10 and §17 (D-073 – D-078); M5 builds it, M6 grades it.
@@ -1616,6 +1617,114 @@ T-060's one question); no eval runs in M5.
 - 2026-11-21 `/test run T-060` (part 1, **awaiting the human's trajectory read**): builder's diff (38d5c31) touches `src/tutor/cli.py`, `tests/unit/test_ask_internals.py` and the tracker: no judging file. Gates: contract 220, acceptance 667 (10 skipped, pre-existing), unit 168; ruff, mypy, `tutor prompts check` clean. Live `-m llm` test passed. **Checkpoint run** `tutor ask "What are my three weakest topics?" --db fixture --question-id m5-checkpoint` @ prompt agent-v1, openai:gpt-5.5, fixture-v1 (as of 2026-12-01): `answered`, exit 0, **2 steps** (one `run_sql` returning 4 rows, then `final_answer`), 5,846 in / 942 out tokens, **$0.0575**, **15.8 s**; trajectory `logs/trajectories/20261122T005400Z-22e64833/m5-checkpoint.jsonl`. The OpenAI strict schema with `minItems: 2` on `Theme.session_ids` was accepted (T-058's open risk closed). Live spend this run ≈ $0.11 (pytest live test + checkpoint). Whether the answer is right is M6's (Not included).
 - 2026-11-21 `/test run T-060` (part 2): **the human read the checkpoint trajectory and confirmed it** ("this looks right"). **✅ PASS.** Done-when 1 – 3 met. Cost of this run ≈ $0.11 (live test + checkpoint). **M5 closed:** one fixture question answered with a logged trajectory.
 
+## Tasks — active milestone: M6 (Part 2 evals): question set, the seven graders, answer-judge calibration, dev baseline
+
+Planned 2026-11-21 (`/pm plan`), right after M5 closed. The design is already settled in architecture §17.7 and
+the eval plan's "Part 2 evals" table; M6 builds the exam and grades the M5 agent against it. M5's fixture
+(`progress.db`, its texts, `themes.json`) is the agent's **input**; T-061 and T-062 write the **answer key** against it:
+factual answers come from reference SQL (never typed by hand), and judgment findings point at the named themes
+T-057 already planted and the human already approved.
+**Decisions (the human, 2026-11-21):** about 20 questions, **14 dev / 6 test** (the test split stays sealed and is
+reported by count only); the Part 2 model comparison moves out of M6 to its own milestone line (M8); the
+checkpoint is "all seven graders produce a dev baseline" (the eval plan's table has seven rows; the old "five"
+predates D-077).
+**Order:** T-061 → T-062 (the question set; nothing grades without it) → T-063 (the runner runs the agent suite and
+writes the efficiency numbers) → T-064, T-065, T-066 (deterministic graders, any order) → T-067 → T-068 (the judge,
+then its calibration on real dev outputs from T-063) → T-069 (checkpoint). **Human work:** approve every expected
+result and finding (T-061, T-062), hand-grade 20 answers (T-068), read the failing trajectories (T-069).
+**Estimated spend:** about $6–10 in all: one dev agent run ≈ 14 × $0.06 ≈ $0.85 plus judge calls; T-068 needs
+2 runs' outputs plus 20 judge calls; T-069 is 3 repeats with the judge. No test-split run in M6 (M8).
+
+| ID | Task | Owner | Size | Test assets | Status | Traces to |
+|---|---|---|---|---|---|---|
+| T-061 | Factual questions: ~12 cases, one reference query each, results frozen by hash | test | M | required | ⬜ | arch §17.7; eval plan "Question set"; D-078 |
+| T-062 | Judgment questions: ~8 cases, expected and forbidden findings tied to named themes | test | S | required | ⬜ | arch §17.7; eval plan "Question set"; D-076 |
+| T-063 | Runner: the `agent` suite in `tutor-eval run` / `estimate`, trajectory paths and efficiency in the result record | build | M | required | ⬜ | arch §8.2, §8.3, §17.7 (`efficiency`); rule 7 |
+| T-064 | `claims` and `lookback` graders | test | M | required | ⬜ | arch §17.7; eval plan "Claims", "Lookback" |
+| T-065 | `theme_citations` and `grounding` graders | test | M | required | ⬜ | arch §17.7; eval plan "Theme citations", "Grounding" |
+| T-066 | `trajectory` grader | test | M | required | ⬜ | arch §17.7, §9.1; eval plan "Trajectory" |
+| T-067 | Answer judge `prompts/judges/agent-answer/v1` and its grader | test | M | required | ⬜ | arch §17.7 (`answer_judge`); rule 8 |
+| T-068 | Answer-judge calibration: 20 dev outputs hand-graded, ≥ 85% agreement | test | M | required | ⬜ | rule 8; eval plan "Answer judge … calibrated first" |
+| T-069 | M6 checkpoint: 3-repeat dev baseline for all seven graders, noise bands, failing trajectories read | test | S | required | ⬜ | M6 checkpoint |
+
+### T-061 · Factual questions
+**Milestone:** M6 · **Size:** M · **Owner:** test · **Test assets:** required (this task's output is the asset) · **Depends on:** M5 ✅ (frozen fixture) · **Traces to:** arch §17.7; eval plan "Question set"; D-078.
+**Done when:**
+1. About 12 factual cases in `evals/data/agent/{dev,test}/cases.jsonl` in §17.7's shape (`kind: factual`, a `check` of `topic_set | topic_ranking | problem_list | topic_counts`, `expected_lookback_days`), split with T-062 to 14 dev / 6 test overall.
+2. Every case has one `reference_sql` run on the fixture as of `fixture.json`'s `as_of`; its `reference_result` is written by code, never typed.
+3. Between them the cases exercise each §17.8 pattern that a factual answer can show (ranking ties at the cutoff, needs-more-reps, not practiced, the 70-day gap, the old heap fails, the retry-window fail, a non-default lookback).
+4. A contract test re-runs every `reference_sql` and fails on any difference; the cases files and results are hashed in `evals/data/manifest.json`.
+5. **The human approves each dev case's question and expected result in the log**; test cases are approved too but reported by count only.
+**Not included:** judgment questions (T-062); any grader (T-064+); running the agent.
+
+### T-062 · Judgment questions
+**Milestone:** M6 · **Size:** S · **Owner:** test · **Test assets:** required (this task's output is the asset) · **Depends on:** T-061 (shares the split and the manifest) · **Traces to:** arch §17.7; eval plan "Question set"; D-076.
+**Done when:**
+1. About 8 judgment cases (`kind: judgment`, `check: gaps` or a verdict question) in the same files, completing the 14 / 6 split.
+2. Every `expected_findings` and `forbidden_findings` entry names a theme or decoy from T-057's `themes.json` (or a §17.8 pattern); no finding is free text the fixture doesn't contain.
+3. Each judgment case also carries the factual parts a code grader can check (topics, counts, lookback), with a `reference_sql` like T-061's.
+4. **The human approves each case's expected and forbidden findings in the log.**
+**Not included:** new themes or fixture edits (rule 10: the fixture is frozen); the judge (T-067).
+
+### T-063 · Runner: the agent suite
+**Milestone:** M6 · **Size:** M · **Owner:** build · **Test assets:** required · **Depends on:** T-061 · **Traces to:** arch §8.2, §8.3, §17.7 (`efficiency`); rule 7.
+**Done when:**
+1. `tutor-eval run --suite agent --split dev` runs `run_agent` once per case on the fixture (today = `as_of`), and `--repeats N` works as for Part 1.
+2. The result record names prompt (`agent-v1`), model, dataset version, fixture version and judge version, stores each case's `FinalAnswer`, stop reason and trajectory path, and passes them to the graders through the §8.4 interface.
+3. Efficiency is in the record per case and aggregated: steps, input/output tokens, cost, latency (median and max), step-cap and error counts.
+4. `tutor-eval estimate --suite agent` prices a run before it starts; `--split test` is still refused without the milestone flag.
+**Not included:** any grader's logic (T-064 – T-067); parallel tool calls (Deferred); model comparison (M8).
+**Not settled by the architecture:** the agent-suite fields in §8.3's result record — `/test write T-063` proposes them for the human and records a decision.
+
+### T-064 · `claims` and `lookback` graders
+**Milestone:** M6 · **Size:** M · **Owner:** test · **Test assets:** required · **Depends on:** T-061 · **Traces to:** arch §17.7; eval plan "Claims", "Lookback".
+**Done when:**
+1. `claims` scores a `FinalAnswer` against `reference_result` per `check`: claim precision (an invented topic or problem lowers it), recall, counts exact, verdicts exact, ties at the cutoff kept.
+2. `lookback` is exact: the lookback the question asks for, else 60.
+3. Each grader has its own tests with hand-made answers whose right score is known, including one invented item, one missed tie and a correct answer in a different order.
+**Not included:** judgment findings (the judge, T-067); grounding of prose numbers (T-065).
+
+### T-065 · `theme_citations` and `grounding` graders
+**Milestone:** M6 · **Size:** M · **Owner:** test · **Test assets:** required · **Depends on:** T-061 · **Traces to:** arch §17.7; eval plan "Theme citations", "Grounding".
+**Done when:**
+1. `theme_citations`: each theme cites ≥ 2 distinct sessions that exist, are in the topic and the lookback, and failed or ran `over_time`; metric = % themes valid.
+2. `grounding`: every number in `answer` and the claims appears in some `tool_result` of the trajectory, or is a rate derivable from claimed counts; metric = % numbers grounded.
+3. Grader tests catch a cited session outside the lookback, one passed in time, one invented number, and accept a derived percentage.
+**Not included:** whether a theme's wording matches its sessions (the judge, T-067).
+
+### T-066 · `trajectory` grader
+**Milestone:** M6 · **Size:** M · **Owner:** test · **Test assets:** required · **Depends on:** T-059's trajectory format · **Traces to:** arch §17.7, §9.1; eval plan "Trajectory".
+**Done when:**
+1. Rules on the §9.1 events, each reported separately and as a pass rate: queried before answering; recovered after a SQL error (a later OK query); no repeated query (normalised text); no nudge needed; no loop error (`one_call_per_step`, `unknown_tool`, …); not step-capped.
+2. Grader tests use hand-written trajectories: one repeated query, one error then recovery, one error never recovered, one nudge, one clean run.
+**Not included:** efficiency numbers (T-063 logs them); changing the loop.
+
+### T-067 · Answer judge
+**Milestone:** M6 · **Size:** M · **Owner:** test · **Test assets:** required · **Depends on:** T-062 · **Traces to:** arch §17.7 (`answer_judge`); rule 8.
+**Done when:**
+1. `prompts/judges/agent-answer/v1.md` (manifest entry) grades three items from an explicit checklist: (a) each theme matches its cited sessions' explanations and summaries; (b) expected findings present, forbidden absent; (c) the prose claims nothing the claims block doesn't.
+2. The judge sees the answer, the cited sessions' `failure_explanation` and `timeline_summary` from the fixture, and the case's findings — never authorship notes or the reference SQL.
+3. `evals/graders/agent_answer_judge.py` returns the 3 sub-scores; its tests (no network) check what the judge is sent and how a verdict is parsed.
+4. Scores are reported as **uncalibrated** until T-068.
+**Not included:** calibration (T-068); a Claude judge (Deferred).
+
+### T-068 · Answer-judge calibration
+**Milestone:** M6 · **Size:** M · **Owner:** test · **Test assets:** required · **Depends on:** T-063, T-067 · **Traces to:** rule 8; eval plan "Answer judge … calibrated first".
+**Done when:**
+1. 20 agent outputs from **dev** runs (covering both kinds and some known-bad answers) in `evals/data/calibration/`.
+2. The tester proposes a grade per item and sub-score; **the human decides every grade**.
+3. Judge-vs-human agreement is measured per sub-score; ≥ 85% is recorded in `docs/decisions.md` and the Judge calibration table. Below 85%: a v2 judge prompt with a written reason, re-measured.
+**Not included:** test-split outputs (sealed).
+
+### T-069 · M6 checkpoint: dev baseline
+**Milestone:** M6 · **Size:** S · **Owner:** test · **Test assets:** required · **Depends on:** T-063 – T-068 · **Traces to:** M6 checkpoint.
+**Done when:**
+1. `tutor-eval run --suite agent --split dev --repeats 3` on openai:gpt-5.5; every one of the seven graders reports a number.
+2. Each metric is in the Eval baselines table with its noise band and versions (prompt agent-v1, model, dataset, fixture, judge).
+3. For each failing dev case, where the run went wrong is written down from the trajectory (wrong query, no query, ungrounded number, repeat, step cap); **the human reads them and confirms in the log**.
+4. The run's cost is recorded as the tracker's cost of one agent dev run.
+**Not included:** fixing the agent (a finding becomes a task through `/pm`); the test split and model comparison (M8).
+
 ## Eval baselines (dev)
 
 Every number names its versions. Noise band = spread across 3 runs of the same version.
@@ -1746,3 +1855,4 @@ Every item has a trigger: the condition that would make it worth doing.
 | 2026-11-19 | T-048, T-049; **M7 ✅** | — | T-053 – T-060 | `/pm plan` M5 (Part 2). The Deferred trigger was met when M7 closed, so the Part 2 row left Deferred. 8 tasks, every one traced to arch §9, §10, §17 or D-073 – D-078: views → `run_sql` and `chat()` → fixture rows → fixture texts and freeze → prompt and `final_answer` → loop → checkpoint. M6 stays one line (question set, the 7 graders, judge calibration, baseline). **Not planned:** Anthropic and Gemini `chat()` (Part 2 model comparison, after M6); an MCP adapter (D-010); filling the real `analysis.db` and excluding the 10 live check sessions from 2026-11-18 (only needed when the agent runs on real history); the Part 1 on-track field (still needs `/pm idea`). Open for the human: the fixture's `as_of` (architecture proposes 2026-12-01). |
 | 2026-11-19 | — | — | — | D-083 (the human): agent makes one tool call per step for now (parallel calls Deferred, to come back after M6's baseline), and the loop rejects a `final_answer` before a successful `run_sql`. Added to T-055 (provider flag) and T-059 (two loop checks); architecture §9 / §17.5 amended. |
 | 2026-11-21 | — | — | — | `/pm idea` (the human): Part 1 explaining slow passes → **Deferred**, trigger after M6 on real-data gap answers. Not blocking: over-time is computed by code; the fixture (T-057) carries the reason in the timeline summary, as Part 1 would today. |
+| 2026-11-21 | T-058, T-059, T-060; **M5 ✅** | — | T-061 – T-069 | `/pm plan` M6 (Part 2 evals). 9 tasks, each traced to arch §17.7 / §8 or rule 8. The human chose 14 dev / 6 test questions, the Part 2 model comparison as its own milestone (M8), and "all seven graders" as the checkpoint. T-062 sized S: its findings point at T-057's approved themes. Estimated spend $6–10. Not planned: parallel tool calls (Deferred until the M6 baseline), the agent test split (M8). |
