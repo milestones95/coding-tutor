@@ -4,7 +4,7 @@
 > only `/test` moves a task to ✅. Every status change gets a dated log line with evidence.
 
 **Last reviewed:** 2026-11-03 (`/pm review`, M1 close)
-**Active milestone:** M5 (planned 2026-11-19)
+**Active milestone:** M6 (not yet planned: next is `/pm plan`). M5 ✅ 2026-11-21.
 **Cost of one full dev eval run:** — *(fill in after the first run)*
 
 Status: ⬜ Not started · 🔄 In progress · ⏸ Blocked (name who/what) · ✅ Done (by `/test` only)
@@ -21,7 +21,7 @@ Size: S (under an hour) · M (one session) · no L — split it
 | M2 | Dataset + eval runner: 28 cases (8 real + 20 synthetic, D-045), split, eval runner (adapter deferred to M7, generator dropped: D-048) | ✅ 2026-11-07 (T-023) | Runner writes a versioned result record for a trivial grader |
 | M3 | Algorithm type, failure reason (status is no longer an LLM field) | ✅ 2026-11-07 (T-028) | Dev baseline recorded per field |
 | M4 | Timeline summary + judge | ✅ 2026-11-08 | Judge agreement ≥ 85% recorded |
-| M5 | Fixture DB + Progress Agent + `run_sql` + harness (T-053 – T-060) | 🔄 planned 2026-11-19 | One fixture question answered with a logged trajectory |
+| M5 | Fixture DB + Progress Agent + `run_sql` + harness (T-053 – T-060) | ✅ 2026-11-21 (T-060) | One fixture question answered with a logged trajectory |
 | M6 | Part 2 evals: question set + reference SQL, the 7 graders of §17.7, answer-judge calibration, dev baseline; then Part 2 model comparison (M7's Part 2 half) | ⬜ planned after M5 | All five graders produce a baseline |
 | M7 | Model comparison + test split — **Part 1 only** for now; dataset v2 first (T-038 – T-041) | ✅ 2026-11-19 (T-049) | Comparison table below |
 
@@ -1503,7 +1503,7 @@ T-060's one question); no eval runs in M5.
 | T-057 | Fixture texts: failure explanations, timeline summaries, gap theme and decoys; fixture frozen | test | M | required | ✅ | arch §17.7 (judge reads them), §17.8; D-076 |
 | T-058 | Agent prompt v1, `final_answer` tool and claims models, definitions rendered from the DB | build | M | required | ✅ | arch §7, §17.5, §17.6; D-077 |
 | T-059 | Agent loop + trajectory log | build | M | required | ✅ | arch §9, §9.1, §17.5; eval plan "Harness" |
-| T-060 | M5 checkpoint: `tutor ask` answers one fixture question with a logged trajectory | build | S | required | 🔄 | M5 checkpoint |
+| T-060 | M5 checkpoint: `tutor ask` answers one fixture question with a logged trajectory | build | S | required | ✅ | M5 checkpoint |
 
 ### T-053 · Migration 0005: scoring rules and views
 **Milestone:** M5 · **Size:** M · **Owner:** build · **Test assets:** required · **Traces to:** arch §17.4; D-073 – D-075.
@@ -1613,6 +1613,8 @@ T-060's one question); no eval runs in M5.
 
 - 2026-11-21 `/test write T-060`. The human chose (D-090; §9 amended): `tutor ask "<q>" [--db fixture|analysis] [--model P:M] [--question-id ID]`, `--db` default `analysis`; `--db fixture` always uses `fixture.json`'s `as_of`; stdout = answer prose then one JSON summary line; exit 0 only when `answered`; checkpoint question "What are my three weakest topics?". Written: `tests/contract/test_t060_ask_readonly.py` (4: `ask --db fixture` against the committed fixture, with a scripted write, leaves it matching its manifest hash) and `tests/acceptance/test_t060_ask.py` (12 + 1 live: fixture opened and its date used, a configured today ignored for the fixture, `--db analysis` uses the analysis DB and the configured today, analysis is the default, an unknown `--db` refused, a model with no price is a setup error with no request, `--model` reaches the request, prose + summary fields, `--question-id` names the trajectory, trajectory under `logs/trajectories/<run_id>/`, a new run id per run, `step_cap` and provider error exit 1 but report; live `@pytest.mark.llm`: gpt-5.5 answers the checkpoint question `answered` with a valid `FinalAnswer` and an OK query). All run the real OpenAI adapter against the loopback fake server. Result: 15 fail on the missing `ask` command; 1 (unknown `--db`) passes already, vacuously, until `ask` exists. Probe in a throwaway worktree: an implementation to D-090 passes 16/16; config today winning over the fixture fails 1, exit 0 on `step_cap` 2, no prose 1, ignoring `--model` 1; a hard-coded question id first passed, so the test now also checks the trajectory file name. ruff clean. For `/build`: `tutor ask` in `src/tutor/cli.py`. At `/test run`: the live call (≈ $0.02 – 0.05), its cost / steps / latency recorded here, and the human reads the trajectory.
 - 2026-11-21 `/build`: `tutor ask` in `src/tutor/cli.py` per D-090 — `--db fixture|analysis` (default analysis), `--model`, `--question-id`; `--db fixture` copies the settings with `agent.today` = `fixture_as_of()` (read from the repo's `evals/fixtures/fixture.json`); a thin layer over `run_agent`; prose then one JSON summary line (`latency_ms` read from the trajectory's `end`, since `AgentResult` has no latency field); exit 0 only for `answered`. Setup errors (config, missing price, refused path, prompt, an un-migrated DB's `ValueError`) are one line on stderr, exit 1. Unit tests `tests/unit/test_ask_internals.py` (4): fixture date from the repo file, summary latency = trajectory's, the date override keeps every other setting, an un-migrated analysis DB is a one-line error. T-060 tests 16/16 offline (the live test is the tester's at `/test run`); full suite 1055 passed, 10 skipped; ruff, mypy, `tutor prompts check` clean. No eval, no live call.
+- 2026-11-21 `/test run T-060` (part 1, **awaiting the human's trajectory read**): builder's diff (38d5c31) touches `src/tutor/cli.py`, `tests/unit/test_ask_internals.py` and the tracker: no judging file. Gates: contract 220, acceptance 667 (10 skipped, pre-existing), unit 168; ruff, mypy, `tutor prompts check` clean. Live `-m llm` test passed. **Checkpoint run** `tutor ask "What are my three weakest topics?" --db fixture --question-id m5-checkpoint` @ prompt agent-v1, openai:gpt-5.5, fixture-v1 (as of 2026-12-01): `answered`, exit 0, **2 steps** (one `run_sql` returning 4 rows, then `final_answer`), 5,846 in / 942 out tokens, **$0.0575**, **15.8 s**; trajectory `logs/trajectories/20261122T005400Z-22e64833/m5-checkpoint.jsonl`. The OpenAI strict schema with `minItems: 2` on `Theme.session_ids` was accepted (T-058's open risk closed). Live spend this run ≈ $0.11 (pytest live test + checkpoint). Whether the answer is right is M6's (Not included).
+- 2026-11-21 `/test run T-060` (part 2): **the human read the checkpoint trajectory and confirmed it** ("this looks right"). **✅ PASS.** Done-when 1 – 3 met. Cost of this run ≈ $0.11 (live test + checkpoint). **M5 closed:** one fixture question answered with a logged trajectory.
 
 ## Eval baselines (dev)
 
