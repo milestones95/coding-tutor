@@ -1384,3 +1384,25 @@ moved to test, neither of which any agent had run.
 **Why.** Rule 2: a case someone has looked at can't measure generalisation. At T-060 the agent answered the
 checkpoint question and the human read its trajectory, but v1's draw (D-091) didn't know that and sealed it.
 `/test run T-061` caught it; the human approved the correction. A contract check now keeps it out of test.
+
+## D-093 · Agent judgment cases: findings by id, gap columns, split · 2026-11-22 · human
+**Decision.** (1) A judgment case's `expected_findings` / `forbidden_findings` hold finding ids
+(`<case_id>.must.<n>`, `<case_id>.must-not.<n>`). The sentences, each with its `source` (a theme or decoy in
+`evals/fixtures/themes.json`, or a §17.8 pattern), are in `evals/data/agent/<split>/findings.json`, so a test
+case's findings never sit in a dev file. The answer judge (T-067) reads the sentences, one yes/no item each.
+(2) Findings state only what the answer must get across in words. Citations, counts and the lookback are
+graded by code (`claims`, `lookback`, `theme_citations`, `grounding`) and are never findings. Each sentence
+stands on its own and uses plain words and the numbers that make it true, because the judge sees one case.
+(3) A `gaps` case's `reference_result` is `label` plus D-088's five `FailureCounts` fields, counted over every
+session of the topic in the lookback, retries included, plus passes over the time target (D-076). Which
+extra topics an answer may list without penalty is T-064's decision; the reference holds every topic's counts.
+(4) The 8 judgment cases continue D-091's seeded draw after the factual draw: 1 of 5 `gaps` and 1 of 3
+verdict questions to test, 6 dev / 2 test, 14 / 6 overall. The judgment test result is reported as a count of
+cases (e.g. "2 of 2"), never as a percentage. Files become dev-v3 / test-v3; no factual case changed.
+**Why.** Judgment answers have no single right row set, so the judge needs an explicit checklist (rule 8),
+and each item must come from something the fixture plants (T-062 Done-when 2) for its grade to mean
+anything. Grading counts and citations by code keeps the least reliable grader off the work code does exactly.
+The human chose to keep 6 / 2 knowing two test cases make a coarse check: more judgment cases in dev give the
+calibration (T-068) more variety, and the fixture's 3 themes don't support many more distinct questions. The
+human approved every question, finding and factual part at `/test write T-062`, including 4 edits that make
+sentences stand on their own.

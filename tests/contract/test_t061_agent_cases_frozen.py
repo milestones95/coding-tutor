@@ -15,12 +15,14 @@ Reads the test split's file only to hash and shape-check it; nothing here prints
 import hashlib
 import json
 import sqlite3
+import sys
 from collections import Counter
 from pathlib import Path
 
 import pytest
 
 REPO = Path(__file__).resolve().parents[2]
+sys.path.insert(0, str(REPO))  # the rebuild check imports evals.build, whatever ran before it
 AGENT = REPO / "evals" / "data" / "agent"
 FIXTURE = REPO / "evals" / "fixtures"
 MANIFEST = REPO / "evals" / "data" / "manifest.json"
@@ -98,7 +100,7 @@ def test_every_case_has_the_section_17_7_shape():
         for c in _cases(split):
             assert c["suite"] == "agent" and c["split"] == split, c["case_id"]
             assert c["case_id"].startswith(f"agent-{split}-"), c["case_id"]
-            assert c["dataset_version"] == f"{split}-v2", c["case_id"]
+            assert c["dataset_version"] == f"{split}-v3", c["case_id"]  # v3: T-062 joined (D-093)
             assert c["label_source"] == "human_approved", c["case_id"]
             assert set(c["expected"]) == EXPECTED_KEYS, c["case_id"]
             assert c["expected"]["kind"] in ("factual", "judgment"), c["case_id"]
@@ -142,13 +144,9 @@ def test_the_cases_exercise_every_factual_pattern(pattern, tag):
     assert tag in tags, f"no factual case exercises {pattern}"
 
 
-def test_a_rebuild_writes_the_committed_files(tmp_path, monkeypatch):
+def test_a_rebuild_writes_the_committed_files():
     """The cases are what build_agent_cases.py makes from the fixture: nobody edited them by hand."""
     import evals.build.build_agent_cases as b
 
-    items = b.pool()
-    where = b.split(items)
-    for name in FILES:
-        rows = [b.case(i, name, n) for n, i in enumerate((i for i in items if where[i["key"]] == name), 1)]
-        built = "".join(json.dumps(r) + "\n" for r in rows)
-        assert built == FILES[name].read_text(), f"{name}: the committed file isn't what the script builds"
+    for rel, text in b.build_files().items():
+        assert text == (REPO / rel).read_text(), f"{rel}: the committed file isn't what the script builds"

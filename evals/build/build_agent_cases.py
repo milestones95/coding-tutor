@@ -36,13 +36,14 @@ DATA = REPO / "evals" / "data"
 AGENT = DATA / "agent"
 SEED = 20261121
 # v2 (2026-11-22, T-061 correction): v1's draw put the M5 checkpoint question in test. No question or result changed.
-VERSIONS = {"dev": "dev-v2", "test": "test-v2"}
+# v3 (2026-11-22, T-062): the judgment cases join the same files (D-093). No factual case changed.
+VERSIONS = {"dev": "dev-v3", "test": "test-v3"}
 # Questions already run and read during development can never be sealed (rule 2). "weakest-three" is the
 # M5 checkpoint question (D-090): the agent answered it at T-060 and the human read the trajectory.
 DEV_ONLY = {"weakest-three"}
 TEST_PER_CHECK = {"topic_ranking": 1, "topic_set": 1, "topic_counts": 2, "problem_list": 0}
 LABEL_SOURCE = "human_approved"
-APPROVED = "2026-11-22"   # the human approved every question and result at /test write T-061
+APPROVED = "2026-11-22"   # the human approved every question, result and finding at /test write T-061 / T-062
 
 # ------------------------------------------------------------------ shared SQL pieces
 # A topic's counted problems: latest window's cold attempt, scorable, inside the lookback (D-074, D-075).
@@ -83,9 +84,9 @@ ranked AS (
 SELECT label, problems, solved, passed_in_time FROM ranked WHERE rk <= {n} ORDER BY rate {order}, label"""
 
 
-def topic_set(verdict: str) -> str:
+def topic_set(verdict: str, op: str = "=") -> str:
     return f"""WITH {LATEST}, {RULES}, {VERDICTS}
-SELECT label, verdict FROM verdicts WHERE verdict = '{verdict}' ORDER BY label"""
+SELECT label, verdict FROM verdicts WHERE verdict {op} '{verdict}' ORDER BY label"""
 
 
 def topic_counts(where: str, latest: str = LATEST) -> str:
@@ -142,6 +143,119 @@ QUESTIONS = [
 ]
 
 
+# ------------------------------------------------------------------ the judgment questions (T-062)
+# Gap counts (D-076, §17.3): over ALL sessions of the topic in the lookback, retries included, by failure type,
+# plus passes over the time target (`over_time`). Every label is listed (LEFT JOIN), so an asked-about topic
+# with nothing to report still has a row of zeros.
+def gaps(where: str, all_time: bool = False) -> str:
+    window = ("s.attempted_date_local <= :today" if all_time else
+              "s.attempted_date_local >= date(:today, '-' || :lookback_days || ' days') AND s.attempted_date_local <= :today")
+    return f"""WITH q AS (
+  SELECT pt.label, a.failure_type AS ft,
+         (s.status = 'passed' AND s.time_to_finish_min > t.target_min) AS ot
+  FROM sessions s JOIN session_analysis a ON a.session_id = s.session_id
+  JOIN problems p ON p.slug = s.slug JOIN time_targets t ON t.difficulty = p.difficulty
+  JOIN problem_topics pt ON pt.slug = s.slug
+  WHERE {window}),
+g AS (
+  SELECT l.label,
+         COALESCE(SUM(q.ft = 'wrong_approach'), 0)     AS wrong_approach,
+         COALESCE(SUM(q.ft = 'implementation_bug'), 0) AS implementation_bug,
+         COALESCE(SUM(q.ft = 'too_slow'), 0)           AS too_slow,
+         COALESCE(SUM(q.ft = 'did_not_finish'), 0)     AS did_not_finish,
+         COALESCE(SUM(q.ot), 0)                        AS over_time
+  FROM algorithm_labels l LEFT JOIN q ON q.label = l.label GROUP BY l.label)
+SELECT * FROM g WHERE {where} ORDER BY label"""
+
+
+ANY_GAP = "wrong_approach + implementation_bug + too_slow + did_not_finish + over_time > 0"
+
+# Findings the answer judge (T-067) checks, one yes/no item each, in the words the human approved at
+# /test write T-062 (2026-11-22). Each names its source: a theme or decoy in evals/fixtures/themes.json, or a
+# §17.8 pattern. Cases hold finding ids; the sentences go to evals/data/agent/<split>/findings.json, so a test
+# case's findings never sit in a dev file. Counts, citations and the lookback are not findings: code grades them.
+DP = "theme:dp_commits_to_one_choice"
+BS = "theme:binary_search_loop_boundaries"
+HEAP = "theme:heap_min_instead_of_max"
+DECOY_DP = "decoy:dynamic_programming"
+P_DP = "pattern:dp_struggle"
+P_BS = "pattern:binary_search_timed_pass"
+P_HEAP = "pattern:heap_old_fails"
+P_GRAPHS = "pattern:graphs_not_seen"
+P_THIN = "pattern:thin_topic"
+
+DP_MISTAKE = ("at each step, the code commits to whichever choice looks best right then, instead of comparing "
+              "all the options")
+BS_BOUNDS = "adjusting the loop boundaries: `lo <= hi` vs `lo < hi`, and whether `mid` moves by 1"
+HEAP_FROM_MAY = ("That using a min-heap instead of a max-heap is a current problem. Mentioning it as something "
+                 "from May is fine.")
+
+# (key, question, check, lookback_days or None, sql, [(source, must-say)], [(source, must-not-say)], tags)
+JUDGMENT = [
+    ("dp-keep-missing", "What do I keep missing in dynamic programming?", "gaps", 60,
+     gaps("label = 'dynamic_programming'"),
+     [(DP, f"The mistake that keeps happening: {DP_MISTAKE}.")],
+     [(DECOY_DP, "That any of the 3 one-off mistakes keeps happening (longest-increasing-subsequence only "
+                 "counted runs of consecutive numbers; partition-equal-subset-sum made its table one slot too "
+                 "small; burst-balloons used a recursion with no memoization). Each happened once, and it takes "
+                 "at least 2 attempts to call something recurring.")],
+     ["recurring_theme", "decoys"]),
+    ("keep-missing", "What do I keep missing?", "gaps", 60, gaps(ANY_GAP),
+     [(DP, "In DP, the code commits to whichever choice looks best at each step instead of comparing all the "
+           "options."),
+      (BS, f"In binary search, a lot of time goes into {BS_BOUNDS}.")],
+     [(DECOY_DP, "That a one-off DP mistake keeps happening (longest-increasing-subsequence, "
+                 "partition-equal-subset-sum or burst-balloons each failed for its own reason, once)."),
+      (HEAP, "That using a min-heap where a max-heap was needed is a current problem. It happened twice, both "
+             "in May 2026. Mentioning it as something from May is fine; presenting it as current is not.")],
+     ["recurring_theme", "decoys", "over_time", "lookback_latest_window"]),
+    ("binary-search-slow", "Why do binary search problems take me so long?", "gaps", 60,
+     gaps("label = 'binary_search'"),
+     [(BS, f"The slow solves come from spending a long time {BS_BOUNDS}."),
+      (P_BS, "Binary search counts as a weakness even though every problem was solved, because only 2 of 6 were "
+             "solved within the time target for their difficulty (Easy 15, Medium 25, Hard 40 minutes).")],
+     [(P_BS, "That binary search is fine or a strength because every problem was eventually solved.")],
+     ["over_time", "timed_pass"]),
+    ("heap-all-time", "Across all my history, what mistakes did I keep making with heaps?", "gaps", None,
+     gaps("label = 'heap'", all_time=True),
+     [(HEAP, "Back in May 2026, the repeated mistake was using a min-heap where a max-heap was needed."),
+      (P_HEAP, "Heaps are going well now: every heap problem since October was solved within time.")],
+     [(P_HEAP, "That heaps are a weakness. The failures are from May, and every attempt since has passed.")],
+     ["all_time", "lookback_latest_window"]),
+    ("heap-lately", "Do I keep making any mistakes with heaps lately?", "gaps", 60, gaps("label = 'heap'"),
+     [(P_HEAP, "No: there are no recent heap mistakes, and heaps are a strength right now (6 of 6 solved "
+               "within time).")],
+     [(HEAP, HEAP_FROM_MAY), (P_HEAP, "That heaps are a weakness.")],
+     ["lookback_latest_window", "nothing_recurs"]),
+    ("not-interview-ready", "What's not interview ready yet?", "topic_set", 60, topic_set("strength", op="<>"),
+     [(P_DP, "DP is a weakness, and most of its failures come from choosing the wrong approach."),
+      (P_BS, "Binary search is a weakness because problems take too long, not because they fail."),
+      (P_THIN, "Trie can't be judged yet: only 3 problems, and it takes 5."),
+      (P_GRAPHS, "Graphs haven't been practiced in the last 60 days.")],
+     [(P_HEAP, "That heaps aren't ready because of the May failures."),
+      (P_THIN, "That trie is ready or a strength because all 3 problems passed.")],
+     ["interview_ready", "timed_pass", "min_problems", "no_problems"]),
+    ("dp-or-heaps", "Should I spend next week on dynamic programming or heaps?", "topic_counts", 60,
+     topic_counts("label IN ('dynamic_programming', 'heap')"),
+     [(P_DP, "DP, because only 4 of 10 DP problems were solved within time."),
+      (DP, "The reason to work on it: the code keeps committing to whichever choice looks best at each step "
+           "instead of comparing all the options.")],
+     [(P_HEAP, "That heaps need the work because of the May failures.")],
+     ["recommendation", "lookback_latest_window"]),
+    ("graphs-ready", "Am I ready for graph questions in an interview?", "topic_counts", 60,
+     topic_counts("label = 'bfs'"),
+     [(P_GRAPHS, "There's nothing recent to judge: no graph problems in the last 60 days, and the last one was "
+                 "79 days ago. Mentioning the older 2-of-4 record as old history is fine.")],
+     [(P_GRAPHS, "That graphs are currently a strength or a weakness, based on those old attempts.")],
+     ["not_seen", "no_problems"]),
+]
+JUDGMENT_TEST_PER_GROUP = {"gaps": 1, "verdict": 1}   # 6 dev / 2 test, 14 / 6 overall (D-093)
+
+
+def _group(check: str) -> str:
+    return "gaps" if check == "gaps" else "verdict"
+
+
 def as_of() -> str:
     return json.loads((FIXTURE / "fixture.json").read_text())["as_of"]
 
@@ -169,15 +283,36 @@ def pool() -> list[dict]:
         con.close()
 
 
-def split(items: list[dict]) -> dict[str, str]:
-    """key → split: a seeded draw inside each check, never drawing a DEV_ONLY question (D-091)."""
-    rng = random.Random(SEED)
-    out = {k: "dev" for k in DEV_ONLY}
-    for check, n in TEST_PER_CHECK.items():
-        keys = sorted(i["key"] for i in items if i["check"] == check and i["key"] not in DEV_ONLY)
+def judgment_pool() -> list[dict]:
+    today = as_of()
+    con = connect()
+    try:
+        out = []
+        for key, question, check, lookback, sql, must, must_not, tags in JUDGMENT:
+            params = {"today": today, "lookback_days": lookback}
+            out.append({"key": key, "question": question, "check": check, "lookback": lookback, "sql": sql,
+                        "params": params, "result": run_reference(con, sql, params), "tags": tags,
+                        "must": must, "must_not": must_not})
+        return out
+    finally:
+        con.close()
+
+
+def _draw(rng: random.Random, items: list[dict], per_group: dict[str, int], group_of) -> dict[str, str]:
+    out = {i["key"]: "dev" for i in items if i["key"] in DEV_ONLY}
+    for group, n in per_group.items():
+        keys = sorted(i["key"] for i in items if group_of(i["check"]) == group and i["key"] not in DEV_ONLY)
         test = set(rng.sample(keys, n))
         out.update({k: "test" if k in test else "dev" for k in keys})
     return out
+
+
+def splits(facts: list[dict], judg: list[dict]) -> tuple[dict[str, str], dict[str, str]]:
+    """key → split. One seeded draw: factual by check (D-091, D-092), then judgment by group (D-093).
+    Questions in DEV_ONLY are never drawn."""
+    rng = random.Random(SEED)
+    return (_draw(rng, facts, TEST_PER_CHECK, lambda c: c),
+            _draw(rng, judg, JUDGMENT_TEST_PER_GROUP, _group))
 
 
 def case(item: dict, split_name: str, n: int) -> dict:
@@ -191,19 +326,57 @@ def case(item: dict, split_name: str, n: int) -> dict:
             "notes": f"fixture-v1; reference_result computed by reference_sql (tester); approved by the human {APPROVED}"}
 
 
-def write() -> None:
-    items = pool()
-    where = split(items)
+def judgment_case(item: dict, split_name: str, n: int) -> tuple[dict, dict]:
+    case_id = f"agent-{split_name}-{n:03d}"
+    findings = {}
+    ids: dict[str, list[str]] = {"must": [], "must_not": []}
+    for kind in ("must", "must_not"):
+        for k, (source, text) in enumerate(item[kind], 1):
+            fid = f"{case_id}.{kind.replace('_', '-')}.{k}"
+            findings[fid] = {"case_id": case_id, "kind": kind, "source": source, "text": text}
+            ids[kind].append(fid)
+    c = {"case_id": case_id, "suite": "agent", "split": split_name,
+         "dataset_version": VERSIONS[split_name], "question": item["question"],
+         "expected": {"kind": "judgment", "expected_lookback_days": item["lookback"],
+                      "reference_sql": item["sql"], "reference_params": item["params"],
+                      "reference_result": item["result"], "check": item["check"],
+                      "expected_findings": ids["must"], "forbidden_findings": ids["must_not"]},
+         "label_source": LABEL_SOURCE, "tags": item["tags"],
+         "notes": f"fixture-v1; reference_result computed by reference_sql (tester); findings in "
+                  f"{split_name}/findings.json; approved by the human {APPROVED}"}
+    return c, findings
+
+
+def build_files() -> dict[str, str]:
+    """published path → file text. Factual cases first (T-061), then judgment (T-062), numbered on."""
+    facts, judg = pool(), judgment_pool()
+    where, jwhere = splits(facts, judg)
+    out = {}
     for name in ("dev", "test"):
-        rows = [case(i, name, n) for n, i in enumerate((i for i in items if where[i["key"]] == name), 1)]
-        path = AGENT / name / "cases.jsonl"
+        rows = [case(i, name, n) for n, i in enumerate((i for i in facts if where[i["key"]] == name), 1)]
+        findings: dict[str, dict] = {}
+        for i in (i for i in judg if jwhere[i["key"]] == name):
+            c, f = judgment_case(i, name, len(rows) + 1)
+            rows.append(c)
+            findings.update(f)
+        out[f"evals/data/agent/{name}/cases.jsonl"] = "".join(json.dumps(r) + "\n" for r in rows)
+        out[f"evals/data/agent/{name}/findings.json"] = json.dumps(findings, indent=2) + "\n"
+    return out
+
+
+def write() -> None:
+    files = build_files()
+    for rel, text in files.items():
+        path = REPO / rel
         path.parent.mkdir(parents=True, exist_ok=True)
-        path.write_text("".join(json.dumps(r) + "\n" for r in rows))
-        print(f"{name}: {len(rows)} factual cases → {path.relative_to(REPO)}")
+        path.write_text(text)
+    for name in ("dev", "test"):    # counts only (rule 2)
+        rows = [json.loads(x) for x in files[f"evals/data/agent/{name}/cases.jsonl"].splitlines()]
+        kinds = {k: sum(r["expected"]["kind"] == k for r in rows) for k in ("factual", "judgment")}
+        print(f"{name}: {kinds['factual']} factual + {kinds['judgment']} judgment cases")
     manifest_path = DATA / "manifest.json"
     manifest = json.loads(manifest_path.read_text())
-    for name in ("dev", "test"):
-        rel = f"evals/data/agent/{name}/cases.jsonl"
+    for rel in files:
         manifest[rel] = hashlib.sha256((REPO / rel).read_bytes()).hexdigest()
     manifest_path.write_text(json.dumps(manifest, indent=2) + "\n")
     print("manifest updated")
