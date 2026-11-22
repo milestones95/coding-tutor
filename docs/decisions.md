@@ -1356,3 +1356,20 @@ only produce wrong answers. One JSON line matches `tutor smoke` and is easy to s
 for reading. A non-zero exit for `step_cap` lets a script notice a run that didn't answer. The checkpoint
 question exercises the definitions (lookback, scorable problems, ranking) without depending on themes. The
 human chose all of it at `/test write T-060`.
+
+## D-091 · Agent factual cases: result columns per check, and the split · 2026-11-22 · human
+**Decision.** (a) A factual case's `reference_result` has fixed columns for each `check`, and the T-064 `claims`
+grader compares against them: `topic_ranking` → `label, problems, solved, passed_in_time` in rank order, with
+every topic tied at the cutoff (time questions: `label, median_min`); `topic_set` → `label, verdict`, order not
+significant; `topic_counts` → `label, verdict, problems, solved, passed_in_time`; `problem_list` →
+`slug, last_seen`, oldest first. (b) The 12 factual cases are split by a seeded draw (seed 20261121) within each
+`check`. 4 go to test: one ranking, one set and two counts questions. The single `problem_list` question stays
+in dev. Combined with T-062's judgment cases, the overall split is 14 dev / 6 test (the human, 2026-11-21).
+(c) Approved with the questions: Q11 reads "each topic I practiced", so topics with no problems aren't
+expected. Its 30-day window keeps the one fixture session that falls a day outside it (a date-arithmetic test;
+moving it would change the frozen fixture). "Longest to solve" is the median over solved problems and includes
+topics with fewer than 5 problems.
+**Why.** The columns are the `TopicClaim` / `ProblemClaim` fields of §17.5, so the grader compares like with
+like and computes rates itself. Drawing within each `check` gives the test split every factual question type
+the grader handles except the one with a single question. The human checked the results against the approved
+T-056 fixture table and hand counts from raw rows at `/test write T-061`.

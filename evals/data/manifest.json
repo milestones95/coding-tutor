@@ -10,5 +10,7 @@
   "evals/data/calibration/timeline/v1.jsonl": "6ab22187182c0a54665bf01a4929334ca9e99e8bdd4f9402d34031fc74cd7116",
   "evals/data/calibration/failure_explanation/v1.jsonl": "4222ca65fa2c58c94da4d8799e67950aa741b5dce67b88df73152ffc091aa0da",
   "evals/data/v1_case_digests.json": "a24dc435e62510b5b2b0c5593fe440bbfb6086437fde31051fbf23cf681a16f4",
-  "evals/data/split_v2.json": "97ac6f009e8fe0fb4fb40f10e93e5b4a4744c0ec9e5fe91a4419ab8b1ff707da"
+  "evals/data/split_v2.json": "97ac6f009e8fe0fb4fb40f10e93e5b4a4744c0ec9e5fe91a4419ab8b1ff707da",
+  "evals/data/agent/dev/cases.jsonl": "ad4c1699d674c008ee638c97cd8131def477f0b5ce771ebf53db2f8fd4356710",
+  "evals/data/agent/test/cases.jsonl": "ccbc35fb1c1bd54b7e9e60891e247f0189d049390ec7ecba90be1be7b5663fa6"
 }
