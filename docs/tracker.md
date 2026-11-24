@@ -1642,7 +1642,7 @@ result and finding (T-061, T-062), hand-grade 20 answers (T-068), read the faili
 | T-063 | Runner: the `agent` suite in `tutor-eval run` / `estimate`, trajectory paths and efficiency in the result record | build | M | required | ✅ | arch §8.2, §8.3, §17.7 (`efficiency`); rule 7 |
 | T-064 | `claims` and `lookback` graders | test | M | required | ✅ | arch §17.7; eval plan "Claims", "Lookback" |
 | T-065 | `theme_citations` and `grounding` graders | test | M | required | ✅ | arch §17.7; eval plan "Theme citations", "Grounding" |
-| T-066 | `trajectory` grader | test | M | required | ⬜ | arch §17.7, §9.1; eval plan "Trajectory" |
+| T-066 | `trajectory` grader | test | M | required | 🔄 | arch §17.7, §9.1; eval plan "Trajectory" |
 | T-067 | Answer judge `prompts/judges/agent-answer/v1` and its grader | test | M | required | ⬜ | arch §17.7 (`answer_judge`); rule 8 |
 | T-068 | Answer-judge calibration: 20 dev outputs hand-graded, ≥ 85% agreement | test | M | required | ⬜ | rule 8; eval plan "Answer judge … calibrated first" |
 | T-069 | M6 checkpoint: 3-repeat dev baseline for all seven graders, noise bands, failing trajectories read | test | S | required | ⬜ | M6 checkpoint |
@@ -1731,6 +1731,9 @@ result and finding (T-061, T-062), hand-grade 20 answers (T-068), read the faili
 1. Rules on the §9.1 events, each reported separately and as a pass rate: queried before answering; recovered after a SQL error (a later OK query); no repeated query (normalised text); no nudge needed; no loop error (`one_call_per_step`, `unknown_tool`, …); not step-capped.
 2. Grader tests use hand-written trajectories: one repeated query, one error then recovery, one error never recovered, one nudge, one clean run.
 **Not included:** efficiency numbers (T-063 logs them); changing the loop.
+
+- 2026-11-24 · **The human set the rules (D-100):** a premature answer (`no_query`) fails `queried_first` only; a malformed answer (`invalid_answer`) is a loop refusal; a run the provider ended (`error`) gets no trajectory grade; any repeat counts, including re-running a query that failed.
+- 2026-11-24 `/test write T-066`. Written: `evals/graders/agent_trajectory.py` (`trajectory` v1: `trajectory.queried_first`, `recovered` (only when a query failed), `no_repeat`, `no_nudge`, `no_loop_error`, `not_capped`, and `trajectory.pass` when all that apply pass; reads only the §9.1 events). Grader tests `tests/acceptance/test_t066_trajectory.py` (26) on hand-written trajectories in the loop's event format: Done-when 2's five (a clean run, a repeated query, an error then recovery, an error never recovered, a nudge), recovery counted from the last failure, each of the four failed-query kinds, a loop refusal isn't a failed query, repeats ignore spacing / case / `;`, a failed query re-run is a repeat, different queries aren't, a refused extra call didn't run, `no_query` fails `queried_first` only, each of the four loop refusals, the step cap, a provider error → no grade, several failures named, no trajectory → an error; wiring; end to end through the runner (a scripted SQL error then recovery). **24 pass; 2 fail as expected** (`graders_for("agent")` doesn't list it yet); with the wiring applied in a scratch check, the full suite passes (1213). Grading the T-063 dev trajectories (no calls): all 14 pass every rule; dev-014's one SQL error is `recovered`. Full suite 1211 passed, 2 expected failures, 10 skipped; ruff clean. Cost: $0.
 
 ### T-067 · Answer judge
 **Milestone:** M6 · **Size:** M · **Owner:** test · **Test assets:** required · **Depends on:** T-062 · **Traces to:** arch §17.7 (`answer_judge`); rule 8.

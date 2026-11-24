@@ -1515,3 +1515,19 @@ though a wrong lookback is then also scored by `lookback`. Grounding exists to c
 count, a definition's threshold or the window's start date is a number the agent honestly had, and counting it
 ungrounded would fail correct answers (the T-063 run has one of each). No answer means nothing was cited or
 stated; `claims`, `lookback` and the stop reasons already score that run.
+
+## D-100 · How the `trajectory` grader decides · 2026-11-24 · human
+**Decision.** `trajectory` (v1) reads the §9.1 events and scores six rules per run, each 1 or 0, plus
+`trajectory.pass` (1 when every rule that applies passes):
+`queried_first` (no `no_query` refusal: the agent never tried to answer before a query returned data);
+`recovered` (applies only when a query failed with `sql_error`, `not_allowed`, `timeout` or `empty_query`: an
+OK query came after the last such failure); `no_repeat` (no query that ran matches an earlier one after
+collapsing whitespace, ignoring case and trailing semicolons; re-running a query that failed counts as a
+repeat); `no_nudge` (no `nudge` event); `no_loop_error` (no `one_call_per_step`, `unknown_tool`,
+`invalid_arguments` or `invalid_answer` refusal; `no_query` is counted only by `queried_first`);
+`not_capped` (`stop_reason` isn't `step_cap`). A run that ended `error` (the provider failed) gets no
+trajectory grade. Only the first call of a step counts as a query that ran (D-083: the others are refused).
+**Why.** The human, at `/test write T-066`: one mistake should fail one rule (a premature answer is
+`queried_first`, not also a loop error); a malformed answer wastes a step like any refused call; a provider
+failure isn't agent behaviour and is already counted in the run's errors; the same SQL can't give a
+different result, so recovering means changing the query.
