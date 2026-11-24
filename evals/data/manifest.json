@@ -11,7 +11,7 @@
   "evals/data/calibration/failure_explanation/v1.jsonl": "4222ca65fa2c58c94da4d8799e67950aa741b5dce67b88df73152ffc091aa0da",
   "evals/data/v1_case_digests.json": "a24dc435e62510b5b2b0c5593fe440bbfb6086437fde31051fbf23cf681a16f4",
   "evals/data/split_v2.json": "97ac6f009e8fe0fb4fb40f10e93e5b4a4744c0ec9e5fe91a4419ab8b1ff707da",
-  "evals/data/agent/dev/cases.jsonl": "ac85f8d83d91612d6558a0419ff854bf082748294b5f65212bae579f8bb9d0f2",
+  "evals/data/agent/dev/cases.jsonl": "f60c7c37c5b059420cd8c7d8a366b72f418eadb08b6c5740660a8d1857fce2ce",
   "evals/data/agent/test/cases.jsonl": "733b302ef345e7757bf9bd6dd3f8c3a58f2adb5ca5bea1fac30cfea77fac71c4",
   "evals/data/agent/dev/findings.json": "f282b31116a0ec0b457f49fc3f23aab9258addb1153b7f95b13c2bb050d54cbd",
   "evals/data/agent/test/findings.json": "f236c4f51704cdfc00c69dde65ba729515fbdc37a65239a77eb908e9786370b9"

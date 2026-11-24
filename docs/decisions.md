@@ -1447,3 +1447,28 @@ assumption; the measured figure is recorded instead. (2) The runner must not imp
 helper would touch T-060's code for no behavioural gain. (3) The agent predictor takes a question and the others
 a session; a mismatch would otherwise fail on the first case with an unrelated error. The human approved (1) and
 (2) at `/build T-063`; (3) is the type checker's catch, kept because it turns a confusing crash into a clear message.
+
+## D-096 · Expected answers cover every plain reading; the `claims` and `lookback` grading rules · 2026-11-23 · human
+**Decision.** (1) **A plainly asked question's expected answer covers every reasonable reading** (the human: "the
+user should be able to ask it plainly"). Applied: Q4 "Which topics haven't I done enough problems in to judge
+yet?" now expects trie (`needs_more_reps`) **and** the 12 `not_practiced` labels, each with its own verdict; J8
+"Am I ready for graph questions in an interview?" expects `bfs`, `dfs_backtracking`, `graph_topological_sort` and
+`union_find`, not `bfs` alone. (2) **A median is over every counted problem of the topic in the window, solved or
+not** (the latest window's cold attempt, scorable, as every other count). This replaces D-091 (c)'s solved-only
+median; Q10's result is unchanged (binary search 37.35 either way). Dataset: dev-v4; test-v3 unchanged (its file
+is byte-identical). (3) `claims` (v1): `precision` = claimed items whose every number, verdict and date is true in
+the fixture for the window ÷ claimed items, over the topics, problems and gaps blocks; **true extras are allowed**,
+except that ranking and problem-list answers must name only reference items. `recall` = reference items claimed;
+for `gaps`, the required topics are those whose planted theme (themes.json) has ≥ 2 sessions inside the window,
+so a question about several topics needs **every** topic that keeps recurring (the human: "it should return
+multiple topics if there are multiple topics the user keeps missing"); none recurring → no recall grade.
+`counts_exact`, `verdicts_exact` over the reference items claimed (a missing verdict is wrong); `order` for
+ranking and problem lists, ties in either order; medians match when they round to the reference at one
+decimal. A metric applies only when a perfect answer would earn it; a run with no answer scores 0 on each that
+applies. (4) `lookback` (v1): exact match with `expected_lookback_days` (null = all time).
+**Why.** A grader that rewards one reading of an ambiguous question measures the question, not the agent. Both
+changes in (1) and the median in (2) came from reading the first dev run's answers (T-063), and each widened an
+expectation toward what the agent did; they follow from the principle, not from a failing score (none existed),
+but it means 1.00 on that run proves little. The grader tests' hand-made wrong answers and the unseen test split
+are the evidence. The agent's definitions still don't say how to compute a median; the grader now matches the
+human's definition, and the agent happened to use it. The human chose (1) – (4) at `/test write T-064`.

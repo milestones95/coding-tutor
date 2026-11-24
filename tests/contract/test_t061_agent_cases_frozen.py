@@ -35,6 +35,7 @@ COLUMNS = {  # D-091 (a): what the T-064 `claims` grader compares, per check
     "problem_list": [["slug", "last_seen"]],
 }
 FACTUAL_SPLIT = {"dev": 8, "test": 4}  # D-091 (b)
+VERSIONS = {"dev": "dev-v4", "test": "test-v3"}  # dev-v4: Q4 widened (D-096); test unchanged
 TEST_PER_CHECK = {"topic_ranking": 1, "topic_set": 1, "topic_counts": 2, "problem_list": 0}
 REQUIRED_PATTERNS = {  # T-061 Done-when 3 → the tag that marks it
     "ties at the cutoff": "ties_at_cutoff",
@@ -100,7 +101,7 @@ def test_every_case_has_the_section_17_7_shape():
         for c in _cases(split):
             assert c["suite"] == "agent" and c["split"] == split, c["case_id"]
             assert c["case_id"].startswith(f"agent-{split}-"), c["case_id"]
-            assert c["dataset_version"] == f"{split}-v3", c["case_id"]  # v3: T-062 joined (D-093)
+            assert c["dataset_version"] == VERSIONS[split], c["case_id"]  # D-093, D-096
             assert c["label_source"] == "human_approved", c["case_id"]
             assert set(c["expected"]) == EXPECTED_KEYS, c["case_id"]
             assert c["expected"]["kind"] in ("factual", "judgment"), c["case_id"]

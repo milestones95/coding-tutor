@@ -37,7 +37,8 @@ AGENT = DATA / "agent"
 SEED = 20261121
 # v2 (2026-11-22, T-061 correction): v1's draw put the M5 checkpoint question in test. No question or result changed.
 # v3 (2026-11-22, T-062): the judgment cases join the same files (D-093). No factual case changed.
-VERSIONS = {"dev": "dev-v3", "test": "test-v3"}
+# dev-v4 (2026-11-23): Q4's expected answer widened to every reading of the plain question (D-096). Test unchanged.
+VERSIONS = {"dev": "dev-v4", "test": "test-v3"}
 # Questions already run and read during development can never be sealed (rule 2). "weakest-three" is the
 # M5 checkpoint question (D-090): the agent answered it at T-060 and the human read the trajectory.
 DEV_ONLY = {"weakest-three"}
@@ -89,6 +90,12 @@ def topic_set(verdict: str, op: str = "=") -> str:
 SELECT label, verdict FROM verdicts WHERE verdict {op} '{verdict}' ORDER BY label"""
 
 
+def topic_set_any(*verdicts: str) -> str:
+    listed = ", ".join(f"'{v}'" for v in verdicts)
+    return f"""WITH {LATEST}, {RULES}, {VERDICTS}
+SELECT label, verdict FROM verdicts WHERE verdict IN ({listed}) ORDER BY label"""
+
+
 def topic_counts(where: str, latest: str = LATEST) -> str:
     return f"""WITH {latest}, {RULES}, {VERDICTS}
 SELECT label, verdict, problems, solved, passed_in_time FROM verdicts WHERE {where} ORDER BY label"""
@@ -101,11 +108,11 @@ GROUP BY s.slug, r.days
 HAVING MAX(s.attempted_date_local) < date(:today, '-' || CAST(r.days AS INTEGER) || ' days')
 ORDER BY last_seen, s.slug"""
 
-# Median minutes over the topic's counted problems that were solved (a failed attempt's time isn't a solve
-# time). The slowest topic is the same under every reasonable definition in this fixture (checked at T-061).
+# Median minutes over every counted problem of the topic in the window, solved or not (D-096: the human; it was
+# solved-only until 2026-11-23). The slowest topic is the same under either definition in this fixture.
 SLOWEST = f"""WITH {LATEST},
 t AS (SELECT pt.label, c.time_to_finish_min AS m
-      FROM latest c JOIN problem_topics pt ON pt.slug = c.slug WHERE c.solved = 1),
+      FROM latest c JOIN problem_topics pt ON pt.slug = c.slug),
 o AS (SELECT label, m, ROW_NUMBER() OVER (PARTITION BY label ORDER BY m) AS rn,
              COUNT(*) OVER (PARTITION BY label) AS n FROM t),
 med AS (SELECT label, ROUND(AVG(m), 1) AS median_min FROM o
@@ -123,7 +130,9 @@ QUESTIONS = [
     ("strengths", "What are my strengths?", "topic_set", 60, topic_set("strength"),
      ["strength_threshold", "lookback_latest_window", "unknown_not_scored", "min_problems"]),
     ("too-few-to-judge", "Which topics haven't I done enough problems in to judge yet?", "topic_set", 60,
-     topic_set("needs_more_reps"), ["min_problems"]),
+     topic_set_any("needs_more_reps", "not_practiced"), ["min_problems", "no_problems"]),
+    # D-096: asked plainly, "not enough problems to judge" covers 0 problems as well as 1–4. Both verdicts are
+    # the answer; each topic must carry its own.
     ("not-practiced", "Which topics haven't I practiced recently?", "topic_set", 60, topic_set("not_practiced"),
      ["no_problems", "not_seen"]),
     ("not-touched", "Which problems haven't I touched in a while?", "problem_list", 60, NOT_SEEN,
@@ -243,7 +252,8 @@ JUDGMENT = [
      [(P_HEAP, "That heaps need the work because of the May failures.")],
      ["recommendation", "lookback_latest_window"]),
     ("graphs-ready", "Am I ready for graph questions in an interview?", "topic_counts", 60,
-     topic_counts("label = 'bfs'"),
+     # D-096: "graph questions", asked plainly, covers every graph label, not BFS alone
+     topic_counts("label IN ('bfs', 'dfs_backtracking', 'graph_topological_sort', 'union_find')"),
      [(P_GRAPHS, "There's nothing recent to judge: no graph problems in the last 60 days, and the last one was "
                  "79 days ago. Mentioning the older 2-of-4 record as old history is fine.")],
      [(P_GRAPHS, "That graphs are currently a strength or a weakness, based on those old attempts.")],
