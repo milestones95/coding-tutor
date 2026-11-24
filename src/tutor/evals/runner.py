@@ -58,13 +58,14 @@ def graders_for(suite: str) -> list:
         from evals.graders.timeline_judge import TimelineJudge
 
         return [TimelineJudge()]
-    if suite == "agent":      # claims first: the record's `metric` names it (D-098); trajectory and the judge follow
+    if suite == "agent":      # claims first: the record's `metric` names it (D-098); the judge follows
         from evals.graders.agent_claims import AgentClaims
         from evals.graders.agent_grounding import AgentGrounding
         from evals.graders.agent_lookback import AgentLookback
         from evals.graders.agent_theme_citations import AgentThemeCitations
+        from evals.graders.agent_trajectory import AgentTrajectory
 
-        return [AgentClaims(), AgentLookback(), AgentThemeCitations(), AgentGrounding()]
+        return [AgentClaims(), AgentLookback(), AgentThemeCitations(), AgentGrounding(), AgentTrajectory()]
     raise NotImplementedError(f"no graders for suite {suite!r} yet (failure: M3, timeline: M4)")
 
 

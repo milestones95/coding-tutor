@@ -188,3 +188,22 @@ def test_more_graders_keep_claims_as_the_record_metric_and_print_in_the_summary(
     assert rec["metric"] == "claims"
     assert "grounding.grounded" in rec["aggregates"]["by_metric"]
     assert "grounding.grounded" in r.summary_line(rec)
+
+
+# ------------------------------------------------------------------ T-066: test-split trajectories are graded before removal
+
+def test_a_test_split_run_is_trajectory_graded_before_its_scratch_directory_goes(tmp_path, monkeypatch):
+    from _agent_harness import final, sql
+    from _agent_suite import agent_case, agent_world, write_root
+
+    root = write_root(tmp_path, [], [agent_case(1, split="test")], approved=["M-T"])
+    w, p = agent_world(tmp_path, [sql("SELECT 1 AS n"), final(gaps=[])])
+    made = []
+    real = r.tempfile.mkdtemp
+    monkeypatch.setattr(r.tempfile, "mkdtemp", lambda **kw: made.append(real(**kw)) or made[-1])
+    (trajectory,) = [g for g in r.graders_for("agent") if g.name == "trajectory"]
+    rec = r.run("agent", "test", predictor=p, settings=w.settings, milestone="M-T", root=root,
+                results_dir=tmp_path / "results", graders=[trajectory])
+    assert rec["aggregates"]["by_metric"]["trajectory.pass"] == {"mean": 1.0, "n": 1}
+    assert rec["aggregates"]["errors"] == 0
+    assert made and not Path(made[0]).exists()
