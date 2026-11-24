@@ -141,10 +141,10 @@ def test_dw2_step_cap_and_provider_error_runs_are_still_graded_not_runner_errors
     assert r["aggregates"]["efficiency"]["stop_reasons"] == {"answered": 0, "step_cap": 1, "error": 1}
 
 
-def test_dw2_with_no_agent_graders_yet_the_run_still_records(tmp_path):
+def test_dw2_with_no_graders_the_run_still_records(tmp_path):
     root = two_case_root(tmp_path)
     w, p = agent_world(tmp_path, [sql(OK), final()] * 2)
-    r = run_suite(tmp_path, root, p, w.settings)    # graders=None → the suite's graders, none before T-064
+    r = run_suite(tmp_path, root, p, w.settings, graders=[])    # T-064 registered the suite's graders
     assert r["metric"] is None and r["aggregates"]["accuracy"] is None
     assert all(row["grades"] == [] for row in r["cases"])
     saved = json.loads((tmp_path / "results" / "agent" / f"{r['run_id']}.json").read_text())

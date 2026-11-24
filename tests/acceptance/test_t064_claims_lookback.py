@@ -266,3 +266,20 @@ def test_the_agent_suite_runs_both_graders():
 
     names = [g.name for g in graders_for("agent")]
     assert names[:2] == ["claims", "lookback"]
+
+
+def test_a_scripted_run_on_a_real_dev_case_is_graded_with_no_grader_errors(tmp_path):
+    """End to end through the suite's own graders (graders=None): the grades appear and no row errors."""
+    sys.path.insert(0, str(REPO / "tests"))
+    from _agent_harness import final, sql
+    from _agent_suite import agent_world, write_root
+    from tutor.evals.runner import run
+
+    root = write_root(tmp_path, [DEV[WEAKEST]])
+    w, p = agent_world(tmp_path, [sql("SELECT COUNT(*) AS n FROM problems"), final(topics=WEAKEST_OK, gaps=[])])
+    rec = run("agent", "dev", predictor=p, settings=w.settings, root=root, results_dir=tmp_path / "results")
+    (row,) = rec["cases"]
+    assert row["error"] is None and rec["aggregates"]["errors"] == 0
+    assert {g["metric"]: g["value"] for g in row["grades"]} == {
+        "claims.precision": 1.0, "claims.recall": 1.0, "claims.counts_exact": 1.0, "claims.order": 1.0,
+        "lookback.exact": 1.0}

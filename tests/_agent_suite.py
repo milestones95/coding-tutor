@@ -54,7 +54,9 @@ def agent_world(tmp: Path, script, **env):
 
 
 def run_suite(tmp: Path, root: Path, predictor, settings, *, split: str = "dev", **kw) -> dict:
+    """Runs with no graders unless a test passes some: these cases' answer keys are placeholders (T-064 corr.)."""
     from tutor.evals.runner import run
 
+    kw.setdefault("graders", [])
     return run("agent", split, predictor=predictor, settings=settings, root=root,
                results_dir=tmp / "results", **kw)
