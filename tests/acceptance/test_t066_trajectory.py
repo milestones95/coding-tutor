@@ -233,14 +233,15 @@ def test_a_scripted_run_with_an_error_and_a_recovery_is_graded_through_the_runne
     sys.path.insert(0, str(REPO / "tests"))
     from _agent_harness import final as final_reply
     from _agent_harness import sql as sql_reply
-    from _agent_suite import agent_world, write_root
+    from _agent_suite import FakeJudgeClient, agent_world, write_root
     from tutor.evals.runner import run
 
     dev = [json.loads(x) for x in (REPO / "evals/data/agent/dev/cases.jsonl").read_text().splitlines()]
     root = write_root(tmp_path, [dev[0]])
     w, p = agent_world(tmp_path, [sql_reply("SELECT nope FROM nowhere"), sql_reply("SELECT 1 AS n"),
                                   final_reply(gaps=[])])
-    rec = run("agent", "dev", predictor=p, settings=w.settings, root=root, results_dir=tmp_path / "results")
+    rec = run("agent", "dev", predictor=p, settings=w.settings, root=root, results_dir=tmp_path / "results",
+              judge_client=FakeJudgeClient())   # T-067 registers the answer judge: no network in tests
     (row,) = rec["cases"]
     got = {g["metric"]: g["value"] for g in row["grades"]}
     assert row["error"] is None and rec["aggregates"]["errors"] == 0

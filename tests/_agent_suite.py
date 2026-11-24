@@ -60,3 +60,38 @@ def run_suite(tmp: Path, root: Path, predictor, settings, *, split: str = "dev",
     kw.setdefault("graders", [])
     return run("agent", split, predictor=predictor, settings=settings, root=root,
                results_dir=tmp / "results", **kw)
+
+
+class FakeJudgeClient:
+    """Stands in for the judge's `LLMClient` (T-067; no network). Records every structured call; `verdict`
+    builds the reply from the variables the judge was sent (default: every theme matches, every expected
+    finding present, every forbidden one absent, prose met)."""
+
+    COST = 0.001
+
+    def __init__(self, verdict=None):
+        self.calls: list[dict] = []
+        self.verdict = verdict
+
+    def model_for(self, field, model=None):
+        from types import SimpleNamespace
+
+        return SimpleNamespace(provider="openai", model="judge-fake")
+
+    def structured(self, *, field, prompt, variables, output, run_id, model=None):
+        import re
+        from types import SimpleNamespace
+
+        self.calls.append({"field": field, "prompt": prompt, "variables": variables, "run_id": run_id,
+                           "text": prompt.substitute(variables)})
+        if self.verdict is not None:
+            data = self.verdict(variables)
+        else:
+            data = {"themes": [{"id": t, "reason": "same mistake", "matches": True}
+                               for t in re.findall(r"^(T\d+)\.", variables["themes"], re.M)],
+                    "findings": [{"id": f, "reason": "as said", "present": f.startswith("E")}
+                                 for f in re.findall(r"^([EF]\d+)\.", variables["expected_findings"] + "\n"
+                                                     + variables["forbidden_findings"], re.M)],
+                    "prose": {"reason": "all in the claims", "met": True}}
+        return SimpleNamespace(output=output.model_validate(data),
+                               usage=SimpleNamespace(cost_usd=self.COST, input_tokens=1000, output_tokens=100))

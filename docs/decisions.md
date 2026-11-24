@@ -1531,3 +1531,23 @@ trajectory grade. Only the first call of a step counts as a query that ran (D-08
 `queried_first`, not also a loop error); a malformed answer wastes a step like any refused call; a provider
 failure isn't agent behaviour and is already counted in the run's errors; the same SQL can't give a
 different result, so recovering means changing the query.
+
+## D-101 · The answer judge: what it sees, how it scores · 2026-11-24 · human
+**Decision.** `agent-answer-judge` v1 (`prompts/judges/agent_answer/v1.md`, field `agent_answer_judge`) (the folder is `agent_answer`, not the tracker's `agent-answer`: prompt names follow the manifest's naming contract, lowercase with underscores) makes
+one structured call per answered run, on every case, factual or judgment. It is sent the question, the answer
+prose, the claims block (JSON), each theme with its cited sessions (problem, date, outcome, `failure_explanation`,
+`timeline_summary` from the fixture) and the text of the case's expected and forbidden findings, nothing else:
+no reference SQL or result, no case notes or tags, no finding sources (`theme:…`, `pattern:…`). Three grades:
+`answer_judge.themes` (only when the answer has themes), `answer_judge.findings` (only when the case has
+findings) and `answer_judge.prose` (always). The judge rules on every theme and every finding with a reason, but
+**(a) and (b) are all or nothing**: 1 only when every theme matches its sessions, and every expected finding is
+present and every forbidden one absent. **(c) is strict**: any statement about the person's data (a topic, a
+verdict, a count, a date, a problem, a session, a mistake) that the claims block doesn't contain fails it, even
+a true one; advice and definitions are not statements about the data. A run with no answer gets no judge call
+and no grade (as D-099). Findings reach the grader through `GradeContext.findings`, filled by the runner from
+`load_findings` for the case's split, so the test split's findings stay behind the milestone lock (D-094).
+Scores are uncalibrated until T-068 (rule 8).
+**Why.** The human, at `/test write T-067`: (c) strict because whatever the prose says should have been checked
+by code (in the T-063 run this fails dev-014's all-time BFS history and dev-011's extra session detail, both
+true); all or nothing because one wrong theme or one missed finding makes the answer wrong for the person;
+every answer because prose can overstate its claims on any question (≈ $0.02 a call).

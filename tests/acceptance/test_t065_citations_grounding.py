@@ -304,16 +304,19 @@ def test_a_scripted_gaps_run_is_graded_for_citations_and_grounding(tmp_path):
     """End to end on a copy of a real dev gaps case: the runner hands each grader the run's own trajectory."""
     sys.path.insert(0, str(REPO / "tests"))
     from _agent_harness import final, sql
-    from _agent_suite import agent_world, write_root
+    from _agent_suite import FakeJudgeClient, agent_world, write_root
     from tutor.evals.runner import run
 
     counts = dict(wrong_approach=6, implementation_bug=1, too_slow=1)
     dp = gap("dynamic_programming", ["coin1", "coin2", "wb1"], **counts)
-    root = write_root(tmp_path, [DEV[DP_GAPS]])
+    findings = json.loads((REPO / "evals/data/agent/dev/findings.json").read_text())
+    root = write_root(tmp_path, [DEV[DP_GAPS]], findings={"dev": {k: v for k, v in findings.items()
+                                                                  if v["case_id"] == DP_GAPS}})   # T-067's judge reads them
     w, p = agent_world(tmp_path, [
         sql("SELECT 6 AS wrong_approach, 1 AS implementation_bug, 1 AS too_slow, 0 AS did_not_finish, 0 AS over_time"),
         final(answer="Over 60 days: 6 wrong-approach sessions, 1 bug, 1 too slow.", topics=[], gaps=[dp])])
-    rec = run("agent", "dev", predictor=p, settings=w.settings, root=root, results_dir=tmp_path / "results")
+    rec = run("agent", "dev", predictor=p, settings=w.settings, root=root, results_dir=tmp_path / "results",
+              judge_client=FakeJudgeClient())   # T-067 registers the answer judge: no network in tests
     (row,) = rec["cases"]
     got = {g["metric"]: g["value"] for g in row["grades"]}
     assert row["error"] is None and rec["aggregates"]["errors"] == 0
