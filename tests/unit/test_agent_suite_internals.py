@@ -175,3 +175,16 @@ def test_the_summary_says_when_a_suite_has_no_graders():
            "aggregates": {"by_metric": {}, "errors": 0, "consistency": None, "accuracy": None,
                           "efficiency": {"runs": 0, "stop_reasons": {"answered": 0, "step_cap": 0, "error": 0}}}}
     assert "no graders" in r.summary_line(rec) and "no runs" in r.summary_line(rec)
+
+
+# ------------------------------------------------------------------ T-065: four graders, claims still named first
+
+def test_more_graders_keep_claims_as_the_record_metric_and_print_in_the_summary(tmp_path):
+    from _agent_harness import final, sql
+
+    trie = {"label": "trie", "verdict": "needs_more_reps", "problems": 3, "solved": 3, "passed_in_time": 3}
+    rec = _graded_run(tmp_path, [sql("SELECT 3 AS n"), final(topics=[trie], gaps=[])])
+    assert [g.name for g in r.graders_for("agent")][:2] == ["claims", "lookback"]
+    assert rec["metric"] == "claims"
+    assert "grounding.grounded" in rec["aggregates"]["by_metric"]
+    assert "grounding.grounded" in r.summary_line(rec)
