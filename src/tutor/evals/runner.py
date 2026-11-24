@@ -23,7 +23,8 @@ from typing import Any, Protocol
 
 from tutor.condense import CONDENSER_VERSION
 from tutor.config import REPO_ROOT, Settings
-from tutor.evals.cases import DEFAULT_ROOT, AgentCase, Case, CaseError, load_case_session, load_cases
+from tutor.evals.cases import (DEFAULT_ROOT, AgentCase, Case, CaseError, load_case_session, load_cases,
+                               load_findings)
 from tutor.llm import LLMClient, ModelRef
 from tutor.llm.client import Usage
 from tutor.llm.pricing import DEFAULT_PRICING, price_for
@@ -59,13 +60,15 @@ def graders_for(suite: str) -> list:
 
         return [TimelineJudge()]
     if suite == "agent":      # claims first: the record's `metric` names it (D-098); the judge follows
+        from evals.graders.agent_answer_judge import AgentAnswerJudge
         from evals.graders.agent_claims import AgentClaims
         from evals.graders.agent_grounding import AgentGrounding
         from evals.graders.agent_lookback import AgentLookback
         from evals.graders.agent_theme_citations import AgentThemeCitations
         from evals.graders.agent_trajectory import AgentTrajectory
 
-        return [AgentClaims(), AgentLookback(), AgentThemeCitations(), AgentGrounding(), AgentTrajectory()]
+        return [AgentClaims(), AgentLookback(), AgentThemeCitations(), AgentGrounding(), AgentTrajectory(),
+                AgentAnswerJudge()]
     raise NotImplementedError(f"no graders for suite {suite!r} yet (failure: M3, timeline: M4)")
 
 
@@ -537,6 +540,8 @@ def _run_agent_suite(split: str, *, predictor: AgentPredictor, settings: Setting
                      judge_client: LLMClient | None) -> dict:
     """Every case × repeat is one `run_agent` run; its trajectory is graded, then (test split) thrown away."""
     cases: list[AgentCase] = load_cases("agent", split, root=root, milestone=milestone)   # the lock first
+    # the answer judge checks expected/forbidden findings; read once, behind the same lock as the cases (D-094)
+    findings = load_findings(split, root=root, milestone=milestone)
     _evals_importable()
     graders = graders if graders is not None else graders_for("agent")
     judges = [g for g in graders if getattr(g, "kind", None) == "llm_judge"]
@@ -552,7 +557,7 @@ def _run_agent_suite(split: str, *, predictor: AgentPredictor, settings: Setting
     try:
         for case in cases:
             for rep in range(1, repeats + 1):
-                rows.append(_agent_row(case, rep, predictor, graders, judges, judge_client, scratch))
+                rows.append(_agent_row(case, rep, predictor, graders, judges, judge_client, scratch, findings))
     finally:
         if scratch is not None:
             shutil.rmtree(scratch, ignore_errors=True)
@@ -594,7 +599,7 @@ def _run_agent_suite(split: str, *, predictor: AgentPredictor, settings: Setting
 
 
 def _agent_row(case: AgentCase, rep: int, predictor: AgentPredictor, graders: list, judges: list,
-               judge_client: LLMClient | None, scratch: Path | None) -> dict:
+               judge_client: LLMClient | None, scratch: Path | None, findings: dict | None = None) -> dict:
     """One run of one case: the agent gets the question only (rule 1); graders get case, output, trajectory."""
     from evals.graders.base import GradeContext
 
@@ -613,7 +618,8 @@ def _agent_row(case: AgentCase, rep: int, predictor: AgentPredictor, graders: li
                trajectory_path=str(result.trajectory_path), stop_reason=result.stop_reason, steps=result.steps,
                cost_usd=result.usage.cost_usd, input_tokens=result.usage.input_tokens,
                output_tokens=result.usage.output_tokens, latency_ms=int(end.get("latency_ms", 0)))
-    ctx = GradeContext(trajectory_path=result.trajectory_path, client=judge_client if judges else None)
+    ctx = GradeContext(trajectory_path=result.trajectory_path, client=judge_client if judges else None,
+                       findings=findings)
     for gr in graders:
         is_judge = gr in judges
         try:

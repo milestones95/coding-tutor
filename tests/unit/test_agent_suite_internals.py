@@ -143,8 +143,8 @@ def test_a_run_that_raises_is_a_scored_error_and_the_record_is_still_written(tmp
 
 # ------------------------------------------------------------------ T-064: graded runs report metric by metric
 
-def _graded_run(tmp_path, script):
-    from _agent_suite import agent_case, agent_world, write_root
+def _graded_run(tmp_path, script, judge=None):
+    from _agent_suite import FakeJudgeClient, agent_case, agent_world, write_root
 
     root = write_root(tmp_path, [agent_case(1, check="topic_set", rows=[["trie", "needs_more_reps"]])])
     for line in (root / "data" / "agent" / "dev" / "cases.jsonl").read_text().splitlines():
@@ -152,7 +152,8 @@ def _graded_run(tmp_path, script):
     c["expected"]["reference_result"] = {"columns": ["label", "verdict"], "rows": [["trie", "needs_more_reps"]]}
     (root / "data" / "agent" / "dev" / "cases.jsonl").write_text(json.dumps(c) + "\n")
     w, p = agent_world(tmp_path, script)
-    return r.run("agent", "dev", predictor=p, settings=w.settings, root=root, results_dir=tmp_path / "results")
+    return r.run("agent", "dev", predictor=p, settings=w.settings, root=root, results_dir=tmp_path / "results",
+                 judge_client=judge or FakeJudgeClient())   # the answer judge (T-067) never calls out in a unit test
 
 
 def test_a_graded_agent_run_has_no_blended_accuracy_and_prints_each_metric(tmp_path):
@@ -207,3 +208,19 @@ def test_a_test_split_run_is_trajectory_graded_before_its_scratch_directory_goes
     assert rec["aggregates"]["by_metric"]["trajectory.pass"] == {"mean": 1.0, "n": 1}
     assert rec["aggregates"]["errors"] == 0
     assert made and not Path(made[0]).exists()
+
+
+# ------------------------------------------------------------------ T-067: the answer judge's cost is the judge's
+
+def test_the_answer_judges_cost_is_counted_as_judge_cost_and_in_the_total(tmp_path):
+    from _agent_harness import final, sql
+    from _agent_suite import FakeJudgeClient
+
+    judge = FakeJudgeClient()
+    trie = {"label": "trie", "verdict": "needs_more_reps", "problems": 3, "solved": 3, "passed_in_time": 3}
+    rec = _graded_run(tmp_path, [sql("SELECT 1 AS x"), final(topics=[trie], gaps=[])], judge=judge)
+    (row,) = rec["cases"]
+    assert len(judge.calls) == 1
+    assert row["judge_cost_usd"] == pytest.approx(FakeJudgeClient.COST)
+    assert rec["cost_usd_total"] == pytest.approx(row["cost_usd"] + FakeJudgeClient.COST)
+    assert rec["metric"] == "claims" and rec["judge"]["name"] == "agent-answer-judge"
