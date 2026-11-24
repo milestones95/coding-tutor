@@ -1493,3 +1493,25 @@ instead of one number. `metric` still names the first grader (`claims`). Part 1 
 agent case gets up to six, and which one comes first varies (precision is left out when an answer claims nothing,
 so recall comes first), so the mean would blend different metrics under one label: a number that can't be
 compared run to run (rule 7). The human chose this at `/build T-064`.
+
+## D-099 · How `theme_citations` and `grounding` decide · 2026-11-24 · human
+**Decision.** (1) `theme_citations` (v1) checks citations against **the window the question asked for** (the case's
+`reference_params`: today and its lookback, null = all time), the same truth `claims` uses. (2) A cited session
+qualifies when it exists in the fixture, is in the gap's topic (`problem_topics`), is inside that window, and
+failed with a failure type (`wrong_approach`, `implementation_bug`, `too_slow`, `did_not_finish`) or passed over
+its difficulty's time target; retries count (D-076's gap counts). A theme is valid only when **every** cited
+session qualifies and there are **≥ 2 distinct** ones; one bad citation fails the theme. Metric
+`theme_citations.valid` = valid themes ÷ themes. (3) `grounding` (v1): every distinct number in the prose and in
+the claims (counts, medians, failure counts, dates, `lookback_days`) is grounded when it is a value in an
+`ok` tool result's rows (the answer may round a result: 37.35 → "37.4", never the reverse), **a result's row
+count** ("8 topics" from 8 rows, "0" from an empty result), a percentage derivable from claimed counts, or **a
+number the agent was given**: the question's own numbers, the definitions' numbers (`scoring_rules`,
+`time_targets`, the pass rate as a percentage), today and the question's window start date. Digits inside
+identifiers (session ids, slugs like `4sum`) are not numbers. Metric `grounding.grounded` = grounded ÷ distinct
+numbers. (4) A run with no answer gets **no grade** from either; an answer with no themes gets no citation
+grade, and one with no numbers no grounding grade.
+**Why.** The human, at `/test write T-065`: the question's window is the truth for "what you asked about", even
+though a wrong lookback is then also scored by `lookback`. Grounding exists to catch invented numbers; a row
+count, a definition's threshold or the window's start date is a number the agent honestly had, and counting it
+ungrounded would fail correct answers (the T-063 run has one of each). No answer means nothing was cited or
+stated; `claims`, `lookback` and the stop reasons already score that run.

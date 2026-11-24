@@ -280,6 +280,7 @@ def test_a_scripted_run_on_a_real_dev_case_is_graded_with_no_grader_errors(tmp_p
     rec = run("agent", "dev", predictor=p, settings=w.settings, root=root, results_dir=tmp_path / "results")
     (row,) = rec["cases"]
     assert row["error"] is None and rec["aggregates"]["errors"] == 0
-    assert {g["metric"]: g["value"] for g in row["grades"]} == {
-        "claims.precision": 1.0, "claims.recall": 1.0, "claims.counts_exact": 1.0, "claims.order": 1.0,
-        "lookback.exact": 1.0}
+    got = {g["metric"]: g["value"] for g in row["grades"]}
+    mine = {m: v for m, v in got.items() if m.startswith(("claims.", "lookback."))}   # T-065 adds other graders
+    assert mine == {"claims.precision": 1.0, "claims.recall": 1.0, "claims.counts_exact": 1.0, "claims.order": 1.0,
+                    "lookback.exact": 1.0}
