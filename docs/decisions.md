@@ -1484,3 +1484,12 @@ counted problems an hour earlier, after the first dev run's answers used that me
 with this rule, that run's `claims.precision` is 0.83, every miss a median the agent computed over all problems
 (stack 19.7 vs 17.2). The agent's definitions don't say which median to use; that is now a finding about the
 agent, for `/pm`, not something the grader should absorb.
+
+## D-098 · The agent suite has no headline accuracy; each metric is reported on its own · 2026-11-23 · human
+**Decision.** For `--suite agent`, the record's `aggregates.accuracy` is always null, and the summary line prints
+every metric's mean and count from `by_metric` (`claims.precision 0.83 (n=14), …, lookback.exact 1.00 (n=14)`)
+instead of one number. `metric` still names the first grader (`claims`). Part 1 suites are unchanged.
+**Why.** Part 1's `accuracy` is the mean of each case's first grade, which works when a case gets one grade. An
+agent case gets up to six, and which one comes first varies (precision is left out when an answer claims nothing,
+so recall comes first), so the mean would blend different metrics under one label: a number that can't be
+compared run to run (rule 7). The human chose this at `/build T-064`.

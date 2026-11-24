@@ -58,8 +58,11 @@ def graders_for(suite: str) -> list:
         from evals.graders.timeline_judge import TimelineJudge
 
         return [TimelineJudge()]
-    if suite == "agent":      # the agent graders arrive in T-064 – T-067; until then a run records efficiency only
-        return []
+    if suite == "agent":      # claims and lookback (T-064); grounding, citations, trajectory and the judge follow
+        from evals.graders.agent_claims import AgentClaims
+        from evals.graders.agent_lookback import AgentLookback
+
+        return [AgentClaims(), AgentLookback()]
     raise NotImplementedError(f"no graders for suite {suite!r} yet (failure: M3, timeline: M4)")
 
 
@@ -571,8 +574,9 @@ def _run_agent_suite(split: str, *, predictor: AgentPredictor, settings: Setting
         "metric": graders[0].name if graders else None,
         "cases": [] if sealed else rows,       # rule 2: test runs keep aggregates only
         "aggregates": {
-            "accuracy": (sum((r["grades"][0]["value"] if r["grades"] else 0.0) for r in rows) / len(rows))
-                        if graders and rows else None,
+            # no blended number: an agent case gets several grades, so its metrics are reported one by one
+            # (`by_metric`), never as the mean of whichever grade came first (D-098)
+            "accuracy": None,
             "by_kind": {k: {"n": len({r["case_id"] for r in rows if r["kind"] == k}),
                             "by_metric": _by_metric([r for r in rows if r["kind"] == k])} for k in kinds},
             "consistency": (sum(len(v) == 1 for v in by_case.values()) / len(by_case)) if by_case else None,
@@ -655,8 +659,9 @@ def _agent_summary(record: dict, fmt: Any) -> str:
     runs = (f"answered {sr['answered']}/{e['runs']}, step_cap {sr['step_cap']}, error {sr['error']} | "
             f"steps median {e['steps']['median']} max {e['steps']['max']} | "
             f"latency median {e['latency_ms']['median']} ms max {e['latency_ms']['max']} ms") if e["runs"] else "no runs"
-    return (f"agent {record['metric'] or '—'} {fmt(a['accuracy'])} @ prompt {prompts}, "
+    metrics = ", ".join(f"{m} {fmt(v['mean'])} (n={v['n']})" for m, v in a["by_metric"].items()) or "no graders"
+    return (f"agent @ prompt {prompts}, "
             f"model {record['provider']}:{record['model']}, dataset {record['dataset_version']}, "
-            f"fixture {record['fixture_version']}, judge {_judge_label(record['judge'])} | {runs} | "
+            f"fixture {record['fixture_version']}, judge {_judge_label(record['judge'])} | {metrics} | {runs} | "
             f"errors {a['errors']} | consistency {fmt(a['consistency'])} | ${record['cost_usd_total']:.4f} | "
             f"run {record['run_id']}")

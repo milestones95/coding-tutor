@@ -139,3 +139,39 @@ def test_a_run_that_raises_is_a_scored_error_and_the_record_is_still_written(tmp
     assert row["error"] == "KeyError: 'x'" and row["stop_reason"] is None
     assert rec["aggregates"]["efficiency"]["runs"] == 0
     assert (tmp_path / "results" / "agent" / f"{rec['run_id']}.json").is_file()
+
+
+# ------------------------------------------------------------------ T-064: graded runs report metric by metric
+
+def _graded_run(tmp_path, script):
+    from _agent_suite import agent_case, agent_world, write_root
+
+    root = write_root(tmp_path, [agent_case(1, check="topic_set", rows=[["trie", "needs_more_reps"]])])
+    for line in (root / "data" / "agent" / "dev" / "cases.jsonl").read_text().splitlines():
+        c = json.loads(line)
+    c["expected"]["reference_result"] = {"columns": ["label", "verdict"], "rows": [["trie", "needs_more_reps"]]}
+    (root / "data" / "agent" / "dev" / "cases.jsonl").write_text(json.dumps(c) + "\n")
+    w, p = agent_world(tmp_path, script)
+    return r.run("agent", "dev", predictor=p, settings=w.settings, root=root, results_dir=tmp_path / "results")
+
+
+def test_a_graded_agent_run_has_no_blended_accuracy_and_prints_each_metric(tmp_path):
+    from _agent_harness import final, sql
+
+    trie = {"label": "trie", "verdict": "needs_more_reps", "problems": 3, "solved": 3, "passed_in_time": 3}
+    rec = _graded_run(tmp_path, [sql("SELECT 1 AS x"), final(topics=[trie], gaps=[])])
+    assert rec["aggregates"]["accuracy"] is None and rec["metric"] == "claims"
+    assert rec["aggregates"]["by_metric"]["claims.precision"] == {"mean": 1.0, "n": 1}
+    assert rec["aggregates"]["by_metric"]["lookback.exact"] == {"mean": 1.0, "n": 1}
+    line = r.summary_line(rec)
+    assert "claims.precision 1.00 (n=1)" in line and "lookback.exact 1.00 (n=1)" in line
+    assert " — @ " not in line and "agent claims" not in line, "no single headline number"
+
+
+def test_the_summary_says_when_a_suite_has_no_graders():
+    rec = {"suite": "agent", "prompt_versions": {"agent": "v1"}, "provider": "openai", "model": "m",
+           "dataset_version": "dev-v5", "fixture_version": "fixture-v1", "judge": None, "run_id": "x",
+           "cost_usd_total": 0.0,
+           "aggregates": {"by_metric": {}, "errors": 0, "consistency": None, "accuracy": None,
+                          "efficiency": {"runs": 0, "stop_reasons": {"answered": 0, "step_cap": 0, "error": 0}}}}
+    assert "no graders" in r.summary_line(rec) and "no runs" in r.summary_line(rec)
