@@ -66,7 +66,8 @@ def themes_text(answer: dict) -> tuple[str, list[str]]:
     """Each theme with its cited sessions, as the judge reads them; and the theme ids in order."""
     con = sqlite3.connect(f"file:{FIXTURE}?mode=ro", uri=True)
     try:
-        blocks, ids = [], []
+        blocks: list[str] = []
+        ids: list[str] = []
         for g in answer.get("gaps") or []:
             for t in g.get("themes") or []:
                 tid = f"T{len(ids) + 1}"
@@ -93,15 +94,16 @@ def findings_text(case: Any, findings: dict | None) -> tuple[str, str, dict[str,
     wanted = list(e.get("expected_findings") or []), list(e.get("forbidden_findings") or [])
     if (wanted[0] or wanted[1]) and findings is None:
         raise ValueError("the answer judge needs ctx.findings for a case with findings")
+    known: dict = findings or {}
     labels: dict[str, str] = {}
     out = []
     for prefix, ids in zip(("E", "F"), wanted):
         lines = []
         for n, fid in enumerate(ids, 1):
-            if fid not in (findings or {}):
+            if fid not in known:
                 raise ValueError(f"finding {fid} is not in this split's findings")
             labels[f"{prefix}{n}"] = fid
-            lines.append(f"{prefix}{n}. {findings[fid]['text']}")      # the text only, never the source
+            lines.append(f"{prefix}{n}. {known[fid]['text']}")      # the text only, never the source
         out.append("\n".join(lines) or "(none)")
     return out[0], out[1], labels
 
