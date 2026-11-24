@@ -1472,3 +1472,15 @@ expectation toward what the agent did; they follow from the principle, not from 
 but it means 1.00 on that run proves little. The grader tests' hand-made wrong answers and the unseen test split
 are the evidence. The agent's definitions still don't say how to compute a median; the grader now matches the
 human's definition, and the agent happened to use it. The human chose (1) – (4) at `/test write T-064`.
+
+## D-097 · A median is over the solved problems only (supersedes D-096 (2)) · 2026-11-23 · human
+**Decision.** Median minutes are over the topic's counted problems in the window **that were solved** (the latest
+window's cold attempt, scorable, status passed). This restores D-091 (c)'s definition for Q10 and applies it to
+every median the `claims` grader checks. Q10's result is unchanged (binary search 37.35). Dataset dev-v5 (Q10's
+reference query text only); test-v3 unchanged, its file byte-identical.
+**Why.** The human: the median is how long a solve takes; the pass rate (passed in time ÷ problems) already shows
+whether a topic needs practice, so failed attempts would only blur the median. D-096 (2) had switched to all
+counted problems an hour earlier, after the first dev run's answers used that median. **Consequence:** graded
+with this rule, that run's `claims.precision` is 0.83, every miss a median the agent computed over all problems
+(stack 19.7 vs 17.2). The agent's definitions don't say which median to use; that is now a finding about the
+agent, for `/pm`, not something the grader should absorb.

@@ -14,7 +14,7 @@ is left out, so it never lifts an average. A run with no answer scores 0 on ever
                            read from evals/fixtures/themes.json; none required → no recall grade.
     claims.counts_exact    of the reference items claimed, those whose counts equal the reference (problems /
                            solved / passed_in_time, the five failure counts, or median minutes to one decimal).
-                           A median is over every counted problem in the window, solved or not (D-096).
+                           A median is over the counted problems in the window that were solved (D-097).
     claims.verdicts_exact  of the reference items claimed, those whose verdict equals the reference; a missing
                            verdict is wrong.
     claims.order           ranking and problem-list answers: the reference items appear in reference order;
@@ -37,10 +37,10 @@ COUNT_KEYS = ("problems", "solved", "passed_in_time")
 
 
 def _medians(latest: str) -> str:
-    """Median minutes over each topic's counted problems in the window, solved or not (D-096)."""
+    """Median minutes over each topic's counted problems in the window that were solved (D-097)."""
     return f"""WITH {latest},
 t AS (SELECT pt.label, c.time_to_finish_min AS m
-      FROM latest c JOIN problem_topics pt ON pt.slug = c.slug),
+      FROM latest c JOIN problem_topics pt ON pt.slug = c.slug WHERE c.solved = 1),
 o AS (SELECT label, m, ROW_NUMBER() OVER (PARTITION BY label ORDER BY m) AS rn,
              COUNT(*) OVER (PARTITION BY label) AS n FROM t)
 SELECT label, ROUND(AVG(m), 1) FROM o WHERE rn IN ((n + 1) / 2, (n + 2) / 2) GROUP BY label"""

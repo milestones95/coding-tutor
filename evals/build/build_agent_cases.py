@@ -38,7 +38,8 @@ SEED = 20261121
 # v2 (2026-11-22, T-061 correction): v1's draw put the M5 checkpoint question in test. No question or result changed.
 # v3 (2026-11-22, T-062): the judgment cases join the same files (D-093). No factual case changed.
 # dev-v4 (2026-11-23): Q4's expected answer widened to every reading of the plain question (D-096). Test unchanged.
-VERSIONS = {"dev": "dev-v4", "test": "test-v3"}
+# dev-v5 (2026-11-23): Q10's median back to solved problems only (D-097); its result is unchanged.
+VERSIONS = {"dev": "dev-v5", "test": "test-v3"}
 # Questions already run and read during development can never be sealed (rule 2). "weakest-three" is the
 # M5 checkpoint question (D-090): the agent answered it at T-060 and the human read the trajectory.
 DEV_ONLY = {"weakest-three"}
@@ -108,11 +109,11 @@ GROUP BY s.slug, r.days
 HAVING MAX(s.attempted_date_local) < date(:today, '-' || CAST(r.days AS INTEGER) || ' days')
 ORDER BY last_seen, s.slug"""
 
-# Median minutes over every counted problem of the topic in the window, solved or not (D-096: the human; it was
-# solved-only until 2026-11-23). The slowest topic is the same under either definition in this fixture.
+# Median minutes over the topic's counted problems in the window that were solved (D-097, the human: the median
+# is how long a solve takes; the pass rate already shows what needs practice). Briefly all problems (D-096).
 SLOWEST = f"""WITH {LATEST},
 t AS (SELECT pt.label, c.time_to_finish_min AS m
-      FROM latest c JOIN problem_topics pt ON pt.slug = c.slug),
+      FROM latest c JOIN problem_topics pt ON pt.slug = c.slug WHERE c.solved = 1),
 o AS (SELECT label, m, ROW_NUMBER() OVER (PARTITION BY label ORDER BY m) AS rn,
              COUNT(*) OVER (PARTITION BY label) AS n FROM t),
 med AS (SELECT label, ROUND(AVG(m), 1) AS median_min FROM o

@@ -106,11 +106,12 @@ def test_median_minutes_match_when_they_round_to_the_reference():
     assert g["claims.counts_exact"] == 0.0 and g["claims.precision"] == 0.0
 
 
-def test_a_median_is_over_every_counted_problem_solved_or_not():
-    """D-096 (the human): stack's 5 counted problems took 9.2, 17.2, 19.7, 24.1 (failed), 52.4 (failed) → 19.7."""
-    assert grades(STACK, answer(topics=[topic("stack", 5, 3, 3, "struggle", median=19.7)]))["claims.precision"] == 1.0
-    solved_only = grades(STACK, answer(topics=[topic("stack", 5, 3, 3, "struggle", median=17.2)]))
-    assert solved_only["claims.precision"] == 0.0 and solved_only["claims.counts_exact"] == 1.0
+def test_a_median_is_over_the_solved_problems_only():
+    """D-097 (the human): stack's solved problems took 9.2, 17.2, 19.7 → 17.2. Its 2 failed ones (24.1, 52.4)
+    show in the pass rate, not the median, so the all-problems median 19.7 is not true."""
+    assert grades(STACK, answer(topics=[topic("stack", 5, 3, 3, "struggle", median=17.2)]))["claims.precision"] == 1.0
+    all_problems = grades(STACK, answer(topics=[topic("stack", 5, 3, 3, "struggle", median=19.7)]))
+    assert all_problems["claims.precision"] == 0.0 and all_problems["claims.counts_exact"] == 1.0
 
 
 # ------------------------------------------------------------------ sets and counts (true extras allowed)
