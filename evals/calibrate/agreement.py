@@ -30,3 +30,32 @@ def by_item(human: list[dict], judge: list[dict]) -> dict[str, tuple[int, int]]:
                 a[0] += v == j[i]
                 a[1] += 1
     return {i: (a, n) for i, (a, n) in out.items()}
+
+
+def per_item(human: list[dict], judge: list[dict]) -> dict[str, dict]:
+    """Agreement and misses caught for each item on its own (T-068: the answer judge is measured per grade).
+    An item the human left as None (not applicable) is skipped; one the human graded must have a judge verdict."""
+    if len(human) != len(judge):
+        raise ValueError("human and judge grade lists differ in length")
+    out: dict[str, dict] = {}
+    for h, j in zip(human, judge, strict=True):
+        for i, v in h.items():
+            if v is None:
+                continue
+            if j.get(i) is None:
+                raise ValueError(f"the judge gave no {i} verdict where the human graded one")
+            a = out.setdefault(i, {"agree": 0, "n": 0, "caught": 0, "misses": 0})
+            a["agree"] += v == j[i]
+            a["n"] += 1
+            if v is False:
+                a["misses"] += 1
+                a["caught"] += j[i] is False
+    return {i: {"agreement": a["agree"] / a["n"], "n": a["n"], "misses_caught": (a["caught"], a["misses"])}
+            for i, a in out.items()}
+
+
+def passes(per: dict[str, dict], *, at: float = 0.85, caught: float = 0.80) -> bool:
+    """The answer judge's pass rule (D-102): every grade agrees with the human on >= 85% of items AND catches
+    >= 80% of the items the human failed. A grade with no human fails can't show it catches any, so it fails."""
+    return bool(per) and all(p["agreement"] >= at and p["misses_caught"][1] > 0
+                             and p["misses_caught"][0] / p["misses_caught"][1] >= caught for p in per.values())

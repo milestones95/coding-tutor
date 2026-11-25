@@ -1551,3 +1551,19 @@ Scores are uncalibrated until T-068 (rule 8).
 by code (in the T-063 run this fails dev-014's all-time BFS history and dev-011's extra session detail, both
 true); all or nothing because one wrong theme or one missed finding makes the answer wrong for the person;
 every answer because prose can overstate its claims on any question (≈ $0.02 a call).
+
+## D-102 · Calibrating the answer judge: which answers, and what passes · 2026-11-24 · human
+**Decision.** `evals/data/calibration/agent_answer/v1.jsonl` holds 20 answers to **dev** questions: the 14 from
+the T-063 dev run (`20261122T220528Z-c06a37c9`), copied unchanged, plus **6 edited copies** of those, each with
+one recorded change (`edit`: source, change, the grade it was meant to fail). Three edits target themes, two
+findings, one prose. The human grades every applicable grade of all 20; the edits are graded like any answer.
+The judge **passes** only if **each** of its three grades separately agrees with the human on **≥ 85%** of the
+answers it applies to **and** catches **≥ 80%** of the answers the human failed for that grade
+(`evals.calibrate.agreement.passes`); a grade with no human fails can't show it catches any, so it fails. The
+calibration entry's `agreement` is the lowest of the three.
+**Why.** The human, at `/test write T-068`. More dev runs of the same model on the same 14 questions would give
+near-copies, which add no information and double-count whatever the judge gets right or wrong; edits are the
+only way to guarantee each grade has known-bad answers (only 3 real answers have themes at all). The second bar
+is D-063's: a judge that says "met" to everything can agree often and still miss every bad answer.
+**Known limit.** Themes apply to only 6 of the 20 answers, so one disagreement there (5/6 = 0.83) fails the
+judge: the themes number is the weakest-evidenced of the three.
