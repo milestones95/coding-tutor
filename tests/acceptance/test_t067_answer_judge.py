@@ -132,7 +132,7 @@ def test_dw2_the_call_names_the_judge_field_prompt_and_run():
     _, _, client, j = judge(DP_GAPS, answer())
     call = client.calls[0]
     assert call["field"] == "agent_answer_judge" and call["prompt"].name == "judges/agent_answer"
-    assert call["prompt"].version == "v1" and call["run_id"] == j.run_id
+    assert call["prompt"].version == "v2" and call["run_id"] == j.run_id
     assert j.last_usage.cost_usd == FakeJudgeClient.COST
 
 
@@ -211,7 +211,7 @@ def test_the_agent_suite_registers_the_answer_judge():
     from tutor.evals.runner import graders_for
 
     (j,) = [g for g in graders_for("agent") if g.name == "agent-answer-judge"]
-    assert j.kind == "llm_judge" and j.version == "v1"
+    assert j.kind == "llm_judge" and j.version == "v2"   # pinned to v2 at T-068 (D-103)
 
 
 def test_the_runner_hands_the_judge_the_case_findings(tmp_path):
@@ -230,7 +230,7 @@ def test_dw4_a_graded_run_reports_the_judge_as_uncalibrated(tmp_path):
     from tutor.evals.runner import summary_line
 
     rec = _run(tmp_path, FakeJudgeClient())
-    assert rec["judge"]["name"] == "agent-answer-judge" and rec["judge"]["version"] == "v1"
+    assert rec["judge"]["name"] == "agent-answer-judge" and rec["judge"]["version"] == "v2"
     assert rec["judge"]["calibrated"] is False
-    assert "agent-answer-judge-v1 (uncalibrated)" in summary_line(rec)
+    assert "agent-answer-judge-v2 (uncalibrated)" in summary_line(rec)
     assert rec["aggregates"]["errors"] == 0

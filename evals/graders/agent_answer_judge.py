@@ -138,7 +138,7 @@ def score(out: AgentAnswerJudgeOutput, theme_ids: list[str], labels: dict[str, s
 
 
 class AgentAnswerJudge:
-    name, version, kind, field = "agent-answer-judge", "v1", "llm_judge", "agent_answer_judge"
+    name, version, kind, field = "agent-answer-judge", "v2", "llm_judge", "agent_answer_judge"
 
     def __init__(self) -> None:
         self.run_id = "unset"

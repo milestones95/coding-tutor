@@ -1567,3 +1567,36 @@ only way to guarantee each grade has known-bad answers (only 3 real answers have
 is D-063's: a judge that says "met" to everything can agree often and still miss every bad answer.
 **Known limit.** Themes apply to only 6 of the 20 answers, so one disagreement there (5/6 = 0.83) fails the
 judge: the themes number is the weakest-evidenced of the three.
+
+## D-103 · The answer judge's prose rule allows facts the judge is shown or can derive (supersedes D-101 (c)) · 2026-11-25 · human
+**Decision.** `answer_judge.prose` is met when every statement the prose makes about the person's data is
+supported by one of three closed sources, and fails otherwise:
+1. **The claims block**, restated in any words (as before).
+2. **The cited sessions the judge is shown** (problem, date, outcome, `failure_explanation`,
+   `timeline_summary` of a session some theme cites): the prose may name those problems and describe what
+   those sessions show.
+3. **What follows directly from the claims and the window**: the window's start date (today minus the
+   lookback), a rate from claimed counts, "solved" / "accepted" from a claimed solved count or verdict.
+
+Still not met, even when true: history outside the question's window; detail about a session no theme
+cites; trends or comparisons the claims don't contain ("down from last month"); anything that contradicts
+the claims. Advice, definitions and the window used remain non-statements, as in D-101. Everything else in
+D-101 stands: (a) and (b) all or nothing, the judge's inputs unchanged, every answered run judged.
+Numbers stay checked by code (`grounding`, D-099), whatever the judge rules.
+**Why.** The human, at T-068, after judge v1 (strict rule) was rejected: prose agreement **0.75**, every one of
+its 5 disagreements (cal-aa-04, 09, 10, 16, 17) a prose the human passed and the judge failed for naming a
+cited session's problem or the window's start date. The human graded by this rule, not D-101's: the strict
+rule fails answers that are correct and useful, and the facts it was meant to block (invented numbers) are
+already caught deterministically by `grounding`. The human's two real prose fails (cal-aa-11's uncited session
+detail, cal-aa-14's all-time BFS history, D-101's own examples) and the edited one (cal-aa-20's "down from last
+month") still fail under this rule. Weighed: a looser rule asks the judge for more judgment, so its verdicts
+may vary more; the sources are therefore listed as a closed set, and the variance is measured, not assumed
+(calibration in T-068, a 3-repeat noise band in T-069).
+**Trial, then revisit.** The human chose loose first to see what it measures (2026-11-25). Weighed against strict
+(more stable, every pass code-verified, but it fails answers the human judges correct and would need 5 grades
+changed to match D-101) and a middle option (keep strict, widen the claims block with cited problems and the
+window's start, a claims-schema change). Revisit if judge v2 can't reach D-102's bar on prose, or if T-069's
+3 repeats show the prose grade's noise band wider than one answer: then strict or the middle option.
+**Known limit.** Judge v2 is written after seeing v1's disagreements on this calibration set, so its agreement
+on the same 20 is optimistic (as D-067); the dev baseline and M8's test split are the honest check. The rule is
+general (rule 9): it names sources, not calibration items.
