@@ -172,8 +172,9 @@
       "calibration_set": "evals/data/calibration/agent_answer/v1.jsonl",
       "run_id": "20261126T032843Z-6cfae427",
       "date": "2026-11-25",
-      "decision": "pending: the human",
-      "note": "(D-103, a trial) passes D-102 on 3 of 3 runs (also 20261126T033325Z-5dd5925c, 20261126T033654Z-9dd23ea7): prose 0.95 / 0.95 / 0.95 (6/6 caught), themes 1.00 (5/5) all 3, findings 0.91 / 1.00 / 1.00 (7/7). Every disagreement is the judge stricter than the human: cal-aa-04 prose (run 1, doubts the window start date, which it isn't shown 'today' to check), cal-aa-17 prose (runs 2, 3), cal-aa-14 findings (run 1). Optimistic: v2 written after seeing v1's disagreements on this set (D-103)"
+      "decision": "accept",
+      "note": "(D-103, a trial) passes D-102 on 3 of 3 runs (also 20261126T033325Z-5dd5925c, 20261126T033654Z-9dd23ea7): prose 0.95 / 0.95 / 0.95 (6/6 caught), themes 1.00 (5/5) all 3, findings 0.91 / 1.00 / 1.00 (7/7). Every disagreement is the judge stricter than the human: cal-aa-04 prose (run 1, doubts the window start date, which it isn't shown 'today' to check), cal-aa-17 prose (runs 2, 3), cal-aa-14 findings (run 1). Optimistic: v2 written after seeing v1's disagreements on this set (D-103)",
+      "decided": "2026-11-27, the human ('ok' to accept or reject)"
     }
   ]
 }

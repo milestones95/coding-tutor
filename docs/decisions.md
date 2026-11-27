@@ -1600,3 +1600,16 @@ window's start, a claims-schema change). Revisit if judge v2 can't reach D-102's
 **Known limit.** Judge v2 is written after seeing v1's disagreements on this calibration set, so its agreement
 on the same 20 is optimistic (as D-067); the dev baseline and M8's test split are the honest check. The rule is
 general (rule 9): it names sources, not calibration items.
+
+## D-104 · Answer judge v2 is calibrated · 2026-11-27 · human
+**Decision.** `agent-answer-judge` v2 (`prompts/judges/agent_answer/v2.md`, D-103's prose rule) is accepted on
+openai:gpt-5.5. Against the 20 human-graded answers (`evals/data/calibration/agent_answer/v1.jsonl`) it passes
+D-102 on 3 of 3 runs: prose **0.95** in all 3 (misses caught 6/6), themes **1.00** in all 3 (5/5), findings
+**0.91 / 1.00 / 1.00** (7/7). Recorded agreement 0.91 (the lowest grade of run 20261126T032843Z-6cfae427; also
+20261126T033325Z-5dd5925c, 20261126T033654Z-9dd23ea7). Its agent-suite scores now count (rule 8). v1 stays
+rejected (prose 0.75, themes 0.67 with 3/5 caught, findings 0.82 with 5/7).
+**Why.** The human ("ok", asked to accept or reject), after the three runs. Every disagreement is the judge
+stricter than the human, none more lenient: cal-aa-17 prose (2 runs), cal-aa-04 prose (1; it isn't shown today,
+so it doubted the window's start date, which `grounding` checks), cal-aa-14 findings (1).
+**Known limit.** Optimistic: v2 was written after reading v1's disagreements on this same set. The honest checks
+are T-069's 3-repeat dev baseline (whose prose noise band also decides D-103's revisit) and M8's test split.
