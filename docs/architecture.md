@@ -1338,7 +1338,9 @@ All counted over problems whose latest cold attempt is inside the lookback and `
   every topic tied at the cutoff is included; fewer eligible topics than asked is said
   plainly. Topics with fewer problems are listed separately as "needs more reps".
 - **Solve time is a fact, not a verdict.** Median minutes are reported beside rates and
-  graded as factual questions ("which topic takes me longest?").
+  graded as factual questions ("which topic takes me longest?"). A median is over the topic's
+  **solved** problems only; a topic with none solved has no median (`null`) (D-097; stated in
+  `prompts/agent/v2.md`, T-070).
 - **"Interview ready" has no thresholds of its own.** "What's not interview ready?" stays
   an example question, answered as struggle + needs more reps + not practiced.
 - **Gaps ("what do I keep missing"):** over **all** failed sessions of the topic in the
