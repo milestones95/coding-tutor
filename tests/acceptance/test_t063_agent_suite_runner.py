@@ -21,7 +21,7 @@ from pathlib import Path
 
 import pytest
 
-from _agent_harness import final, sql, text
+from _agent_harness import final, pinned_agent, sql, text
 from _agent_suite import agent_case, agent_world, run_suite, write_root
 
 REPO = Path(__file__).resolve().parents[2]
@@ -69,7 +69,8 @@ def test_dw2_the_record_names_every_version(tmp_path):
     prompts = json.loads((REPO / "prompts" / "manifest.json").read_text())
     assert (r["suite"], r["split"], r["dataset_version"]) == ("agent", "dev", "dev-v3")
     assert (r["provider"], r["model"]) == ("openai", "gpt-5.5")
-    assert r["prompt_versions"] == {"agent": "v1"} and r["prompt_sha256"] == {"agent": prompts["agent/v1.md"]}
+    v = pinned_agent()
+    assert r["prompt_versions"] == {"agent": v} and r["prompt_sha256"] == {"agent": prompts[f"agent/{v}.md"]}
     assert r["fixture_version"] == fixture["fixture_version"] and r["today"] == fixture["as_of"]
     assert r["fixture_sha256"] == manifest["progress.db"]
     start = json.loads(Path(r["cases"][0]["trajectory_path"]).read_text().splitlines()[0])
@@ -170,7 +171,7 @@ def test_dw2_the_summary_line_names_its_versions(tmp_path):
     w, p = agent_world(tmp_path, [sql(OK), final()] * 2)
     r = run_suite(tmp_path, root, p, w.settings)
     line = summary_line(r)
-    for part in ("agent", "prompt agent-v1", "model openai:gpt-5.5", "dataset dev-v3", "fixture fixture-v1",
+    for part in ("agent", f"prompt agent-{pinned_agent()}", "model openai:gpt-5.5", "dataset dev-v3", "fixture fixture-v1",
                  "judge —", r["run_id"], "$0.0080"):
         assert part in line, f"summary line is missing {part!r}: {line}"
 

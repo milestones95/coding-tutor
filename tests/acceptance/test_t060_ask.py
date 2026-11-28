@@ -17,6 +17,7 @@ from pathlib import Path
 
 import pytest
 
+from _agent_harness import pinned_agent
 from _fake_openai import function_call_item, start_fake_openai, text_item
 
 REPO = Path(__file__).resolve().parents[2]
@@ -210,4 +211,4 @@ def test_dw2_live_gpt_answers_the_checkpoint_question(env, capsys, monkeypatch):
     FinalAnswer.model_validate(summary["answer"])
     ev = events(summary)
     assert any(e["type"] == "tool_result" and e["ok"] for e in ev)
-    assert ev[0]["db"] == "fixture" and ev[0]["prompt_version"] == "agent-v1"
+    assert ev[0]["db"] == "fixture" and ev[0]["prompt_version"] == f"agent-{pinned_agent()}"

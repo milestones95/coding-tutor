@@ -102,3 +102,11 @@ def make_world(tmp: Path, script, **env) -> World:
     client = LLMClient(settings, adapters={"openai": fake}, pricing_path=tmp / "pricing.toml",
                        sleep=lambda _s: None)
     return World(tmp=tmp, settings=settings, fake=fake, client=client, db=tmp / "progress.db")
+
+
+def pinned_agent() -> str:
+    """The agent prompt version `tutor.toml` pins (T-070): wiring tests read it instead of naming a version,
+    so a prompt bump changes the pin, not every test that checks the version is recorded."""
+    from tutor.config import load_settings
+
+    return load_settings().prompts["agent"]

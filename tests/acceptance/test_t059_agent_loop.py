@@ -11,7 +11,7 @@ from pathlib import Path
 
 import pytest
 
-from _agent_harness import COST_PER_STEP, QUESTION, calls, final, make_world, sql, text, valid_answer
+from _agent_harness import COST_PER_STEP, QUESTION, calls, final, make_world, pinned_agent, sql, text, valid_answer
 
 REPO = Path(__file__).resolve().parents[2]
 OK = "SELECT COUNT(*) AS n FROM problems"
@@ -244,7 +244,7 @@ def test_dw4_start_names_every_version(tmp_path):
     sp = build_system_prompt(conn, settings=w.settings)
     conn.close()
     assert start == {"type": "start", "question": QUESTION, "provider": "openai", "model": "gpt-5.5",
-                     "prompt_version": "agent-v1", "schema_sha256": sp.schema_sha256, "db": "fixture",
+                     "prompt_version": f"agent-{pinned_agent()}", "schema_sha256": sp.schema_sha256, "db": "fixture",
                      "max_steps": 10}
 
 
@@ -336,7 +336,7 @@ def test_dw4_every_model_call_is_logged_by_the_client_too(tmp_path):
     lines = [json.loads(x) for x in (tmp_path / "logs" / "llm_calls.jsonl").read_text().splitlines()]
     chat = [x for x in lines if x["kind"] == "chat"]
     assert len(chat) == 3 and {x["run_id"] for x in chat} == {"r1"}
-    assert {(x["field"], x["prompt_name"], x["prompt_version"]) for x in chat} == {("agent", "agent", "v1")}
+    assert {(x["field"], x["prompt_name"], x["prompt_version"]) for x in chat} == {("agent", "agent", pinned_agent())}
     assert [x["call_id"] for x in chat] == [e["call_id"] for e in w.events(r) if e["type"] == "model_call"]
 
 

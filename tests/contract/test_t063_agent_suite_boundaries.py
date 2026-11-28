@@ -20,7 +20,7 @@ from pathlib import Path
 
 import pytest
 
-from _agent_harness import AS_OF, final, sql
+from _agent_harness import AS_OF, final, pinned_agent, sql
 from _agent_suite import agent_case, agent_world, run_suite, write_root
 
 REPO = Path(__file__).resolve().parents[2]
@@ -122,4 +122,4 @@ def test_the_agent_always_runs_on_the_fixture_as_of_its_date(tmp_path):
     assert f"Today is {AS_OF}." in system and "2030-01-01" not in system
     assert record["today"] == AS_OF
     start = json.loads(Path(record["cases"][0]["trajectory_path"]).read_text().splitlines()[0])
-    assert start["type"] == "start" and start["db"] == "fixture" and start["prompt_version"] == "agent-v1"
+    assert start["type"] == "start" and start["db"] == "fixture" and start["prompt_version"] == f"agent-{pinned_agent()}"
