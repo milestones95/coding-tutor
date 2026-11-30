@@ -1786,7 +1786,7 @@ stay one line in the milestone table until T-070 closes.
 | ID | Task | Owner | Size | Test assets | Status | Traces to |
 |---|---|---|---|---|---|---|
 | T-070 | agent-v2: median minutes over solved problems only | build | M | required | ✅ | D-097; arch §17.5 "Solve time is a fact"; T-069 finding (1) |
-| T-071 | Claims grader rounds minutes like SQLite (half away from zero); re-grade the stored agent-v1 and v2 runs | test | S | required | ⬜ | arch §17.7 (`claims`); T-070 finding (a); rule 7 |
+| T-071 | Claims grader rounds minutes like SQLite (half away from zero); re-grade the stored agent-v1 and v2 runs | test | S | required | ✅ | arch §17.7 (`claims`); T-070 finding (a); rule 7 |
 
 ### T-070 · agent-v2: median minutes over solved problems only
 **Milestone:** M8 · **Size:** M · **Owner:** build · **Test assets:** required · **Depends on:** T-069 ✅ · **Traces to:** D-097; arch §17.5 ("Solve time is a fact, not a verdict"); T-069's finding (1).
@@ -1812,6 +1812,8 @@ stay one line in the milestone table until T-070 closes.
 3. The stored T-069 (agent-v1) and T-070 (agent-v2) runs are re-graded through `claims` v2 with no model calls ($0), and both precision rows are recorded @ claims v2 beside the v1 rows. The human confirms in the log (a tester-owned task).
 **Not included:** any other grader; the agent; the themes and findings work (next, through `/pm idea`).
 - 2026-11-29 `/test write T-071` + re-grade. `evals/graders/agent_claims.py`: `_same_minutes` rounds both sides to one decimal half away from zero (`Decimal(repr(x))`, `ROUND_HALF_UP`), as SQLite's `ROUND` does; non-numbers and bools never match; grader **claims v2**. `tests/acceptance/test_t071_claims_rounding.py` (5): 14.25 matches 14.3 and not 14.2; DP's 14.25 median is true in the fixture; 37.35 / 37.4 still match, 37.3 still fails; missing or non-numeric values never match. T-064's 35 pass unedited. Full suite 1277 passed, 10 skipped; ruff, mypy (evals.graders) clean. **Re-grade of the stored runs through claims v2 (no model calls, $0):** agent-v1 (run 20261127T204856Z-0e613a28) precision **0.77** unchanged (0.79, 0.79, 0.73: every miss a real wrong median); agent-v2 (run 20261128T233959Z-1c2fec85) precision **0.96 → 1.00** (1.00 all 3: its only misses were the rounding bug); recall, counts, verdicts, order unchanged for both. **Waiting on the human:** confirm in this log (a tester-owned task).
+- 2026-11-29 · **The human confirmed** ("you can mark 071 as done").
+- 2026-11-29 `/test run T-071`: **✅ PASS.** No builder commit (16bcf0f is the tester's: `evals/graders/agent_claims.py`, its test, the tracker). Gates: full suite 1277 passed, 10 skipped (pre-existing), 3 `llm` deselected; ruff, mypy clean. Done-when 1: claims v2 rounds half away from zero. 2: T-071's 5 tests; T-064's 35 unedited. 3: both stored runs re-graded @ claims v2 and recorded (agent-v1 0.77, agent-v2 1.00); human confirmation above. Cost: $0.
 
 
 ## Eval baselines (dev)
@@ -1968,3 +1970,4 @@ Every item has a trigger: the condition that would make it worth doing.
 | 2026-11-28 | T-069; **M6 ✅** | — | — | `/test run T-069` ✅ after the human confirmed the trajectory reading. Part 2 dev baseline @ agent-v1, gpt-5.5, dev-v5, fixture-v1, judge v2: trajectory, lookback, citations, counts / verdicts / order 1.00; grounding 0.98; recall 0.93; prose 0.88 ±0.07; precision 0.77 ±0.06; findings 0.44 ±0.17; themes 0.36 ±0.25. M6 spend ≈ $8.3 (T-063 $1.09, T-068 $2.66, T-069 $4.61) against the $6–10 estimate. Next: T-070. |
 | 2026-11-28 | T-070 | — | — | agent-v2 (median over solved problems): claims.precision 0.77 ±0.06 → **0.96**, outside the band; every other metric inside its band. Two findings: the claims grader rounds halves to even (fails a correct 14.25), and agent-v2's prose spread is ±0.21. $4.40. |
 | 2026-11-29 | — | — | T-071 | `/pm idea` claims-grader rounding (the human): **Add**, S, test-owned, ahead of the themes and findings work: a measurement bug comes before any agent change, and a $0 re-grade of the stored runs gives both agent versions a corrected precision. Displaces: the themes / findings `/pm idea`, by one task. |
+| 2026-11-29 | T-071 | — | — | Claims grader v2 (SQLite rounding). Re-graded: agent-v1 precision 0.77 unchanged, agent-v2 1.00. $0. |
