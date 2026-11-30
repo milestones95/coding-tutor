@@ -23,6 +23,7 @@ is left out, so it never lifts an average. A run with no answer scores 0 on ever
 
 import json
 import sqlite3
+from decimal import ROUND_HALF_UP, Decimal
 from pathlib import Path
 
 from evals.build.build_agent_cases import LATEST, LATEST_ALL_TIME, gaps, topic_counts
@@ -105,8 +106,16 @@ class _Truth:
         return truth is not None and all(claimed.get(k) == truth[k] for k in FAILURE_KEYS)
 
 
+def _tenths(x: float) -> Decimal:
+    """`x` to one decimal, half away from zero, as SQLite's ROUND does for the references (T-071). Python's
+    round() goes half to even (14.25 -> 14.2) and would fail a median the reference rounds to 14.3. repr()
+    gives the shortest decimal that reads back as `x`, so 14.25 is 14.25 and not its binary neighbour."""
+    return Decimal(repr(float(x))).quantize(Decimal("0.1"), rounding=ROUND_HALF_UP)
+
+
 def _same_minutes(claimed, reference) -> bool:
-    return reference is not None and isinstance(claimed, (int, float)) and round(claimed, 1) == round(reference, 1)
+    return (reference is not None and isinstance(claimed, (int, float)) and not isinstance(claimed, bool)
+            and _tenths(claimed) == _tenths(reference))
 
 
 def _ratio(hits: int, n: int) -> float:
@@ -115,7 +124,7 @@ def _ratio(hits: int, n: int) -> float:
 
 class AgentClaims:
     name = "claims"
-    version = "v1"
+    version = "v2"                  # T-071: minutes rounded half away from zero, like SQLite
     kind = "deterministic"
 
     def grade(self, case, output: dict, ctx: GradeContext) -> list[Grade]:
