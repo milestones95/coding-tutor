@@ -1613,3 +1613,24 @@ stricter than the human, none more lenient: cal-aa-17 prose (2 runs), cal-aa-04 
 so it doubted the window's start date, which `grounding` checks), cal-aa-14 findings (1).
 **Known limit.** Optimistic: v2 was written after reading v1's disagreements on this same set. The honest checks
 are T-069's 3-repeat dev baseline (whose prose noise band also decides D-103's revisit) and M8's test split.
+
+## D-105 · What one theme is · 2026-12-02 · human
+**Decision.** For the Progress Agent's mistake themes (D-076):
+1. **Same fix.** Sessions share a theme when the same correction would have prevented each one's failure. Two
+   sessions whose failures need different corrections are two mistakes, even when they share a topic or a word.
+2. **Specific enough to name the fix.** A theme names the thing that went wrong, specifically enough that the
+   correction follows from it. A topic or a broad label ("DP issues", "edge cases", "careless") is not a theme.
+3. **One theme per session, for now.** A session is cited under one theme only: its main mistake.
+**Why.** The human, 2026-12-02: (1) and (2) "look fine"; on (3), "it is possible for there to be several
+mistakes. maybe we can keep it simple for now and have just 1 theme but eventually there could be two culprits
+to the solution failing and we should check if at least one of the mistakes is claimed by the agent." D-076 said
+how many sessions make a theme recur, never what makes two sessions the same mistake; in the agent-v2 run every
+themes failure was one grouping error of that kind (T-072).
+**Judge check (T-072 Done when 2): agrees, no change.** agent-answer-judge v2 item 1 asks, session by session,
+whether each cited session shows the one specific mistake the theme names, and fails a broad label stretched over
+different mistakes: the same-fix test in other words (its own example, an off-by-one and swapped variables, is
+two fixes). It also already grades the later rule: a session with two culprits matches a theme naming either.
+**Known limit.** Nothing grades (3): the judge scores each theme on its own, so a session cited under two themes
+passes if both fit. Trigger for a code check (a `theme_citations` change, via `/pm idea`): a dev run where a
+session is cited under two themes. When sessions with two culprits are allowed, (3) is revisited and the rule
+becomes "a cited session shows at least one mistake, and the theme names one of them".

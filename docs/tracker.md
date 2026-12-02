@@ -1826,6 +1826,7 @@ stay one line in the milestone table until T-070 closes.
 3. `prompts/agent/v3.md` = v2 plus the definition, in the definitions (v2 unchanged; one change per run).
 4. 3-repeat dev run @ agent-v3, openai:gpt-5.5, dev-v5, fixture-v1, judge agent-answer-judge-v2, claims v2, against agent-v2's rows. **Success, set before the run:** dev-009 and dev-010 `answer_judge.themes` pass in all 3 repeats, and their forbidden finding ("a one-off reported as recurring") is absent; every other metric inside its agent-v2 band. The themes average alone can't show it (n=3 cases, band ±0.33).
 **Not included:** dev-013's missing "most DP failures are wrong approach" and dev-014's "79 days ago" (Deferred below, each its own change); the fixture's planted themes and their sessions (frozen, rule 10).
+**Log:** 2026-12-02 Done when 1 and 2: the human decided the definition (D-105: same fix; specific enough to name the fix; one theme per session for now). Judge v2's themes rule agrees: no judge change, no re-calibration.
 **Test assets:** `/test write T-072`: v3 in the manifest with v2 unchanged, differs only inside the definitions, the added text names no topic, problem or case, the pin and record name agent-v3.
 
 
