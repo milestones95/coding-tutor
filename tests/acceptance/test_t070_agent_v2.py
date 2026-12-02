@@ -9,6 +9,8 @@ follows the rule is the dev eval's job at `/test run T-070` (no LLM in tests/).
 Done when 1: v2 in the manifest, v1 unchanged; the rule stated once, in the definitions, as a general rule;
              nothing else in the prompt changed (one change per run).
 Done when 2: tutor.toml pins v2; the built system prompt and the runner's record name it.
+             Corrected at T-072 (`/test write`): later versions build on v2, so these check that the *pinned*
+             prompt still carries the median rule and the record names the pin, not that the pin is v2.
 """
 from __future__ import annotations
 
@@ -18,7 +20,7 @@ import shutil
 import sqlite3
 from pathlib import Path
 
-from _agent_harness import final, sql
+from _agent_harness import final, pinned_agent, sql
 from _agent_suite import agent_case, agent_world, run_suite, write_root
 
 REPO = Path(__file__).resolve().parents[2]
@@ -89,7 +91,7 @@ def test_dw1_the_rule_is_general_naming_no_topic_or_case():
 
 # ================================================================== Done when 2: pinned and recorded
 
-def test_dw2_tutor_toml_pins_v2_and_the_built_prompt_carries_the_rule(tmp_path):
+def test_dw2_the_pinned_prompt_carries_the_median_rule(tmp_path):
     from tutor.agent.system_prompt import build_system_prompt
     from tutor.config import load_settings
     from tutor.db.readonly import open_readonly
@@ -97,25 +99,27 @@ def test_dw2_tutor_toml_pins_v2_and_the_built_prompt_carries_the_rule(tmp_path):
     settings = load_settings(env={"TUTOR__PATHS__FIXTURE_DB": str(tmp_path / "progress.db"),
                                   "TUTOR__PATHS__LOGS": str(tmp_path / "logs")},
                              dotenv_path=tmp_path / "none.env")
-    assert settings.prompts["agent"] == "v2", "tutor.toml must pin agent = \"v2\""
+    pin = settings.prompts["agent"]
+    assert pin >= "v2" and len(pin) == 2, f"the pin must be v2 or a later version built on it, got {pin}"
     shutil.copy(FIX / "progress.db", tmp_path / "progress.db")
     conn = open_readonly(tmp_path / "progress.db", settings=settings)
     try:
         sp = build_system_prompt(conn, settings=settings)
     finally:
         conn.close()
-    assert (sp.prompt.name, sp.prompt.version) == ("agent", "v2")
+    assert (sp.prompt.name, sp.prompt.version) == ("agent", pin)
     defs = sp.text.split("## Definitions\n", 1)[1].split("## Answering\n", 1)[0]
     assert "- Topic: an algorithm label." in defs           # the rendered rules are still there
     assert _added() in defs                                   # and the median rule sits with them
 
 
-def test_dw2_the_runners_record_names_agent_v2(tmp_path):
+def test_dw2_the_runners_record_names_the_pinned_agent(tmp_path):
     root = write_root(tmp_path, [agent_case(1)])
     w, predictor = agent_world(tmp_path, [sql("SELECT COUNT(*) AS n FROM problems"), final()])
     record = run_suite(tmp_path, root, predictor, w.settings)
     prompts = json.loads((PROMPTS / "manifest.json").read_text())
-    assert record["prompt_versions"] == {"agent": "v2"}
-    assert record["prompt_sha256"] == {"agent": prompts["agent/v2.md"]}
+    pin = pinned_agent()
+    assert record["prompt_versions"] == {"agent": pin}
+    assert record["prompt_sha256"] == {"agent": prompts[f"agent/{pin}.md"]}
     start = json.loads(Path(record["cases"][0]["trajectory_path"]).read_text().splitlines()[0])
-    assert start["prompt_version"] == "agent-v2"
+    assert start["prompt_version"] == f"agent-{pin}"
