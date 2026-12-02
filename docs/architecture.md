@@ -1345,7 +1345,7 @@ All counted over problems whose latest cold attempt is inside the lookback and `
   an example question, answered as struggle + needs more reps + not practiced.
 - **Gaps ("what do I keep missing"):** over **all** failed sessions of the topic in the
   lookback, retries included, plus passes over the time target (`over_time`; their
-  `failure_type` is `none`). A theme is "kept missing" when it appears in ≥ 2 such sessions.
+  `failure_type` is `none`). A theme is "kept missing" when it appears in ≥ 2 such sessions. Sessions share a theme when the same fix would have prevented each failure; one theme per session (D-105; stated in `prompts/agent/v3.md`, T-072).
 - The agent always states the lookback it used. "Today" is given in the system prompt
   (§17.6).
 

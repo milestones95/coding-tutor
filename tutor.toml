@@ -36,7 +36,7 @@ timeout_s = 60
 algorithm = "v2"
 failure = "v2"                               # T-047 (D-079, D-081)
 timeline = "v3"
-agent = "v2"                                 # T-070 (D-097: medians over solved problems)
+agent = "v3"                                 # T-072 (D-105: what one theme is)
 
 [agent]
 max_steps = 10

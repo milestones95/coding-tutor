@@ -1787,7 +1787,7 @@ stay one line in the milestone table until T-070 closes.
 |---|---|---|---|---|---|---|
 | T-070 | agent-v2: median minutes over solved problems only | build | M | required | ✅ | D-097; arch §17.5 "Solve time is a fact"; T-069 finding (1) |
 | T-071 | Claims grader rounds minutes like SQLite (half away from zero); re-grade the stored agent-v1 and v2 runs | test | S | required | ✅ | arch §17.7 (`claims`); T-070 finding (a); rule 7 |
-| T-072 | Define what one theme is (the human's decision), then agent-v3 states it | build | M | required | ⬜ | D-076; arch §17.5 "Gaps"; T-069 finding (3); T-070 run |
+| T-072 | Define what one theme is (the human's decision), then agent-v3 states it | build | M | required | 🔄 | D-076; arch §17.5 "Gaps"; T-069 finding (3); T-070 run |
 
 ### T-070 · agent-v2: median minutes over solved problems only
 **Milestone:** M8 · **Size:** M · **Owner:** build · **Test assets:** required · **Depends on:** T-069 ✅ · **Traces to:** D-097; arch §17.5 ("Solve time is a fact, not a verdict"); T-069's finding (1).
@@ -1828,7 +1828,7 @@ stay one line in the milestone table until T-070 closes.
 **Not included:** dev-013's missing "most DP failures are wrong approach" and dev-014's "79 days ago" (Deferred below, each its own change); the fixture's planted themes and their sessions (frozen, rule 10).
 **Log:** 2026-12-02 Done when 1 and 2: the human decided the definition (D-105: same fix; specific enough to name the fix; one theme per session for now). Judge v2's themes rule agrees: no judge change, no re-calibration.
 2026-12-02 `/test write`: `tests/acceptance/test_t072_agent_v3.py` (6 tests: v3 in the manifest with v2's committed sha unchanged; differs from v2 only inside the definitions, which keep v2's whole section first; the added text states D-105's same fix / specific / one theme per session; names no topic, problem or case; pinned v3 in the built prompt; record and trajectory name agent-v3). All 6 fail for the right reason (no v3). Correction: T-070's two pin tests now check the *pinned* prompt keeps the median rule and the record names the pin (they asserted pin == v2). Dry run with a sample v3 in a throwaway worktree: 775 agent / contract / unit tests pass. Real repo: 1277 passed, 6 failed (T-072's). No eval assets: judge unchanged (D-105), fixture and findings frozen.
-**Test assets:** `/test write T-072`: v3 in the manifest with v2 unchanged, differs only inside the definitions, the added text names no topic, problem or case, the pin and record name agent-v3.
+2026-12-02 `/build`: `prompts/agent/v3.md` = v2 plus one Definitions bullet (D-105: same fix, specific enough to name the fix, one theme per session; names no topic or case); manifest entry; `tutor.toml` pins v3; arch §17.5 Gaps line points to D-105. No code change, no unit tests (prompt only). Suite: 1283 passed, 10 skipped; ruff clean. Dev eval: one measurement at `/test run` (as T-070). with v2 unchanged, differs only inside the definitions, the added text names no topic, problem or case, the pin and record name agent-v3.
 
 
 ## Eval baselines (dev)
