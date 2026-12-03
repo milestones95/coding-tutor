@@ -1634,19 +1634,3 @@ two fixes). It also already grades the later rule: a session with two culprits m
 passes if both fit. Trigger for a code check (a `theme_citations` change, via `/pm idea`): a dev run where a
 session is cited under two themes. When sessions with two culprits are allowed, (3) is revisited and the rule
 becomes "a cited session shows at least one mistake, and the theme names one of them".
-
-## D-106 · The LIS session belongs to the recurring DP theme, not the decoys · 2026-12-03 · human
-**Decision.** The fixture's `longest-increasing-subsequence#1` failure ("counted the longest run of consecutive
-increasing elements, so subsequences that skip elements were never considered") is part of
-`dp_commits_to_one_choice` ("commits to one choice at each step instead of comparing all options"), which now
-recurs in 6 sessions. It is no longer a decoy; DP keeps 2 one-off decoys (partition-equal-subset-sum's table one
-slot short, burst-balloons' recursion without memoization). Supersedes T-057's placement of that session.
-**Why.** The human, 2026-12-03: LIS and Coin Change both "are choosing the wrong algorithm for a DP problem and
-are not considering all of the choices from the sub problems." Written as DP, LIS's `dp[i]` must compare every
-earlier `j`; the contiguous-run code considers only `j = i - 1`, as Coin Change's greedy code considers only the
-largest coin: the same fix, so D-105's own test groups them. The tester had argued "subsequence vs subarray, a
-misreading"; the data shows what the code did, not what the person understood, and what it did is the theme's
-mistake. Weighed: deleting dev-009 / dev-010 (loses the only recurring-theme questions and both real decoys) or
-the session (fixture-v2, every reference re-computed, runs no longer comparable); moving it changes only labels.
-**Rule 10.** An expectation changed after a run, so the reason is written here: it was mislabeled by D-105's
-test, which the human set before this run; the change was decided before any re-grade under it (T-073).
