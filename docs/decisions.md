@@ -1634,3 +1634,31 @@ two fixes). It also already grades the later rule: a session with two culprits m
 passes if both fit. Trigger for a code check (a `theme_citations` change, via `/pm idea`): a dev run where a
 session is cited under two themes. When sessions with two culprits are allowed, (3) is revisited and the rule
 becomes "a cited session shows at least one mistake, and the theme names one of them".
+
+## D-107 · Themes group by the same wrong algorithm or the same kind of bug (supersedes D-105 (1)) · 2026-12-03 · human
+**Decision.** Which sessions share one mistake theme (D-076), by failure type, read from each session's
+`failure_explanation` and `timeline_summary`:
+- **Wrong approach:** sessions share a theme when the code used the **same wrong algorithm or technique** for the
+  problem (for example, taking the best-looking option at each step where every option had to be compared).
+  Same topic and same failure type are not enough.
+- **Implementation bug:** the **same kind of bug** (for example, an array sized one short; a wrong base case),
+  not merely the same algorithm.
+- **Too slow, or a pass over the time target:** the **same cause** of the lost time (for example, recursion
+  without memoization; repeated loop-boundary adjustments).
+- Sessions with different failure types do not share a theme.
+D-105 (2) and (3) stand: a theme names the mistake specifically (no topic or broad label), and each session is
+cited under one theme only, its main mistake.
+**Why.** The human, 2026-12-03, after T-072's agent-v3 run: "if the solutions used the same algorithm that was
+wrong for the problem and that caused the failure, then group them. if the solution used the same algorithm and
+they failed due to implementation bug, then group them for failure reasons"; then, implementation bugs grouped
+by the same kind of bug. v3's same-fix test was stretchable: agent-v3 still grouped the one-off LIS session
+(a one-pass scan of consecutive runs) with the greedy DP sessions in 4 of 6 answers, and once split one mistake
+into a theme per problem. "Which algorithm did the code use?" is concrete where "would the same fix have
+prevented it?" is not. Grouping implementation bugs by algorithm alone was weighed and rejected: two DP
+sessions with unrelated bugs would make a "DP issues" theme, which D-105 (2) forbids.
+**Known limit.** The database does not record the algorithm a session *used*: `session_algorithms` holds the
+problem's topic (all the greedy DP sessions are `dynamic_programming`). The agent reads the algorithm used from
+the failure explanation, an inference from Part 1's text. The prompt states the rule without naming any topic,
+problem or algorithm label (rule 9), so its examples stay in this entry, not in the prompt.
+**Judge check: agrees, no change.** agent-answer-judge v2 item 1 asks whether each cited session shows the one
+specific mistake the theme names; a theme naming one wrong algorithm fails on a session that used another.
