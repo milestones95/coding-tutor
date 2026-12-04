@@ -121,6 +121,7 @@ src/tutor/
     loop.py                    Part 2 loop (§9)
     tools.py                   run_sql + its tool spec (§10)
     system_prompt.py           builds the system prompt from prompts/ + live schema
+    prose.py                   the prose writer: claims → prose, after the loop (§17.9, D-108)
   evals/
     runner.py                  dataset → field/agent → graders → result record (§8)
     cases.py                   Case model, dataset loading, split guard
@@ -727,6 +728,8 @@ $problem_title ...
 - The agent's system prompt is `prompts/agent/v<N>.md` with `$schema` and `$definitions`
   filled from the live DB schema and the definitions table; its hash covers the template,
   and the schema text's hash is logged separately.
+- The prose writer's prompt is `prompts/agent_prose/v<N>.md`, variables `[question, claims]`, pinned as
+  `agent_prose` (§17.9, D-108).
 
 ---
 
@@ -950,6 +953,8 @@ for step in 1..max_steps:
   - On the last step only `FINAL_ANSWER` is offered; a text reply or a rejected answer there ends the
     run `step_cap`, with no nudge.
   - "A successful `run_sql`" means `ok`; a truncated result is ok.
+- **Amended 2026-12-04 (D-108):** after a valid `final_answer` (now claims only), the harness calls the prose
+  writer once, outside the loop, and returns `FinalAnswer` = its prose + the claims. See §17.9.
 
 **`tutor ask` (T-060, D-090).**
 
@@ -1505,6 +1510,9 @@ class FinalAnswer(BaseModel):
 Rates are not claimed: the grader computes them from the counts, so rounding cannot fail a
 correct answer.
 
+**Amended 2026-12-04 (D-108):** the `final_answer` tool's parameters are `Claims` (this model without `answer`);
+`answer` is written by the prose writer after the loop (§17.9). `FinalAnswer` keeps its shape.
+
 **Amended 2026-11-21 (D-088):** `failure_types` was `dict[FailureKey, int]`. OpenAI's strict mode (D-086)
 can't express a dict: the rewritten schema is an object with no properties and no extra keys, so the model
 could only send `{}`. It is now `FailureCounts`, the five `FailureKey` fields always present. Models and
@@ -1601,3 +1609,98 @@ Planted patterns, each built so getting its rule wrong gives a different answer:
 
 Patterns and expected answers are the human's call (rule 11); `/test write` proposes the
 exact rows and the human approves them before freezing.
+
+### 17.9 The prose writer: prose from the claims alone (2026-12-04, D-108)
+
+**Why.** The agent wrote the prose inside its loop, with every query row in context, so the prose could say
+things no claim backs (one-off mistakes, topics nobody asked about: agent-v4, dev-009 / 010 / 013). The
+instruction "the `answer` text claims nothing the other fields don't support" was a prompt line the model could
+break. Now the prose is written by a **separate model call whose input code assembles from the question and the
+claims block only**, so it can't mention what it never saw. The prose judge stays: the writer can still misstate
+a claim.
+
+**Flow** (one agent run: one `run_id`, one trajectory, one cost):
+
+```
+loop (§9, §17.5): run_sql … → final_answer(claims)          the agent decides every fact
+writer:           write_prose(question, claims) → prose     a fresh call; no messages, no rows
+result:           FinalAnswer(answer=prose, **claims)        what tutor ask prints and graders read
+```
+
+**Models** (`tutor/agent/answer.py`):
+
+```python
+class Claims(BaseModel):              # what the agent sends: FinalAnswer without `answer`
+    lookback_days: int | None
+    topics: list[TopicClaim] = []
+    problems: list[ProblemClaim] = []
+    gaps: list[GapClaim] = []
+
+class FinalAnswer(Claims):            # unchanged shape: the run's result
+    answer: str                       # prose shown to the user, written by the writer
+
+class ProseOutput(BaseModel):         # the writer's structured output
+    answer: str
+```
+
+- `FINAL_ANSWER.parameters` becomes `Claims.model_json_schema()`; the tool keeps its name `final_answer`, so the
+  trajectory grader and older logs read the same events. An `answer` argument is now an `invalid_answer` error
+  (strict schema: no extra keys).
+- `FinalAnswer`'s shape doesn't change, so `tutor ask`, every grader, the judge, result records and the
+  calibration set read `FinalAnswer.answer` as before.
+
+**The writer** (`tutor/agent/prose.py`):
+
+```python
+def write_prose(question: str, claims: Claims, *, client: LLMClient, settings: Settings,
+                run_id: str, model: ModelRef | None = None) -> LLMResult[ProseOutput]
+```
+
+- One `client.structured(field="agent_prose", prompt=<agent_prose pinned version>, variables={"question":
+  question, "claims": claims.model_dump_json(indent=2)}, output=ProseOutput, run_id=run_id)`. It goes through
+  the client wrapper like every call (rule 5): logged, priced, retried on invalid output by the client's rule.
+- **Input boundary:** its only inputs are `question` and the `Claims` object. It takes no connection, no
+  messages, no tool results; the function signature is the boundary. The contract test plants a sentinel string
+  in a fixture session that no theme cites (and in a tool result) and asserts it reaches neither the writer's
+  rendered prompt nor its logged request body.
+- Model: `llm.fields.agent_prose`, unset → the model the agent ran with (so `--model` and the M8 comparison
+  move both). Prompt: `prompts/agent_prose/v1.md`, pinned in `tutor.toml` `[prompts] agent_prose = "v1"`,
+  variables `[question, claims]`. Its content (answer the question in plain words; state the lookback; use only
+  the claims; no rates other than those computed from claimed counts) is the build's, versioned like any prompt.
+- Writer's choice of input (claims only, not the cited sessions' explanations) is a trial: the human, 2026-12-04,
+  "if it doesn't perform well we can change it". Revisit if the prose is too vague to be useful; adding cited
+  sessions is a variable plus a fetch by session id.
+
+**Loop changes** (§9, §17.5):
+
+- The loop still ends on a valid `final_answer`, now `Claims`. Then the harness calls `write_prose` once. It is
+  not a step: `max_steps` and the step count are the loop's.
+- Writer fails (`LLMProviderError`, or `LLMOutputInvalid` after the client's retries) → `stop_reason = "error"`,
+  `AgentResult.answer = None`, `end.error` names the writer. The claims stay in the `final_answer` `model_call`
+  event. (Same rule as any provider error: no half answer is returned.)
+- `step_cap` and `error` from the loop skip the writer.
+- `AgentResult` gains nothing: `answer` is the assembled `FinalAnswer`; `usage` sums loop and writer.
+
+**Trajectory** (§9.1) gains one event, between the last `model_call` and `end`:
+
+```json
+{"type": "prose", "call_id": "…", "prompt_version": "agent_prose-v1", "provider": "…", "model": "…",
+ "text": "…", "input_tokens": 0, "output_tokens": 0, "cost_usd": 0.0, "latency_ms": 0, "error": null}
+```
+
+`end.answer` is the assembled `FinalAnswer`; `end.cost_usd` / tokens / latency include the writer. The trajectory
+grader ignores `prose` events (it grades the loop).
+
+**Versions (rule 7).** The agent's result record names both prompts: `prompt_versions = {"agent": "vN",
+"agent_prose": "v1"}`, `prompt_sha256` likewise; the summary line reads `prompt agent-vN + agent_prose-v1`.
+`start.prompt_version` stays the agent's.
+
+**Agent prompt.** The writer goes in with a new agent prompt version (v5 = v4 minus the instructions about
+writing `answer`: "a short, plain answer … State the lookback you used" and "The `answer` text claims nothing
+the other fields don't support"). The run compares agent-v5 + agent_prose-v1 against agent-v4 as **one change**:
+"who writes the prose", which the human chose as a unit. Expected movement: prose up (no uncited detail), every
+claims metric unchanged (the agent's claims work is the same); cost +≈ $0.01–0.02 and +3–5 s per answer.
+
+**Not changed:** the claims models' fields, `run_sql`, the graders, the judge (its prose rule already asks
+"supported by the claims", the writer's whole job; D-103 (b), cited-session detail, simply goes unused) and its
+calibration, the datasets and the fixture.

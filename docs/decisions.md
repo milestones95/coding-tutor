@@ -1662,3 +1662,23 @@ the failure explanation, an inference from Part 1's text. The prompt states the 
 problem or algorithm label (rule 9), so its examples stay in this entry, not in the prompt.
 **Judge check: agrees, no change.** agent-answer-judge v2 item 1 asks whether each cited session shows the one
 specific mistake the theme names; a theme naming one wrong algorithm fails on a session that used another.
+
+## D-108 · The prose is written from the claims by a separate call, not by the agent · 2026-12-04 · human
+**Decision.** The agent's `final_answer` tool sends the claims block only (`Claims`). After the loop, the harness
+makes one fresh model call, the prose writer (`prompts/agent_prose/v1.md`, field `agent_prose`), whose only
+inputs are the question and the claims; it returns the prose, and the run's `FinalAnswer` is that prose plus the
+claims. Architecture §17.9.
+**Why.** agent-v4's prose named things no claim backs (one-off mistakes kept out of the themes; topics nobody
+asked about: dev-009, 010, 013), because the agent wrote the prose with every query row in context, and "claims
+nothing the other fields don't support" was a prompt line it could break. A writer that never sees the rows
+can't mention them; a contract test proves the boundary. The human chose, 2026-12-04: (1) an LLM writer, not a
+code template ("natural prose", at ≈ +$0.01–0.02 and +3–5 s per answer); (2) **claims only** as its input, not
+the cited sessions' explanations (the human: extra detail "might not be relevant for the response"; "let's try
+claims only … if it doesn't perform well we can change it"); (3) the agent sends claims only, no prose draft.
+The writer sits outside the tool loop because inside it the model's context holds every row; a `write_prose`
+tool would let the agent choose its input, which moves the problem instead of closing it.
+**Weighed.** A prompt sentence (option A: tell the agent to leave uncited detail out) is cheaper but can still be
+broken; kept as the fallback if the writer's prose proves worse. The tool keeps the name `final_answer` so the
+trajectory grader and older logs don't change.
+**Revisit** if the writer's prose is too vague to be useful (add the cited sessions as an input), or if the
+prose grade doesn't rise against agent-v4.
