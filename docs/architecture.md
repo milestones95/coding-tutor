@@ -1692,7 +1692,7 @@ def write_prose(question: str, claims: Claims, *, client: LLMClient, settings: S
 grader ignores `prose` events (it grades the loop).
 
 **Versions (rule 7).** The agent's result record names both prompts: `prompt_versions = {"agent": "vN",
-"agent_prose": "v1"}`, `prompt_sha256` likewise; the summary line reads `prompt agent-vN + agent_prose-v1`.
+"agent_prose": "v1"}`, `prompt_sha256` likewise; the summary line reads `prompt agent-vN, agent_prose-v1` (the runner's existing join).
 `start.prompt_version` stays the agent's.
 
 **Agent prompt.** The writer goes in with a new agent prompt version (v5 = v4 minus the instructions about

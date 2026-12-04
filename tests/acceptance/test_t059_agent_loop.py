@@ -11,7 +11,7 @@ from pathlib import Path
 
 import pytest
 
-from _agent_harness import COST_PER_STEP, QUESTION, calls, final, make_world, pinned_agent, sql, text, valid_answer
+from _agent_harness import COST_PER_STEP, QUESTION, WRITER_COST, calls, final, make_world, pinned_agent, sql, text, valid_answer
 
 REPO = Path(__file__).resolve().parents[2]
 OK = "SELECT COUNT(*) AS n FROM problems"
@@ -61,7 +61,7 @@ def test_dw1_a_valid_final_answer_ends_the_run_answered(tmp_path):
     pytest.param({"topics": [{"label": "dp", "problems": 1, "solved": 1, "passed_in_time": 1}]}, id="unknown-label"),
     pytest.param({"gaps": [{**valid_answer()["gaps"][0], "failure_types": {"wrong_approach": 1}}]},
                  id="failure-types-missing"),
-    pytest.param({"answer": None}, id="no-answer-text"),
+    pytest.param({"answer": "prose"}, id="answer-argument-rejected-T-073"),
 ])
 def test_dw1_an_invalid_answer_comes_back_as_an_error_and_the_loop_continues(tmp_path, bad):
     w = world(tmp_path, sql(OK), final(**bad), final())
@@ -323,10 +323,11 @@ def test_dw4_end_sums_the_run_and_matches_the_result(tmp_path):
                         "latency_ms", "error"}
     assert (end["stop_reason"], end["steps"], end["error"]) == ("answered", 3, None)
     assert end["answer"] == json.loads(r.answer.model_dump_json())
-    assert (end["input_tokens"], end["output_tokens"]) == (3000, 1500)
-    assert end["cost_usd"] == pytest.approx(3 * COST_PER_STEP)
-    assert (r.usage.input_tokens, r.usage.output_tokens) == (3000, 1500)
-    assert r.usage.cost_usd == pytest.approx(3 * COST_PER_STEP)
+    # T-073: the prose writer's call is part of the run (D-108): 3 steps + 1 writer call
+    assert (end["input_tokens"], end["output_tokens"]) == (4000, 2000)
+    assert end["cost_usd"] == pytest.approx(3 * COST_PER_STEP + WRITER_COST)
+    assert (r.usage.input_tokens, r.usage.output_tokens) == (4000, 2000)
+    assert r.usage.cost_usd == pytest.approx(3 * COST_PER_STEP + WRITER_COST)
     assert end["latency_ms"] >= 0
 
 

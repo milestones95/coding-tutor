@@ -70,7 +70,9 @@ def test_dw2_the_record_names_every_version(tmp_path):
     assert (r["suite"], r["split"], r["dataset_version"]) == ("agent", "dev", "dev-v3")
     assert (r["provider"], r["model"]) == ("openai", "gpt-5.5")
     v = pinned_agent()
-    assert r["prompt_versions"] == {"agent": v} and r["prompt_sha256"] == {"agent": prompts[f"agent/{v}.md"]}
+    vp = w.settings.prompts["agent_prose"]      # T-073: the writer's prompt is a version too (rule 7)
+    assert r["prompt_versions"] == {"agent": v, "agent_prose": vp}
+    assert r["prompt_sha256"] == {"agent": prompts[f"agent/{v}.md"], "agent_prose": prompts[f"agent_prose/{vp}.md"]}
     assert r["fixture_version"] == fixture["fixture_version"] and r["today"] == fixture["as_of"]
     assert r["fixture_sha256"] == manifest["progress.db"]
     start = json.loads(Path(r["cases"][0]["trajectory_path"]).read_text().splitlines()[0])
@@ -156,8 +158,8 @@ def test_dw2_with_no_graders_the_run_still_records(tmp_path):
 
 def test_dw2_consistency_compares_the_claims_and_ignores_the_prose(tmp_path):
     root = two_case_root(tmp_path)
-    w, p = agent_world(tmp_path, [sql(OK), final(answer="Same claims, said one way."),
-                                  sql(OK), final(answer="Same claims, said another way."),
+    w, p = agent_world(tmp_path, [sql(OK), final(prose="Same claims, said one way."),
+                                  sql(OK), final(prose="Same claims, said another way."),
                                   sql(OK), final(lookback_days=60),
                                   sql(OK), final(lookback_days=30)])
     r = run_suite(tmp_path, root, p, w.settings, repeats=2)
@@ -172,7 +174,7 @@ def test_dw2_the_summary_line_names_its_versions(tmp_path):
     r = run_suite(tmp_path, root, p, w.settings)
     line = summary_line(r)
     for part in ("agent", f"prompt agent-{pinned_agent()}", "model openai:gpt-5.5", "dataset dev-v3", "fixture fixture-v1",
-                 "judge —", r["run_id"], "$0.0080"):
+                 "judge —", r["run_id"], "$0.0120"):   # T-073: + 2 writer calls
         assert part in line, f"summary line is missing {part!r}: {line}"
 
 
@@ -186,18 +188,19 @@ def test_dw3_efficiency_per_case_and_aggregated_by_hand(tmp_path):
     r = run_suite(tmp_path, root, p, w.settings)
     rows = r["cases"]
     assert [x["steps"] for x in rows] == [2, 3, 4]
-    assert [x["cost_usd"] for x in rows] == pytest.approx([2 * STEP, 3 * STEP, 4 * STEP])
-    assert [(x["input_tokens"], x["output_tokens"]) for x in rows] == [(2000, 1000), (3000, 1500), (4000, 2000)]
+    # T-073: each answered run adds one writer call, priced like a step; steps don't count it
+    assert [x["cost_usd"] for x in rows] == pytest.approx([3 * STEP, 4 * STEP, 5 * STEP])
+    assert [(x["input_tokens"], x["output_tokens"]) for x in rows] == [(3000, 1500), (4000, 2000), (5000, 2500)]
     assert all(isinstance(x["latency_ms"], int) and x["latency_ms"] >= 0 for x in rows)
     e = r["aggregates"]["efficiency"]
     assert e["runs"] == 3
     assert e["steps"] == {"median": 3, "max": 4}
-    assert e["input_tokens"] == {"total": 9000, "mean": 3000}
-    assert e["output_tokens"] == {"total": 4500, "mean": 1500}
-    assert e["cost_usd"]["total"] == pytest.approx(9 * STEP) and e["cost_usd"]["per_case"] == pytest.approx(3 * STEP)
+    assert e["input_tokens"] == {"total": 12000, "mean": 4000}
+    assert e["output_tokens"] == {"total": 6000, "mean": 2000}
+    assert e["cost_usd"]["total"] == pytest.approx(12 * STEP) and e["cost_usd"]["per_case"] == pytest.approx(4 * STEP)
     assert set(e["latency_ms"]) == {"median", "max"} and e["latency_ms"]["max"] >= e["latency_ms"]["median"]
     assert e["stop_reasons"] == {"answered": 3, "step_cap": 0, "error": 0}
-    assert r["cost_usd_total"] == pytest.approx(9 * STEP)
+    assert r["cost_usd_total"] == pytest.approx(12 * STEP)
 
 
 def test_dw3_a_case_row_matches_its_trajectory_end(tmp_path):

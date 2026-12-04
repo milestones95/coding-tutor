@@ -314,7 +314,7 @@ def test_a_scripted_gaps_run_is_graded_for_citations_and_grounding(tmp_path):
                                                                   if v["case_id"] == DP_GAPS}})   # T-067's judge reads them
     w, p = agent_world(tmp_path, [
         sql("SELECT 6 AS wrong_approach, 1 AS implementation_bug, 1 AS too_slow, 0 AS did_not_finish, 0 AS over_time"),
-        final(answer="Over 60 days: 6 wrong-approach sessions, 1 bug, 1 too slow.", topics=[], gaps=[dp])])
+        final(prose="Over 60 days: 6 wrong-approach sessions, 1 bug, 1 too slow.", topics=[], gaps=[dp])])
     rec = run("agent", "dev", predictor=p, settings=w.settings, root=root, results_dir=tmp_path / "results",
               judge_client=FakeJudgeClient())   # T-067 registers the answer judge: no network in tests
     (row,) = rec["cases"]

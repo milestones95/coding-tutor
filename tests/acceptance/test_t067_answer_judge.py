@@ -201,7 +201,7 @@ def _run(tmp_path, client, graders=None):
     root = write_root(tmp_path, [dev], findings={"dev": findings})
     dp = gap("dynamic_programming", ["coin1", "coin2", "wb1"], wrong_approach=6, implementation_bug=1, too_slow=1)
     w, p = agent_world(tmp_path, [sql("SELECT 6 AS wrong_approach, 1 AS implementation_bug, 1 AS too_slow"),
-                                  final(answer="Over 60 days: 6 wrong-approach sessions.", topics=[], gaps=[dp])])
+                                  final(prose="Over 60 days: 6 wrong-approach sessions.", topics=[], gaps=[dp])])
     kw = {} if graders is None else {"graders": graders}
     return run("agent", "dev", predictor=p, settings=w.settings, root=root, results_dir=tmp_path / "results",
                judge_client=client, **kw)

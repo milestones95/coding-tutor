@@ -24,12 +24,12 @@ def test_ask_against_the_committed_fixture_cannot_write_it(tmp_path, monkeypatch
 
     monkeypatch.setenv("TUTOR__PATHS__LOGS", str(tmp_path / "logs"))
     monkeypatch.delenv("TUTOR__PATHS__FIXTURE_DB", raising=False)
-    server = start_fake_openai(monkeypatch, key="sk-SENTINEL-t060-contract", output={})
+    server = start_fake_openai(monkeypatch, key="sk-SENTINEL-t060-contract", output={"answer": "x"})   # the writer (T-073)
     try:
         server.outputs = [[function_call_item("c1", "run_sql", json.dumps({"query": attack}))],
                           [function_call_item("c2", "run_sql", json.dumps({"query": "SELECT 1"}))],
                           [function_call_item("c3", "final_answer", json.dumps(
-                              {"answer": "x", "lookback_days": 60, "topics": [], "problems": [], "gaps": []}))]]
+                              {"lookback_days": 60, "topics": [], "problems": [], "gaps": []}))]]
         assert main(["ask", "Anything?", "--db", "fixture"]) == 0
     finally:
         server.close()

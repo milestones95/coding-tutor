@@ -13,6 +13,8 @@ the dev eval's job at `/test run T-072` (no LLM in tests/).
 Done when 3: v4 in the manifest, v2 and v3 unchanged; v4 = v2 plus the definition, inside the definitions only;
              general (names no topic, algorithm label, problem or case: rule 9).
 Done when 4 (wiring): pinned v4; the built prompt and the runner's record name it.
+             Corrected at T-073 (`/test write`): later versions build on v4 (v5 = v4 minus the prose lines), so
+             these check that the *pinned* prompt carries v4's rule and the record names the pin, not pin == v4.
 """
 from __future__ import annotations
 
@@ -23,7 +25,7 @@ import shutil
 import sqlite3
 from pathlib import Path
 
-from _agent_harness import final, sql
+from _agent_harness import final, pinned_agent, sql
 from _agent_suite import agent_case, agent_world, run_suite, write_root
 
 REPO = Path(__file__).resolve().parents[2]
@@ -112,7 +114,7 @@ def test_dw3_the_rule_is_general_naming_no_topic_label_problem_or_case():
 
 # ================================================================== Done when 4: pinned and recorded
 
-def test_dw4_tutor_toml_pins_v4_and_the_built_prompt_carries_the_rule(tmp_path):
+def test_dw4_the_pinned_prompt_carries_the_d107_rule(tmp_path):
     from tutor.agent.system_prompt import build_system_prompt
     from tutor.config import load_settings
     from tutor.db.readonly import open_readonly
@@ -120,25 +122,27 @@ def test_dw4_tutor_toml_pins_v4_and_the_built_prompt_carries_the_rule(tmp_path):
     settings = load_settings(env={"TUTOR__PATHS__FIXTURE_DB": str(tmp_path / "progress.db"),
                                   "TUTOR__PATHS__LOGS": str(tmp_path / "logs")},
                              dotenv_path=tmp_path / "none.env")
-    assert settings.prompts["agent"] == "v4", "tutor.toml must pin agent = \"v4\""
+    pin = settings.prompts["agent"]
+    assert pin >= "v4" and len(pin) == 2, f"the pin must be v4 or a later version built on it, got {pin}"
     shutil.copy(FIX / "progress.db", tmp_path / "progress.db")
     conn = open_readonly(tmp_path / "progress.db", settings=settings)
     try:
         sp = build_system_prompt(conn, settings=settings)
     finally:
         conn.close()
-    assert (sp.prompt.name, sp.prompt.version) == ("agent", "v4")
+    assert (sp.prompt.name, sp.prompt.version) == ("agent", pin)
     defs = sp.text.split("## Definitions\n", 1)[1].split("## Answering\n", 1)[0]
     assert "- Topic: an algorithm label." in defs
     assert _added() in defs
 
 
-def test_dw4_the_runners_record_names_agent_v4(tmp_path):
+def test_dw4_the_runners_record_names_the_pinned_agent(tmp_path):
     root = write_root(tmp_path, [agent_case(1)])
     w, predictor = agent_world(tmp_path, [sql("SELECT COUNT(*) AS n FROM problems"), final()])
     record = run_suite(tmp_path, root, predictor, w.settings)
     prompts = json.loads((PROMPTS / "manifest.json").read_text())
-    assert record["prompt_versions"] == {"agent": "v4"}
-    assert record["prompt_sha256"] == {"agent": prompts["agent/v4.md"]}
+    pin = pinned_agent()
+    assert record["prompt_versions"]["agent"] == pin
+    assert record["prompt_sha256"]["agent"] == prompts[f"agent/{pin}.md"]
     start = json.loads(Path(record["cases"][0]["trajectory_path"]).read_text().splitlines()[0])
-    assert start["prompt_version"] == "agent-v4"
+    assert start["prompt_version"] == f"agent-{pin}"

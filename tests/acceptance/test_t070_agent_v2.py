@@ -119,7 +119,7 @@ def test_dw2_the_runners_record_names_the_pinned_agent(tmp_path):
     record = run_suite(tmp_path, root, predictor, w.settings)
     prompts = json.loads((PROMPTS / "manifest.json").read_text())
     pin = pinned_agent()
-    assert record["prompt_versions"] == {"agent": pin}
-    assert record["prompt_sha256"] == {"agent": prompts[f"agent/{pin}.md"]}
+    assert record["prompt_versions"]["agent"] == pin                       # T-073: + agent_prose
+    assert record["prompt_sha256"]["agent"] == prompts[f"agent/{pin}.md"]
     start = json.loads(Path(record["cases"][0]["trajectory_path"]).read_text().splitlines()[0])
     assert start["prompt_version"] == f"agent-{pin}"

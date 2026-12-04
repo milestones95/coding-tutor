@@ -27,6 +27,7 @@ KEY = "sk-SENTINEL-t060-ask-77c1"
 QUESTION = "What are my three weakest topics?"
 ANSWER = {"answer": "Your weakest topics are A, B and C.", "lookback_days": 60, "topics": [], "problems": [],
           "gaps": []}
+CLAIMS = {k: v for k, v in ANSWER.items() if k != "answer"}   # T-073: the agent sends claims only
 OK_SQL = json.dumps({"query": "SELECT COUNT(*) AS n FROM problems"})
 
 
@@ -43,7 +44,7 @@ def env(tmp_path, monkeypatch):
 
 @pytest.fixture
 def server(monkeypatch, env):
-    s = start_fake_openai(monkeypatch, key=KEY, output={})
+    s = start_fake_openai(monkeypatch, key=KEY, output={"answer": ANSWER["answer"]})   # the writer (T-073)
     yield s
     s.close()
 
@@ -54,7 +55,7 @@ def script(server, *steps):
 
 def answered_script(server):
     script(server, [function_call_item("c1", "run_sql", OK_SQL)],
-           [function_call_item("c2", "final_answer", json.dumps(ANSWER))])
+           [function_call_item("c2", "final_answer", json.dumps(CLAIMS))])
 
 
 def ask(*args):

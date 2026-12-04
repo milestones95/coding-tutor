@@ -5,9 +5,17 @@ pricing file, and an `LLMClient` whose OpenAI adapter is `tests/_llm_fake.py`'s 
 script item is one model reply (one step):
 
     sql("SELECT 1")          -> a run_sql call
-    final(**overrides)       -> a final_answer call (a valid answer unless overridden)
+    final(**overrides)       -> a final_answer call (valid claims unless overridden)
     text("…")                -> a text-only reply
     calls(sql(...), final()) -> one reply holding several calls
+
+T-073 (D-108, §17.9; `/test write T-073`, 2026-12-04): the agent's `final_answer` sends the claims only, and
+the prose is written after the loop by the writer, a `structured` call on the same fake adapter. So:
+    final(prose="…", **overrides) -> claims for the tool; `prose` (if given) is queued as the writer's reply
+    final(answer=…)               -> sends an `answer` argument, which the claims schema now rejects
+    valid_claims(**over)          -> what the agent sends; valid_answer(**over) -> the FinalAnswer a run returns
+The writer's replies play in order from the queued proses; past the queue it returns DEFAULT_PROSE. A
+rejected final's prose is still queued, so scripts that assert prose text use valid finals.
 """
 
 import itertools
@@ -28,6 +36,8 @@ output_per_mtok = 2.00
 as_of = "2026-11-21"
 """
 COST_PER_STEP = 0.002      # FakeAdapter: 1000 in + 500 out at the prices above
+WRITER_COST = 0.002        # the prose writer's one structured call: the same tokens and prices (T-073)
+DEFAULT_PROSE = "Over the last 60 days, nothing stands out."
 QUESTION = "What are my weakest topics?"
 _ids = itertools.count(1)
 
@@ -36,8 +46,8 @@ def _call(name, arguments):
     return {"id": f"call_{next(_ids)}", "name": name, "arguments": arguments}
 
 
-def valid_answer(**over):
-    a = {"answer": "Over the last 60 days, nothing stands out.", "lookback_days": 60, "topics": [],
+def valid_claims(**over):
+    a = {"lookback_days": 60, "topics": [],
          "problems": [], "gaps": [{"label": "dynamic_programming",
                                    "failure_types": {"wrong_approach": 2, "implementation_bug": 0, "too_slow": 0,
                                                      "did_not_finish": 0, "over_time": 0},
@@ -46,12 +56,21 @@ def valid_answer(**over):
     return a
 
 
+def valid_answer(**over):
+    """The FinalAnswer a run returns for `final(**over)`: the claims plus the writer's prose (T-073)."""
+    prose = over.pop("prose", DEFAULT_PROSE)
+    return {"answer": prose, **valid_claims(**over)}
+
+
 def sql(query):
     return {"text": None, "tool_calls": [_call("run_sql", {"query": query})]}
 
 
-def final(**over):
-    return {"text": None, "tool_calls": [_call("final_answer", valid_answer(**over))]}
+def final(prose=None, **over):
+    item = {"text": None, "tool_calls": [_call("final_answer", valid_claims(**over))]}
+    if prose is not None:
+        item["_prose"] = prose
+    return item
 
 
 def text(t="Your weakest topic is DP."):
@@ -60,6 +79,20 @@ def text(t="Your weakest topic is DP."):
 
 def calls(*replies):
     return {"text": None, "tool_calls": [c for r in replies for c in r["tool_calls"]]}
+
+
+class _WriterFake(FakeAdapter):
+    """FakeAdapter whose `structured` calls (the prose writer, T-073) answer {"answer": <prose>}: the queued
+    proses in order, then DEFAULT_PROSE. An exception queued as a prose is raised (writer failure)."""
+
+    def __init__(self, *, prose=(), **kw):
+        super().__init__(**kw)
+        self.prose = list(prose)
+
+    def structured(self, **kw):
+        nxt = self.prose.pop(0) if self.prose else DEFAULT_PROSE
+        self.script = [nxt if isinstance(nxt, BaseException) else {"answer": nxt}]
+        return super().structured(**kw)
 
 
 @dataclass
@@ -84,7 +117,7 @@ class World:
         return self.fake.chat_calls[step - 1]
 
 
-def make_world(tmp: Path, script, **env) -> World:
+def make_world(tmp: Path, script, *, prose=None, **env) -> World:
     from tutor.config import load_settings
     from tutor.llm import LLMClient
 
@@ -98,7 +131,9 @@ def make_world(tmp: Path, script, **env) -> World:
             "TUTOR__LLM__DEFAULT": "openai:gpt-5.5",
             "TUTOR__AGENT__TODAY": AS_OF}
     settings = load_settings(env={**base, **env}, dotenv_path=tmp / "none.env")
-    fake = FakeAdapter(chat_script=list(script))
+    queued = [i["_prose"] for i in script if isinstance(i, dict) and "_prose" in i]
+    fake = _WriterFake(prose=queued if prose is None else list(prose),
+                       chat_script=list(script))
     client = LLMClient(settings, adapters={"openai": fake}, pricing_path=tmp / "pricing.toml",
                        sleep=lambda _s: None)
     return World(tmp=tmp, settings=settings, fake=fake, client=client, db=tmp / "progress.db")
