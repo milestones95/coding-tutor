@@ -1,8 +1,10 @@
-"""The `final_answer` tool and its claims block (architecture §17.5; D-077, D-088).
+"""The `final_answer` tool, its claims block, and the run's answer (architecture §17.5, §17.9; D-077, D-088, D-108).
 
-The agent ends a run by calling `final_answer`. Its arguments are two things at once: the prose the
-user reads (`answer`) and structured claims the M6 graders check against reference SQL. Rates are
-never claimed, only counts, so the grader computes rates itself and rounding can't fail a right answer.
+The agent ends a run by calling `final_answer` with the claims: structured counts, verdicts and themes the M6
+graders check against reference SQL. It no longer writes the prose (D-108): after the loop a separate call,
+the prose writer, turns the question and the claims into the text the user reads. The run's result,
+`FinalAnswer`, is that prose plus the claims. Rates are never claimed, only counts, so the grader computes
+rates itself and rounding can't fail a right answer.
 
 Every model here forbids unknown keys, and `failure_types` is a fixed five-field object rather than a
 dict: OpenAI's strict mode can't express a dict, so it would have forced the counts to `{}` (D-088).
@@ -59,16 +61,29 @@ class GapClaim(_Model):
     themes: list[Theme] = []          # one topic can hold several themes
 
 
-class FinalAnswer(_Model):
-    answer: str                       # prose shown to the user
+class Claims(_Model):
+    """What the agent sends to `final_answer`: every fact the answer rests on, and nothing else."""
+
     lookback_days: int | None         # None = all time
     topics: list[TopicClaim] = []     # in ranked order for ranking questions
     problems: list[ProblemClaim] = [] # oldest first for "not seen" questions
     gaps: list[GapClaim] = []
 
 
+class FinalAnswer(Claims):
+    """The run's answer: the agent's claims plus the prose the writer wrote from them (§17.9)."""
+
+    answer: str                       # prose shown to the user
+
+
+class ProseOutput(_Model):
+    """The prose writer's structured output."""
+
+    answer: str
+
+
 FINAL_ANSWER = ToolSpec(
     name="final_answer",
-    description="Finish the run: the answer to show the user, plus the claims it rests on.",
-    parameters=FinalAnswer.model_json_schema(),
+    description="Finish the run: the claims your answer rests on (topics, problems, gaps and their themes).",
+    parameters=Claims.model_json_schema(),
 )

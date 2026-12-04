@@ -236,8 +236,12 @@ class AgentPredictor:
         finally:
             conn.close()
         self.version = system.prompt.version
-        self.prompt_versions = {system.prompt.name: system.prompt.version}
-        self.prompt_sha256 = {system.prompt.name: system.prompt.sha256}
+        from tutor.agent.prose import PROMPT as PROSE_PROMPT
+        from tutor.prompts import load_prompt
+
+        writer = load_prompt(PROSE_PROMPT, self.settings.prompts[PROSE_PROMPT])   # the prose writer (§17.9, D-108)
+        self.prompt_versions = {system.prompt.name: system.prompt.version, writer.name: writer.version}
+        self.prompt_sha256 = {system.prompt.name: system.prompt.sha256, writer.name: writer.sha256}
         self.schema_sha256 = system.schema_sha256
         self.system_tokens = len(system.text) // 4      # a rough count, for the upper-bound estimate only
         self.max_steps = self.settings.agent.max_steps

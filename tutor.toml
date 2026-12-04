@@ -36,7 +36,8 @@ timeout_s = 60
 algorithm = "v2"
 failure = "v2"                               # T-047 (D-079, D-081)
 timeline = "v3"
-agent = "v4"                                 # T-072 (D-107: what one theme is)
+agent = "v5"                                 # T-073 (D-108: the agent sends claims only)
+agent_prose = "v1"                           # T-073 (D-108: the prose writer, §17.9)
 
 [agent]
 max_steps = 10
