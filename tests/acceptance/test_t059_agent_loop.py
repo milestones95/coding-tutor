@@ -11,7 +11,7 @@ from pathlib import Path
 
 import pytest
 
-from _agent_harness import COST_PER_STEP, QUESTION, WRITER_COST, calls, final, make_world, pinned_agent, sql, text, valid_answer
+from _agent_harness import COST_PER_STEP, QUESTION, WRITER_COST, valid_claims, calls, final, make_world, pinned_agent, sql, text, valid_answer
 
 REPO = Path(__file__).resolve().parents[2]
 OK = "SELECT COUNT(*) AS n FROM problems"
@@ -229,8 +229,9 @@ def test_dw4_events_are_in_order(tmp_path):
     w = world(tmp_path, sql(OK), text(), sql(BAD), final())
     r = w.run()
     assert [e["type"] for e in w.events(r)] == [
-        "start", "model_call", "tool_result", "model_call", "nudge", "model_call", "tool_result", "model_call", "end"]
-    assert [e.get("step") for e in w.events(r)[1:-1]] == [1, 1, 2, 2, 3, 3, 4]
+        "start", "model_call", "tool_result", "model_call", "nudge", "model_call", "tool_result", "model_call",
+        "prose", "end"]                     # T-073 (D-108): the writer's event, after the loop
+    assert [e.get("step") for e in w.events(r)[1:-2]] == [1, 1, 2, 2, 3, 3, 4]   # `prose` is not a step
 
 
 def test_dw4_start_names_every_version(tmp_path):
@@ -281,7 +282,7 @@ def test_dw4_model_call_events_carry_the_reply_and_its_cost(tmp_path):
     assert (mc[0]["input_tokens"], mc[0]["output_tokens"]) == (1000, 500)
     assert mc[0]["cost_usd"] == pytest.approx(COST_PER_STEP)
     assert mc[1]["tool_calls"][0]["name"] == "final_answer"
-    assert mc[1]["tool_calls"][0]["arguments"] == valid_answer()
+    assert mc[1]["tool_calls"][0]["arguments"] == valid_claims()      # T-073: the agent sends claims only
 
 
 def test_dw4_tool_result_events_hold_the_full_rows(tmp_path):

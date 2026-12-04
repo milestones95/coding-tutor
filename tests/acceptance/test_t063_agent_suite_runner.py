@@ -230,11 +230,11 @@ def test_dw4_estimate_uses_the_last_matching_dev_run(tmp_path):
     from tutor.evals.runner import estimate
 
     root = two_case_root(tmp_path)
-    w, p = agent_world(tmp_path, [sql(OK), final(), sql(OK), sql(OK), final()])    # 2 + 3 steps = $0.010
+    w, p = agent_world(tmp_path, [sql(OK), final(), sql(OK), sql(OK), final()])    # 2 + 3 steps + 2 writers = $0.014
     prior = run_suite(tmp_path, root, p, w.settings)
     est = estimate("agent", "dev", predictor=p, repeats=3, root=root, results_dir=tmp_path / "results")
     assert est["basis"] == f"history:{prior['run_id']}"
-    assert est["cost_usd"] == pytest.approx(2 * 3 * (5 * STEP / 2))          # cases × repeats × mean per case
+    assert est["cost_usd"] == pytest.approx(2 * 3 * (7 * STEP / 2))          # cases × repeats × mean per case (T-073: + writer)
     assert len(w.fake.chat_calls) == 5, "estimate made no calls of its own"
 
 
