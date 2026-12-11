@@ -1682,3 +1682,23 @@ broken; kept as the fallback if the writer's prose proves worse. The tool keeps 
 trajectory grader and older logs don't change.
 **Revisit** if the writer's prose is too vague to be useful (add the cited sessions as an input), or if the
 prose grade doesn't rise against agent-v4.
+
+## D-109 · An answer passes when it answers the question and says nothing false; computable conclusions are checked by code · 2026-12-11 · human
+**Decision.** (1) An agent answer is right when it answers the question and none of its statements is false; a
+detail it leaves out, if leaving it out doesn't make the answer wrong, is not required. (2) A conclusion the
+fixture can compute (a topic's verdict, its counts, whether it was practiced in the window) is checked by code
+against reference SQL, not by the judge reading a sentence. (3) Expected and forbidden findings keep only
+conclusions that need reading session text (mistake themes and their decoys). (4) Every statement made is still
+checked: claims by code against the fixture, prose against the claims by the judge, numbers by grounding.
+**Why.** The human, 2026-12-11: "if the answer does not answer the question or if the answer is incorrect it
+should fail. if it leaves out details that do not make the answer incorrect/false, it should still pass"; "i
+don't want to make the tests pass and make the evals too lenient"; "the findings should look at the results
+returned from the sql results and compare against what the agent said". Findings that bundled a necessary
+conclusion with an optional detail ("the last one was 79 days ago", "it takes 5") failed correct answers, while
+code already checked the same facts exactly. Strictness comes from checking every statement's truth, not from
+requiring details.
+**Compared against the reference, not the agent's own query:** an answer matching its own wrong query is
+consistent, not correct.
+**Rule 10.** Findings are removed only where a named code check covers them; no finding text is added or
+reworded (T-074). A conclusion the human left open ("most DP failures are the wrong approach" for "what's not
+interview ready?") is dropped with dev-013's other findings and listed for the human to restore as a code check.

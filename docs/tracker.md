@@ -1789,6 +1789,7 @@ stay one line in the milestone table until T-070 closes.
 | T-071 | Claims grader rounds minutes like SQLite (half away from zero); re-grade the stored agent-v1 and v2 runs | test | S | required | ✅ | arch §17.7 (`claims`); T-070 finding (a); rule 7 |
 | T-072 | Define what one theme is (the human's decision), then the agent states it (v3 ❌ → v4, D-107) | build | M | required | ✅ | D-076; arch §17.5 "Gaps"; T-069 finding (3); T-070 run |
 | T-073 | Prose writer: the agent sends claims only; a separate call writes the prose (agent-v5 + agent_prose-v1) | build | M | required | 🔄 | D-108; arch §17.9 |
+| T-074 | Computable judgment conclusions graded by code; findings only for what needs reading text (D-109) | test | M | required | 🔄 |
 
 ### T-070 · agent-v2: median minutes over solved problems only
 **Milestone:** M8 · **Size:** M · **Owner:** build · **Test assets:** required · **Depends on:** T-069 ✅ · **Traces to:** D-097; arch §17.5 ("Solve time is a fact, not a verdict"); T-069's finding (1).
@@ -1852,6 +1853,19 @@ stay one line in the milestone table until T-070 closes.
 2026-12-04 `/test write` correction (found when `/build` first ran the suite; the builder stopped, the tester corrected): five assertions still encoded the agent writing prose — T-058 (`FinalAnswer` field order → `Claims` fields; `FINAL_ANSWER.parameters` → `Claims`' schema), T-059 (event order + `prose`, which has no step; the `final_answer` arguments are `valid_claims()`), T-063 (the history estimate's per-case mean includes the writer: 7 × $0.002 / 2). Missed at the first `/test write`; no other change.
 2026-12-04 `/build`: `tutor/agent/answer.py` (`Claims`; `FinalAnswer(Claims)` adds `answer`; `ProseOutput`; `FINAL_ANSWER` = Claims' schema); `tutor/agent/prose.py` (`write_prose`: one `client.structured`, field `agent_prose`); `loop.py` (validates `Claims`; after a valid one, `_write` makes the writer call with the agent's model unless `llm.fields.agent_prose` is set, logs a `prose` event, adds its usage; writer failure → `error`, no answer); runner's `AgentPredictor` records both prompts; `prompts/agent/v5.md` (v4 minus its two `answer` lines), `prompts/agent_prose/v1.md`; manifest; `tutor.toml` pins agent v5, agent_prose v1. Unit: `test_prose_internals.py` (3: writer model = agent's by default, a configured one wins, the claims are sent as JSON without `answer`); `test_ask_internals.py` scripted server answers the writer. Suite: 1299 passed, 10 skipped; ruff, mypy (src, evals.graders), `tutor prompts check` clean. Dev eval: one measurement at `/test run`.
 **Test assets:** `/test write T-073`: contract test for the writer's input boundary; acceptance tests for the models, the loop wiring (fake client), the trajectory event, the record's versions, the prompts' pins.
+
+
+### T-074 · Computable judgment conclusions graded by code; findings keep only what needs reading text
+**Milestone:** M8 · **Size:** M · **Owner:** test · **Test assets:** required · **Traces to:** D-109; architecture §17.7; eval plan (Part 2: exact answers by reference SQL, judgment by judge).
+**Why:** The human, 2026-12-11: an answer passes when (1) it answers the question and (2) nothing it says is false; computable conclusions should be checked against the data ("the findings should look at the results returned from the sql results"), and details that don't make an answer wrong are not required. Today dev-013 / 014 fail only on bundled details their own code checks already cover ("79 days ago", "it takes 5"); dev-011 / 012's verdicts ("binary search is a weakness", "heap is a strength") are checked only by the judge reading a sentence.
+**Done when:**
+1. Judgment cases whose answer includes a topic verdict carry a second, code-checked reference (`expected.topics_reference`: reference SQL + result), and `claims` grades it (`claims.topic_recall`, `claims.topic_verdicts_exact`); the grader's own tests prove both, and that a wrong verdict still fails precision.
+2. Findings keep only conclusions code can't compute (themes and their decoys); a finding is removed only when a code check covers it, each named with its covering check in the log. No new finding text (rule 11): nothing is added, only removed. Dataset **dev-v6**; test split untouched.
+3. Judge agent-answer-judge v2 re-calibrated on the changed dev findings; D-102's bar still met.
+4. Stored runs re-graded on dev-v6 (no agent calls): agent-v4 (20261204T002431Z-fcab7430) and agent-v5 + agent_prose-v1 (20261204T014337Z-d81e5783).
+**Success, set before any run:** on both re-graded runs, (a) dev-013 and dev-014 pass every grade that applies, in all 3 repeats, with no finding failing on a detail; (b) the new verdict checks pass for dev-011 and dev-012 in all 3 repeats (they state the right verdict today, judged by reading); (c) a deliberately wrong answer (trie called a strength, heap a weakness) fails a code check in the grader's tests; (d) every other metric equal to its value before the change (the change must not move what it doesn't touch).
+**Not included:** new findings text; the per-statement judge (v2 of the idea); T-073's grounding decision; the test split.
+**Attempts** (hypothesis → change → result → next), appended as they happen:
 
 
 ## Eval baselines (dev)
@@ -2030,3 +2044,4 @@ Every item has a trigger: the condition that would make it worth doing.
 | 2026-12-03 | — | — | T-072 | Definition revised by the human: **D-107** supersedes D-105 (1) (same wrong algorithm / same kind of bug / same cause). T-072's Done when 3–4 retarget agent-v4 = v2 + D-107; v3 stays as the measured ❌. Judge unchanged. |
 | 2026-12-04 | T-072 | — | — | agent-v4 (D-107 themes): themes 0.56 → **1.00**, findings 0.44 → **0.67**, no_nudge 1.00, precision 1.00; prose 0.83 inside its band. Prose-spread Deferred row closed (0.07, one answer); 2 new Deferred (per-problem theme split, uncited one-offs in prose). $4.28. |
 | 2026-12-04 | — | — | T-073 | `/pm idea` prose writer (D-108, arch §17.9): **Add**. Teaches an isolation boundary enforced by code, a second versioned prompt and two-version records; fixes a measured failure (prose 0.83 on uncited detail). Displaces dev-013, dev-014 and the M8 comparison by one task. |
+| 2026-12-11 | — | — | T-074 | `/pm idea` computable judgment conclusions → code; findings only for text (the human, D-109): **Add**, run autonomously at the human's request, attempts logged until the success line holds. Teaches moving checks from judge to code. Displaces nothing new (T-073's grounding call still waits on the human). |
