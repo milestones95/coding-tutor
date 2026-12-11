@@ -216,7 +216,8 @@ def test_wrong_gap_counts_lower_counts_exact_and_precision():
 def test_nothing_recurring_lately_means_no_recall_grade():
     """J5: the heap theme recurs only in May, outside the 60 days, so 'no gaps' is complete."""
     g = grades(HEAP_LATELY, answer(topics=[topic("heap", 6, 6, 6, "strength")]))
-    assert g == {"claims.precision": 1.0}
+    # T-074 (D-109): dev-012's verdict is now code-checked too (topics_reference)
+    assert g == {"claims.precision": 1.0, "claims.topic_recall": 1.0, "claims.topic_verdicts_exact": 1.0}
 
 
 def test_all_time_gaps_require_the_old_theme(tmp_path):
@@ -239,7 +240,7 @@ def test_all_time_gaps_require_the_old_theme(tmp_path):
 @pytest.mark.parametrize("cid, metrics", [
     (WEAKEST, {"claims.precision", "claims.recall", "claims.counts_exact", "claims.order"}),
     (NOT_TOUCHED, {"claims.precision", "claims.recall", "claims.order"}),
-    (HEAP_LATELY, {"claims.precision"}),
+    (HEAP_LATELY, {"claims.precision", "claims.topic_recall", "claims.topic_verdicts_exact"}),   # T-074
 ])
 def test_no_answer_scores_zero_on_every_metric_that_applies(cid, metrics):
     out = {"answer": None, "stop_reason": "step_cap", "steps": 10}

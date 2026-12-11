@@ -65,7 +65,10 @@ def test_every_judgment_case_has_findings_and_each_resolves_in_its_own_split():
         used = []
         for c in _judgment(split):
             e = c["expected"]
-            assert e["expected_findings"], f"{c['case_id']}: a judgment case needs at least one must-say item"
+            # T-074 (D-109): a judgment case whose conclusions code computes may have no findings; it is
+            # still graded by its reference (claims) and by the judge's prose grade
+            assert e["expected_findings"] or e["forbidden_findings"] or e["reference_result"]["rows"] is not None, (
+                f"{c['case_id']}: a judgment case needs findings or a code-checked reference")
             for kind, ids in (("must", e["expected_findings"]), ("must_not", e["forbidden_findings"])):
                 for fid in ids:
                     assert fid in findings, f"{c['case_id']}: {fid} isn't in {split}/findings.json"

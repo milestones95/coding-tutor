@@ -19,6 +19,15 @@ is left out, so it never lifts an average. A run with no answer scores 0 on ever
                            verdict is wrong.
     claims.order           ranking and problem-list answers: the reference items appear in reference order;
                            items tied in the reference may come in either order.
+
+A judgment case may carry a second reference, `expected.topics_reference` (D-109, T-074): the topics a right
+answer must claim, with the verdict the fixture computes. It adds two metrics (only for those cases):
+
+    claims.topic_recall           reference topics claimed in `topics` ÷ reference topics.
+    claims.topic_verdicts_exact   reference topics claimed with the reference verdict ÷ reference topics.
+
+A wrong claimed verdict or count already fails claims.precision for every case; these two add what precision
+can't: that the answer states the conclusion at all.
 """
 
 import json
@@ -124,7 +133,7 @@ def _ratio(hits: int, n: int) -> float:
 
 class AgentClaims:
     name = "claims"
-    version = "v2"                  # T-071: minutes rounded half away from zero, like SQLite
+    version = "v3"                  # T-074: + topics_reference (topic_recall, topic_verdicts_exact); T-071: rounding
     kind = "deterministic"
 
     def grade(self, case, output: dict, ctx: GradeContext) -> list[Grade]:
@@ -148,6 +157,10 @@ class AgentClaims:
                    "counts_exact": (check == "gaps" and bool(required))
                                    or any(c in cols for c in COUNT_KEYS + ("median_min",)),
                    "verdicts_exact": "verdict" in cols, "order": check in STRICT}
+
+        topics_ref = e.get("topics_reference")
+        if topics_ref:
+            applies["topic_recall"] = applies["topic_verdicts_exact"] = True
 
         answer = (output or {}).get("answer")
         if answer is None:     # step cap or error: nothing answered
@@ -199,6 +212,18 @@ class AgentClaims:
             in_order = all(a <= b for a, b in zip(seq, seq[1:]))
             grades.append(Grade(metric="claims.order", value=1.0 if in_order else 0.0,
                                 detail=None if in_order else f"claimed order {[it.get(key) for it in claimed[block]]}"))
+
+        if topics_ref:      # D-109: the computable conclusion, checked against the second reference
+            rcols = topics_ref["reference_result"]["columns"]
+            want = {r["label"]: r for r in (dict(zip(rcols, row)) for row in topics_ref["reference_result"]["rows"])}
+            said = {t.get("label"): t for t in claimed["topics"]}
+            got = [k for k in want if k in said]
+            missing = [k for k in want if k not in said]
+            grades.append(Grade(metric="claims.topic_recall", value=_ratio(len(got), len(want)),
+                                detail=f"missing: {missing}" if missing else None))
+            wrong = [k for k in want if k not in said or said[k].get("verdict") != want[k]["verdict"]]
+            grades.append(Grade(metric="claims.topic_verdicts_exact", value=_ratio(len(want) - len(wrong), len(want)),
+                                detail=f"wrong or missing verdict: {wrong}" if wrong else None))
         return grades
 
 

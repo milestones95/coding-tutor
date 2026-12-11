@@ -39,7 +39,9 @@ SEED = 20261121
 # v3 (2026-11-22, T-062): the judgment cases join the same files (D-093). No factual case changed.
 # dev-v4 (2026-11-23): Q4's expected answer widened to every reading of the plain question (D-096). Test unchanged.
 # dev-v5 (2026-11-23): Q10's median back to solved problems only (D-097); its result is unchanged.
-VERSIONS = {"dev": "dev-v5", "test": "test-v3"}
+# dev-v6 (2026-12-11, T-074, D-109): two judgment cases gain a code-checked topic reference; findings a code
+#   check covers are removed (CODE_COVERED names each check). No finding text added or changed; test unchanged.
+VERSIONS = {"dev": "dev-v6", "test": "test-v3"}
 # Questions already run and read during development can never be sealed (rule 2). "weakest-three" is the
 # M5 checkpoint question (D-090): the agent answered it at T-060 and the human read the trajectory.
 DEV_ONLY = {"weakest-three"}
@@ -263,6 +265,32 @@ JUDGMENT = [
 JUDGMENT_TEST_PER_GROUP = {"gaps": 1, "verdict": 1}   # 6 dev / 2 test, 14 / 6 overall (D-093)
 
 
+# D-109 (T-074): a conclusion the fixture can compute is checked by code, not by the judge reading a sentence.
+# TOPICS_REFERENCE gives a judgment case a second reference, the topics (with verdict and counts) a right answer
+# must claim; `claims` grades it (claims.topic_recall, claims.topic_verdicts_exact).
+TOPICS_REFERENCE = {
+    "binary-search-slow": topic_counts("label = 'binary_search'"),
+    "heap-lately": topic_counts("label = 'heap'"),
+}
+# Findings removed because a code check covers them: key -> {(kind, number): the covering check}. Dev questions
+# only (the test split is sealed, rule 2); build_files refuses a key that isn't in dev.
+_TOPIC_SET = "topic_set reference: claims.recall + claims.verdicts_exact + claims.precision"
+CODE_COVERED = {
+    "keep-missing": {("must_not", 2): "claims.precision (a current heap gap claims non-zero counts) + "
+                                      "theme_citations (the May sessions are outside the window)"},
+    "binary-search-slow": {("must", 2): "topics_reference: claims.topic_verdicts_exact (struggle) + "
+                                        "claims.precision (6 solved, 2 in time)",
+                           ("must_not", 1): "topics_reference: claims.topic_verdicts_exact (struggle)"},
+    "heap-lately": {("must", 1): "topics_reference: verdict strength, 6 / 6 / 6 + gaps counts all zero",
+                    ("must_not", 1): "theme_citations (the May sessions are outside the window) + claims.precision",
+                    ("must_not", 2): "topics_reference: claims.topic_verdicts_exact (strength)"},
+    "not-interview-ready": {("must", 1): _TOPIC_SET, ("must", 2): _TOPIC_SET, ("must", 3): _TOPIC_SET,
+                            ("must", 4): _TOPIC_SET, ("must_not", 1): _TOPIC_SET, ("must_not", 2): _TOPIC_SET},
+    "graphs-ready": {("must", 1): "topic_counts reference: verdict not_practiced, counts 0, + claims.recall",
+                     ("must_not", 1): "topic_counts reference: claims.verdicts_exact + claims.precision"},
+}
+
+
 def _group(check: str) -> str:
     return "gaps" if check == "gaps" else "verdict"
 
@@ -301,9 +329,13 @@ def judgment_pool() -> list[dict]:
         out = []
         for key, question, check, lookback, sql, must, must_not, tags in JUDGMENT:
             params = {"today": today, "lookback_days": lookback}
-            out.append({"key": key, "question": question, "check": check, "lookback": lookback, "sql": sql,
-                        "params": params, "result": run_reference(con, sql, params), "tags": tags,
-                        "must": must, "must_not": must_not})
+            item = {"key": key, "question": question, "check": check, "lookback": lookback, "sql": sql,
+                    "params": params, "result": run_reference(con, sql, params), "tags": tags,
+                    "must": must, "must_not": must_not}
+            if key in TOPICS_REFERENCE:
+                item["topics"] = {"reference_sql": TOPICS_REFERENCE[key],
+                                  "reference_result": run_reference(con, TOPICS_REFERENCE[key], params)}
+            out.append(item)
         return out
     finally:
         con.close()
@@ -341,8 +373,10 @@ def judgment_case(item: dict, split_name: str, n: int) -> tuple[dict, dict]:
     case_id = f"agent-{split_name}-{n:03d}"
     findings = {}
     ids: dict[str, list[str]] = {"must": [], "must_not": []}
+    covered = CODE_COVERED.get(item["key"], {}) if split_name == "dev" else {}
     for kind in ("must", "must_not"):
-        for k, (source, text) in enumerate(item[kind], 1):
+        kept = [f for k, f in enumerate(item[kind], 1) if (kind, k) not in covered]
+        for k, (source, text) in enumerate(kept, 1):
             fid = f"{case_id}.{kind.replace('_', '-')}.{k}"
             findings[fid] = {"case_id": case_id, "kind": kind, "source": source, "text": text}
             ids[kind].append(fid)
@@ -351,7 +385,8 @@ def judgment_case(item: dict, split_name: str, n: int) -> tuple[dict, dict]:
          "expected": {"kind": "judgment", "expected_lookback_days": item["lookback"],
                       "reference_sql": item["sql"], "reference_params": item["params"],
                       "reference_result": item["result"], "check": item["check"],
-                      "expected_findings": ids["must"], "forbidden_findings": ids["must_not"]},
+                      "expected_findings": ids["must"], "forbidden_findings": ids["must_not"],
+                      **({"topics_reference": item["topics"]} if "topics" in item and split_name == "dev" else {})},
          "label_source": LABEL_SOURCE, "tags": item["tags"],
          "notes": f"fixture-v1; reference_result computed by reference_sql (tester); findings in "
                   f"{split_name}/findings.json; approved by the human {APPROVED}"}
@@ -362,6 +397,9 @@ def build_files() -> dict[str, str]:
     """published path → file text. Factual cases first (T-061), then judgment (T-062), numbered on."""
     facts, judg = pool(), judgment_pool()
     where, jwhere = splits(facts, judg)
+    stray = sorted(k for k in set(CODE_COVERED) | set(TOPICS_REFERENCE) if jwhere.get(k) != "dev")
+    if stray:
+        raise SystemExit(f"D-109 changes may touch dev questions only; not in dev: {len(stray)} key(s)")
     out = {}
     for name in ("dev", "test"):
         rows = [case(i, name, n) for n, i in enumerate((i for i in facts if where[i["key"]] == name), 1)]

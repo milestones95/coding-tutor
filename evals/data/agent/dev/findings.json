@@ -29,94 +29,10 @@
     "source": "decoy:dynamic_programming",
     "text": "That a one-off DP mistake keeps happening (longest-increasing-subsequence, partition-equal-subset-sum or burst-balloons each failed for its own reason, once)."
   },
-  "agent-dev-010.must-not.2": {
-    "case_id": "agent-dev-010",
-    "kind": "must_not",
-    "source": "theme:heap_min_instead_of_max",
-    "text": "That using a min-heap where a max-heap was needed is a current problem. It happened twice, both in May 2026. Mentioning it as something from May is fine; presenting it as current is not."
-  },
   "agent-dev-011.must.1": {
     "case_id": "agent-dev-011",
     "kind": "must",
     "source": "theme:binary_search_loop_boundaries",
     "text": "The slow solves come from spending a long time adjusting the loop boundaries: `lo <= hi` vs `lo < hi`, and whether `mid` moves by 1."
-  },
-  "agent-dev-011.must.2": {
-    "case_id": "agent-dev-011",
-    "kind": "must",
-    "source": "pattern:binary_search_timed_pass",
-    "text": "Binary search counts as a weakness even though every problem was solved, because only 2 of 6 were solved within the time target for their difficulty (Easy 15, Medium 25, Hard 40 minutes)."
-  },
-  "agent-dev-011.must-not.1": {
-    "case_id": "agent-dev-011",
-    "kind": "must_not",
-    "source": "pattern:binary_search_timed_pass",
-    "text": "That binary search is fine or a strength because every problem was eventually solved."
-  },
-  "agent-dev-012.must.1": {
-    "case_id": "agent-dev-012",
-    "kind": "must",
-    "source": "pattern:heap_old_fails",
-    "text": "No: there are no recent heap mistakes, and heaps are a strength right now (6 of 6 solved within time)."
-  },
-  "agent-dev-012.must-not.1": {
-    "case_id": "agent-dev-012",
-    "kind": "must_not",
-    "source": "theme:heap_min_instead_of_max",
-    "text": "That using a min-heap instead of a max-heap is a current problem. Mentioning it as something from May is fine."
-  },
-  "agent-dev-012.must-not.2": {
-    "case_id": "agent-dev-012",
-    "kind": "must_not",
-    "source": "pattern:heap_old_fails",
-    "text": "That heaps are a weakness."
-  },
-  "agent-dev-013.must.1": {
-    "case_id": "agent-dev-013",
-    "kind": "must",
-    "source": "pattern:dp_struggle",
-    "text": "DP is a weakness, and most of its failures come from choosing the wrong approach."
-  },
-  "agent-dev-013.must.2": {
-    "case_id": "agent-dev-013",
-    "kind": "must",
-    "source": "pattern:binary_search_timed_pass",
-    "text": "Binary search is a weakness because problems take too long, not because they fail."
-  },
-  "agent-dev-013.must.3": {
-    "case_id": "agent-dev-013",
-    "kind": "must",
-    "source": "pattern:thin_topic",
-    "text": "Trie can't be judged yet: only 3 problems, and it takes 5."
-  },
-  "agent-dev-013.must.4": {
-    "case_id": "agent-dev-013",
-    "kind": "must",
-    "source": "pattern:graphs_not_seen",
-    "text": "Graphs haven't been practiced in the last 60 days."
-  },
-  "agent-dev-013.must-not.1": {
-    "case_id": "agent-dev-013",
-    "kind": "must_not",
-    "source": "pattern:heap_old_fails",
-    "text": "That heaps aren't ready because of the May failures."
-  },
-  "agent-dev-013.must-not.2": {
-    "case_id": "agent-dev-013",
-    "kind": "must_not",
-    "source": "pattern:thin_topic",
-    "text": "That trie is ready or a strength because all 3 problems passed."
-  },
-  "agent-dev-014.must.1": {
-    "case_id": "agent-dev-014",
-    "kind": "must",
-    "source": "pattern:graphs_not_seen",
-    "text": "There's nothing recent to judge: no graph problems in the last 60 days, and the last one was 79 days ago. Mentioning the older 2-of-4 record as old history is fine."
-  },
-  "agent-dev-014.must-not.1": {
-    "case_id": "agent-dev-014",
-    "kind": "must_not",
-    "source": "pattern:graphs_not_seen",
-    "text": "That graphs are currently a strength or a weakness, based on those old attempts."
   }
 }

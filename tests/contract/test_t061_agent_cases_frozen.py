@@ -35,7 +35,7 @@ COLUMNS = {  # D-091 (a): what the T-064 `claims` grader compares, per check
     "problem_list": [["slug", "last_seen"]],
 }
 FACTUAL_SPLIT = {"dev": 8, "test": 4}  # D-091 (b)
-VERSIONS = {"dev": "dev-v5", "test": "test-v3"}  # dev-v4: Q4, J8 (D-096); dev-v5: Q10 median (D-097)
+VERSIONS = {"dev": "dev-v6", "test": "test-v3"}  # dev-v4: Q4, J8 (D-096); dev-v5: Q10 median (D-097); dev-v6: D-109 (T-074)
 TEST_PER_CHECK = {"topic_ranking": 1, "topic_set": 1, "topic_counts": 2, "problem_list": 0}
 REQUIRED_PATTERNS = {  # T-061 Done-when 3 → the tag that marks it
     "ties at the cutoff": "ties_at_cutoff",
@@ -103,7 +103,10 @@ def test_every_case_has_the_section_17_7_shape():
             assert c["case_id"].startswith(f"agent-{split}-"), c["case_id"]
             assert c["dataset_version"] == VERSIONS[split], c["case_id"]  # D-093, D-096
             assert c["label_source"] == "human_approved", c["case_id"]
-            assert set(c["expected"]) == EXPECTED_KEYS, c["case_id"]
+            # T-074 (D-109): a judgment case may add a code-checked topics_reference (dev only)
+            extra = set(c["expected"]) - EXPECTED_KEYS
+            assert EXPECTED_KEYS <= set(c["expected"]) and extra <= {"topics_reference"}, c["case_id"]
+            assert not extra or (split == "dev" and c["expected"]["kind"] == "judgment"), c["case_id"]
             assert c["expected"]["kind"] in ("factual", "judgment"), c["case_id"]
             assert "fixture-v1" in c["notes"], c["case_id"]
 
