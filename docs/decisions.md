@@ -1702,3 +1702,12 @@ consistent, not correct.
 **Rule 10.** Findings are removed only where a named code check covers them; no finding text is added or
 reworded (T-074). A conclusion the human left open ("most DP failures are the wrong approach" for "what's not
 interview ready?") is dropped with dev-013's other findings and listed for the human to restore as a code check.
+
+## D-110 · Answer judge v2 stays calibrated on dev-v6's findings · 2026-12-11 · tester (T-074)
+**Decision.** After D-109 removed 14 code-covered findings (dev-v6) and set 5 calibration findings grades to null
+(their cases have no findings now), `agent-answer-judge` v2 was re-calibrated on the same 20 answers: PASS in 3 of
+3 runs (prose 0.95 / 0.90 / 0.90 with 6/6 misses caught; themes 1.00, 5/5; findings 1.00 on n=6, 4/4). Its agent
+scores keep counting (rule 8). The judge prompt did not change.
+**Known limit.** No edited calibration answer targets findings any more (cal-aa-18 / 19's false sentences are now
+prose-graded); findings misses are covered by 4 answers the human failed on findings (cal-aa-09, 10, 16, 17). A new
+findings-targeted edit needs the human's grade.
