@@ -1794,7 +1794,7 @@ stay one line in the milestone table until T-070 closes.
 | T-076 | M8: the agent's first sealed test-split run (aggregates only) | test | S | none | ✅ |
 | T-077 | M8: Part 2 model comparison on dev (gpt-5.5 vs Sonnet 5.5 vs Opus 5.5) | test | M | none | ✅ |
 | T-078 | Anthropic `chat()` for the agent loop (D-114, arch §17.10) | build | M | required | ✅ |
-| T-079 | Replace the 2 read sealed judgment questions (D-115) | test | S | required | 👀 |
+| T-079 | Replace the 2 read sealed judgment questions (D-115) | test | S | required | ✅ |
 
 ### T-070 · agent-v2: median minutes over solved problems only
 **Milestone:** M8 · **Size:** M · **Owner:** build · **Test assets:** required · **Depends on:** T-069 ✅ · **Traces to:** D-097; arch §17.5 ("Solve time is a fact, not a verdict"); T-069's finding (1).
@@ -1920,7 +1920,7 @@ stay one line in the milestone table until T-070 closes.
 
 ### T-079 · Replace the 2 read sealed judgment questions
 **Milestone:** M8 follow-up · **Size:** S · **Owner:** test · **Traces to:** D-115; rule 2.
-**Log:** 2026-12-12: the human allowed reading the M8 test split's findings misses; re-run of the 2 sealed judgment questions × 3 with outputs kept ($0.66, `evals/results/agent/unsealed_test_judgment_rerun_t079.json`): all misses are bundled optional details (one question 0/3, the other 3/3) → fine, per the human. Builder: `MOVED_TO_DEV` (appended to dev as dev-015 / dev-016, D-111 wording), `NEW_TEST` (2 new sealed questions, one gaps, one verdict; drawn outside the seeded draw); dev-v8 (16 cases, 24 findings), test-v4 (6 cases; the 4 factual unchanged). Tests updated: T-061 versions, T-062 split 5/3 dev, 1/1 test, 16 / 6; T-063 counts; T-074 originals include the moved findings, test changes only by T-079. Suite 1323 passed. **👀** awaiting the human's confirmation of the new findings wording (rule 11).
+**Log:** 2026-12-12: the human allowed reading the M8 test split's findings misses; re-run of the 2 sealed judgment questions × 3 with outputs kept ($0.66, `evals/results/agent/unsealed_test_judgment_rerun_t079.json`): all misses are bundled optional details (one question 0/3, the other 3/3) → fine, per the human. Builder: `MOVED_TO_DEV` (appended to dev as dev-015 / dev-016, D-111 wording), `NEW_TEST` (2 new sealed questions, one gaps, one verdict; drawn outside the seeded draw); dev-v8 (16 cases, 24 findings), test-v4 (6 cases; the 4 factual unchanged). Tests updated: T-061 versions, T-062 split 5/3 dev, 1/1 test, 16 / 6; T-063 counts; T-074 originals include the moved findings, test changes only by T-079. Suite 1323 passed. **👀** awaiting the human's confirmation of the new findings wording (rule 11). 2026-12-12: **human confirmed** the new sealed findings wording ("update the test sealed tests to match the new expected findings"). `/test run`: suite green (1323). **✅**
 
 
 ## Eval baselines (dev)
