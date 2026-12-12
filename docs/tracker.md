@@ -1791,7 +1791,7 @@ stay one line in the milestone table until T-070 closes.
 | T-073 | Prose writer: the agent sends claims only; a separate call writes the prose (agent-v5 + agent_prose-v1) | build | M | required | ✅ | D-108; arch §17.9 |
 | T-074 | Code checks the claims (D-109); findings, worded as the conclusion only, check the prose (D-111) | test | M | required | ✅ |
 | T-075 | Prose writer v2: no re-ranking or false comparisons | build | M | required | ✅ |
-| T-076 | M8: the agent's first sealed test-split run (aggregates only) | test | S | none | 🔄 |
+| T-076 | M8: the agent's first sealed test-split run (aggregates only) | test | S | none | ✅ |
 | T-077 | M8: Part 2 model comparison on dev (gpt-5.5 vs Sonnet 5.5 vs Opus 5.5) | test | M | none | ⬜ |
 
 ### T-070 · agent-v2: median minutes over solved problems only
@@ -1898,6 +1898,7 @@ stay one line in the milestone table until T-070 closes.
 **Why:** every agent change since T-069 was tuned on the 14 dev questions; only the sealed split shows whether the scores hold. The human approved M8, 2026-12-12 ("ok do m8"); `evals/test_approvals.json` lists M8.
 **Done when:** a 3-repeat run of the pinned config (agent-v5 + agent_prose-v2, openai:gpt-5.5, test-v3, fixture-v1, claims v3, judge v2) is recorded in the Test-split log as **aggregates only**, beside the dev baseline; no test case, question or output is printed or described anywhere.
 **Known limit, set before the run:** D-109 / D-111 changed dev only; the test split's 2 judgment questions keep pre-D-111 findings (possibly with optional details bundled, the kind that failed correct dev answers). A dev–test gap in findings may be wording, not overfitting; it can't be checked without reading sealed cases (rule 2).
+**Log:** 2026-12-12 `/test run milestone M8` (the human approved): run 20261212T024354Z-e1acb696, aggregates in the Test-split log: every code-checked metric and prose / themes 1.00 on test (dev 0.93 – 1.00): no sign of overfitting on the facts. Findings 0.67 vs dev 1.00: inside the known limit above, not separable without unsealing. **✅** (test-owned; the human's approval of the run is the confirmation). Follow-up for the human: unseal the 2 judgment questions' findings (they move to dev, rule 2, and get replaced) or accept the limit.
 
 ### T-077 · M8: Part 2 model comparison on dev
 **Milestone:** M8 · **Size:** M · **Owner:** test · **Traces to:** eval plan (model comparison); M7's Part 1 comparison.
@@ -1978,6 +1979,10 @@ Run only via `/test milestone`. Aggregates only.
 | Date | Milestone | Metric | Dev | Test | Gap |
 |---|---|---|---|---|---|
 | 2026-11-15 | M7 | algorithm overlap @ model openai:gpt-5.5, condenser c1, 3 repeats | 0.95 (algorithm-v2, dev-v2) | **0.98** (test-v2; real 1.00 n=2, synthetic 0.98 n=14); consistency 0.81 vs dev 1.00 | +0.03 |
+| 2026-12-12 | M8 | agent @ agent-v5 + agent_prose-v2, openai:gpt-5.5, fixture-v1, claims v3, judge agent-answer-judge-v2, 3 repeats (run 20261212T024354Z-e1acb696, $1.84): claims precision / recall / counts / order / verdicts | 0.96 / 0.93 / 1.00 / 1.00 / 0.95 (dev-v7) | **1.00 / 1.00 / 1.00 / 1.00 / 1.00** (test-v3, n=18 / 18 / 15 / 3 / 12) | ≥ 0 |
+| 2026-12-12 | M8 | agent, same run: lookback / trajectory / grounding / themes / citations / prose | 1.00 / 1.00 / 0.97 / 1.00 / 1.00 / 0.98 | **1.00** each (n=18; themes, citations n=6) | ≥ 0 |
+| 2026-12-12 | M8 | agent, same run: **findings** | 1.00 (dev-v7, D-111 wording) | **0.67** (n=6: 2 judgment questions × 3) | **−0.33**: test findings keep pre-D-111 wording (sealed, not trimmed); can't tell wording from a real miss without reading the cases (rule 2) |
+| 2026-12-12 | M8 | agent, same run: consistency (identical claims across repeats); steps; latency | 0.50; median 2; 12.2 s | 0.17; median 2, max 4; 10.6 s; 18/18 answered | — |
 | 2026-11-15 | M7 | failure type, all @ model openai:gpt-5.5, condenser c1, 3 repeats | 0.95 (failure-v1, dev-v3; rule 1.00 n=10, LLM 0.89 n=9) | **0.79** (test-v2; rule 1.00 n=8, **LLM 0.58 n=8**) | **−0.16** (LLM-decided −0.31), outside the ±0.00 band |
 | 2026-11-15 | M7 | failure explanation checklist @ model openai:gpt-5.5, condenser c1, 3 repeats | 0.96 (failure-explanation-judge-v2, calibrated) | **0.98** (consistent 0.97, no invented cause 1.00; n=33) | +0.02 |
 | 2026-11-15 | M7 | timeline checklist @ model openai:gpt-5.5, condenser c1, 3 repeats | 0.98 ±0.03 (timeline-v3, dev-v4, timeline-judge-v1, calibrated) | **0.97** (first approach 0.92, no invented correction 0.88 n=33, ≤ 5 sentences 1.00, others ≥ 0.98) | −0.01, inside the band |
@@ -2098,3 +2103,4 @@ Every item has a trigger: the condition that would make it worth doing.
 | 2026-12-12 | T-075 | — | — | agent_prose v2 (writer replay on fixed claims): prose 0.98 → 1.00, no false comparisons (hand-read), dev-001 3/3. **✅**. $1.95. |
 | 2026-12-12 | — | — | — | Pinned baseline (agent-v5 + agent_prose-v2, dev-v7): findings 1.00, themes 1.00, prose 0.98, precision 0.96, recall 0.93, verdicts 0.95, trajectory 1.00, grounding 0.97; $4.81. Three new one-repeat misses, all caught by the eval, Deferred with triggers. |
 | 2026-12-12 | — | — | T-076, T-077 | `/pm plan` M8 (the human: "ok do m8"): T-076 sealed test-split run (M8 approved in `evals/test_approvals.json`), T-077 Part 2 model comparison. |
+| 2026-12-12 | T-076 | — | — | First agent test-split run: code-checked metrics, prose, themes 1.00 on test; findings 0.67 (pre-D-111 wording on test). $1.84. **✅** |
