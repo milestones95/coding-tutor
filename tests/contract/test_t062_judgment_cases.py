@@ -28,7 +28,8 @@ PATTERNS = {"dp_struggle", "two_pointers_strength", "binary_search_timed_pass", 
 GAP_COLUMNS = ["label", "wrong_approach", "implementation_bug", "too_slow", "did_not_finish", "over_time"]  # D-088
 VERDICT_COLUMNS = {"topic_set": ["label", "verdict"],
                    "topic_counts": ["label", "verdict", "problems", "solved", "passed_in_time"]}
-JUDGMENT_SPLIT = {"dev": Counter({"gaps": 4, "verdict": 2}), "test": Counter({"gaps": 1, "verdict": 1})}
+# T-079 (D-115): the 2 read sealed questions moved to dev (one per group), 2 new ones sealed (one per group)
+JUDGMENT_SPLIT = {"dev": Counter({"gaps": 5, "verdict": 3}), "test": Counter({"gaps": 1, "verdict": 1})}
 
 
 def _cases(split: str) -> list[dict]:
@@ -56,7 +57,7 @@ def test_the_judgment_split_is_6_dev_2_test_by_group():
         groups = Counter("gaps" if c["expected"]["check"] == "gaps" else "verdict" for c in _judgment(split))
         assert groups == JUDGMENT_SPLIT[split], split
     # with T-061's factual cases, the human's 14 / 6 overall
-    assert (len(_cases("dev")), len(_cases("test"))) == (14, 6)
+    assert (len(_cases("dev")), len(_cases("test"))) == (16, 6)   # T-079: 14 + 2 moved from test
 
 
 def test_every_judgment_case_has_findings_and_each_resolves_in_its_own_split():

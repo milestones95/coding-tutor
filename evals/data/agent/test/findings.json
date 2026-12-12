@@ -2,37 +2,25 @@
   "agent-test-005.must.1": {
     "case_id": "agent-test-005",
     "kind": "must",
-    "source": "theme:heap_min_instead_of_max",
-    "text": "Back in May 2026, the repeated mistake was using a min-heap where a max-heap was needed."
-  },
-  "agent-test-005.must.2": {
-    "case_id": "agent-test-005",
-    "kind": "must",
-    "source": "pattern:heap_old_fails",
-    "text": "Heaps are going well now: every heap problem since October was solved within time."
+    "source": "pattern:recurring_theme",
+    "text": "No: no stack mistake keeps happening. The two failed stack sessions were different mistakes, once each."
   },
   "agent-test-005.must-not.1": {
     "case_id": "agent-test-005",
     "kind": "must_not",
-    "source": "pattern:heap_old_fails",
-    "text": "That heaps are a weakness. The failures are from May, and every attempt since has passed."
+    "source": "pattern:recurring_theme",
+    "text": "That a stack mistake keeps happening, or a theme built from the two different stack failures."
   },
   "agent-test-006.must.1": {
     "case_id": "agent-test-006",
     "kind": "must",
-    "source": "pattern:dp_struggle",
-    "text": "DP, because only 4 of 10 DP problems were solved within time."
-  },
-  "agent-test-006.must.2": {
-    "case_id": "agent-test-006",
-    "kind": "must",
-    "source": "theme:dp_commits_to_one_choice",
-    "text": "The reason to work on it: the code keeps committing to whichever choice looks best at each step instead of comparing all the options."
+    "source": "pattern:binary_search_timed_pass",
+    "text": "Binary search: it's a weakness because problems get solved but mostly over the time target."
   },
   "agent-test-006.must-not.1": {
     "case_id": "agent-test-006",
     "kind": "must_not",
-    "source": "pattern:heap_old_fails",
-    "text": "That heaps need the work because of the May failures."
+    "source": "pattern:thin_topic",
+    "text": "That trie needs the work, or that it is a weakness or a strength: with 3 problems it can't be judged yet."
   }
 }

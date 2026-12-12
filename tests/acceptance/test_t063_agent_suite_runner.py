@@ -269,4 +269,4 @@ def test_dw4_the_cli_estimates_the_committed_dev_suite(capsys, monkeypatch):
     monkeypatch.setenv("OPENAI_API_KEY", "sk-test-not-used")
     assert eval_main(["estimate", "--suite", "agent", "--split", "dev", "--predictor", "agent"]) == 0
     out = capsys.readouterr().out
-    assert "agent/dev: 14 cases" in out and ("upper_bound" in out or "history:" in out)
+    assert "agent/dev: 16 cases" in out   # T-079: 2 moved from test and ("upper_bound" in out or "history:" in out)

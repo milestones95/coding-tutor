@@ -43,7 +43,10 @@ SEED = 20261121
 #   check covers are removed (CODE_COVERED names each check). No finding text added or changed; test unchanged.
 # dev-v7 (2026-12-12, T-074 attempt 2, D-111): findings restored, four trimmed to the conclusion (REWORDED), one
 #   left out (CODE_COVERED); dev-011's required topic reference dropped. Test unchanged.
-VERSIONS = {"dev": "dev-v7", "test": "test-v3"}
+# dev-v8 / test-v4 (2026-12-12, T-079, D-115): the human authorised reading the 2 sealed judgment questions' failures
+#   (both bundled-detail findings); per rule 2 they move to dev (appended, D-111 wording) and 2 new questions are
+#   sealed in their place (NEW_TEST). No other case moves: the seeded draw runs on the original pool.
+VERSIONS = {"dev": "dev-v8", "test": "test-v4"}
 # Questions already run and read during development can never be sealed (rule 2). "weakest-three" is the
 # M5 checkpoint question (D-090): the agent answered it at T-060 and the human read the trajectory.
 DEV_ONLY = {"weakest-three"}
@@ -197,6 +200,7 @@ P_BS = "pattern:binary_search_timed_pass"
 P_HEAP = "pattern:heap_old_fails"
 P_GRAPHS = "pattern:graphs_not_seen"
 P_THIN = "pattern:thin_topic"
+P_RECURRING = "pattern:recurring_theme"     # §17.8: a theme needs >= 2 sessions with the same mistake
 
 DP_MISTAKE = ("at each step, the code commits to whichever choice looks best right then, instead of comparing "
               "all the options")
@@ -263,6 +267,20 @@ JUDGMENT = [
                  "79 days ago. Mentioning the older 2-of-4 record as old history is fine.")],
      [(P_GRAPHS, "That graphs are currently a strength or a weakness, based on those old attempts.")],
      ["not_seen", "no_problems"]),
+    # T-079 (D-115): sealed replacements, added after the seeded draw (NEW_TEST); findings worded as the
+    # conclusion only (D-111).
+    ("stack-same-mistake", "Do I keep making the same mistake on stack problems?", "gaps", 60,
+     gaps("label = 'stack'"),
+     [(P_RECURRING, "No: no stack mistake keeps happening. The two failed stack sessions were different mistakes, "
+                    "once each.")],
+     [(P_RECURRING, "That a stack mistake keeps happening, or a theme built from the two different stack failures.")],
+     ["nothing_recurs", "one_offs"]),
+    ("bs-or-trie", "Should I spend next week on binary search or trie?", "topic_counts", 60,
+     topic_counts("label IN ('binary_search', 'trie')"),
+     [(P_BS, "Binary search: it's a weakness because problems get solved but mostly over the time target.")],
+     [(P_THIN, "That trie needs the work, or that it is a weakness or a strength: with 3 problems it can't be "
+               "judged yet.")],
+     ["recommendation", "timed_pass", "min_problems"]),
 ]
 JUDGMENT_TEST_PER_GROUP = {"gaps": 1, "verdict": 1}   # 6 dev / 2 test, 14 / 6 overall (D-093)
 
@@ -276,10 +294,14 @@ TOPICS_REFERENCE = {
 # D-111 (T-074 attempt 2): findings check what the prose tells the person; code checks the claims. A finding is
 # left out only when the question doesn't ask for it; a finding with an optional detail is trimmed to its
 # conclusion (the human approved each wording, 2026-12-12). Dev questions only (the test split is sealed, rule 2).
+MOVED_TO_DEV = ("heap-all-time", "dp-or-heaps")   # T-079: read by the human's leave; appended to dev in this order
+NEW_TEST = {"stack-same-mistake", "bs-or-trie"}   # T-079: sealed straight away, never drawn
 CODE_COVERED = {
     # "Why does it take so long?" is answered by the theme (must.1); the verdict isn't asked. A claimed verdict is
     # still checked by claims.precision.
     "binary-search-slow": {("must", 2): "not asked; a claimed verdict is checked by claims.precision"},
+    # T-079: an all-time *mistakes* question; how heaps are going now isn't asked (its failures in the sealed run)
+    "heap-all-time": {("must", 2): "not asked: the question is about mistakes, not how heaps go now"},
 }
 REWORDED = {   # (key, kind, number) -> the conclusion only
     ("graphs-ready", "must", 1): "There's nothing recent to judge: no graph problems in the last 60 days. Mentioning "
@@ -287,6 +309,7 @@ REWORDED = {   # (key, kind, number) -> the conclusion only
     ("not-interview-ready", "must", 1): "DP is a weakness.",
     ("not-interview-ready", "must", 3): "Trie can't be judged yet: only 3 problems, too few to judge.",
     ("heap-lately", "must", 1): "No: there are no recent heap mistakes, and heaps are a strength right now.",
+    ("heap-all-time", "must", 1): "The repeated mistake was using a min-heap where a max-heap was needed.",
 }
 
 
@@ -397,7 +420,11 @@ def judgment_case(item: dict, split_name: str, n: int) -> tuple[dict, dict]:
 def build_files() -> dict[str, str]:
     """published path → file text. Factual cases first (T-061), then judgment (T-062), numbered on."""
     facts, judg = pool(), judgment_pool()
-    where, jwhere = splits(facts, judg)
+    where, jwhere = splits(facts, [i for i in judg if i["key"] not in NEW_TEST])   # the original draw, unchanged
+    jwhere.update({k: "dev" for k in MOVED_TO_DEV})
+    jwhere.update({k: "test" for k in NEW_TEST})
+    order = {k: n for n, k in enumerate(MOVED_TO_DEV, 1)}     # moved cases go after dev's own (ids stay)
+    judg = sorted(judg, key=lambda i: order.get(i["key"], 0))
     stray = sorted(k for k in set(CODE_COVERED) | set(TOPICS_REFERENCE) | {r[0] for r in REWORDED}
                    if jwhere.get(k) != "dev")
     if stray:

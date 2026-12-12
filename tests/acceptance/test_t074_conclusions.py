@@ -45,7 +45,7 @@ def topic(label, problems, solved, in_time, verdict):
 def test_dw1_dev_012_carries_a_topics_reference_computed_from_the_fixture():
     heap = DEV[HEAP_LATELY]["expected"]["topics_reference"]["reference_result"]
     assert heap["rows"] == [["heap", "strength", 6, 6, 6]]
-    assert DEV[HEAP_LATELY]["dataset_version"] == "dev-v7"
+    assert DEV[HEAP_LATELY]["dataset_version"] in ("dev-v7", "dev-v8")   # dev-v8: T-079 moved 2 cases in
     assert "topics_reference" not in DEV[BS_SLOW]["expected"], "D-111: dev-011's verdict isn't asked"
 
 
@@ -92,6 +92,7 @@ def test_dw1_trie_called_a_strength_fails_dev_013_by_code():
 
 # ================================================================== Done when 2: the findings (D-111)
 
+MOVED_REWORDED = "The repeated mistake was using a min-heap where a max-heap was needed."   # T-079, D-115
 APPROVED = {   # the human approved these, 2026-12-12 (D-111)
     "agent-dev-013.must.1": "DP is a weakness.",
     "agent-dev-013.must.3": "Trie can't be judged yet: only 3 problems, too few to judge.",
@@ -109,17 +110,27 @@ def test_dw2_the_trimmed_findings_have_the_approved_wording():
 def test_dw2_every_other_finding_is_word_for_word_the_original():
     import subprocess
 
-    old = json.loads(subprocess.run(["git", "show", "69df944:evals/data/agent/dev/findings.json"], cwd=REPO,
-                                    capture_output=True, text=True, check=True).stdout)
-    old_texts = {f["text"] for f in old.values()}
-    others = [k for k, f in FINDINGS.items() if k not in APPROVED and f["text"] not in old_texts]
+    def at(rev, rel):
+        return json.loads(subprocess.run(["git", "show", f"{rev}:{rel}"], cwd=REPO, capture_output=True, text=True,
+                                         check=True).stdout)
+
+    # the originals: dev's findings and the 2 sealed judgment questions T-079 moved to dev (same text, new ids)
+    old_texts = {f["text"] for f in at("69df944", "evals/data/agent/dev/findings.json").values()} \
+        | {f["text"] for f in at("69df944", "evals/data/agent/test/findings.json").values()}
+    approved = set(APPROVED.values()) | {MOVED_REWORDED}
+    others = [k for k, f in FINDINGS.items() if f["text"] not in approved and f["text"] not in old_texts]
     assert not others, f"findings with new text the human didn't approve: {others}"
-    assert len(FINDINGS) == len(old) - 1, "D-111 leaves out exactly one finding (dev-011 must.2)"
+    assert len(FINDINGS) == 24, "D-111 leaves out dev-011 must.2; T-079 adds the 2 moved cases minus heap-all-time must.2"
 
 
-def test_dw2_the_test_split_is_untouched():
+def test_dw2_the_test_split_changed_only_by_t079():
+    """T-079 (D-115): the 2 read judgment questions left test; 2 new ones were sealed. Factual test cases unchanged."""
     import subprocess
 
-    for rel in ("evals/data/agent/test/cases.jsonl", "evals/data/agent/test/findings.json"):
-        old = subprocess.run(["git", "show", f"69df944:{rel}"], cwd=REPO, capture_output=True, check=True).stdout
-        assert (REPO / rel).read_bytes() == old, f"{rel} changed (rule 2)"
+    old = [json.loads(x) for x in subprocess.run(["git", "show", "69df944:evals/data/agent/test/cases.jsonl"], cwd=REPO,
+                                                  capture_output=True, text=True, check=True).stdout.splitlines()]
+    new = [json.loads(x) for x in (REPO / "evals/data/agent/test/cases.jsonl").read_text().splitlines()]
+    strip = lambda c: {**c, "dataset_version": None}  # noqa: E731
+    assert [strip(c) for c in old if c["expected"]["kind"] == "factual"] == \
+        [strip(c) for c in new if c["expected"]["kind"] == "factual"]
+    assert len(new) == len(old) == 6

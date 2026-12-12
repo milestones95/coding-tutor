@@ -1794,6 +1794,7 @@ stay one line in the milestone table until T-070 closes.
 | T-076 | M8: the agent's first sealed test-split run (aggregates only) | test | S | none | ✅ |
 | T-077 | M8: Part 2 model comparison on dev (gpt-5.5 vs Sonnet 5.5 vs Opus 5.5) | test | M | none | ✅ |
 | T-078 | Anthropic `chat()` for the agent loop (D-114, arch §17.10) | build | M | required | ✅ |
+| T-079 | Replace the 2 read sealed judgment questions (D-115) | test | S | required | 👀 |
 
 ### T-070 · agent-v2: median minutes over solved problems only
 **Milestone:** M8 · **Size:** M · **Owner:** build · **Test assets:** required · **Depends on:** T-069 ✅ · **Traces to:** D-097; arch §17.5 ("Solve time is a fact, not a verdict"); T-069's finding (1).
@@ -1915,6 +1916,11 @@ stay one line in the milestone table until T-070 closes.
 **Log:** 2026-12-12 `/test write`: `tests/_fake_anthropic.py` gains `contents` (scripted tool-loop replies) and `thinking` / `tool_use` / `text_block` helpers; `tests/contract/test_t078_anthropic_chat.py` (9: request shape incl. no thinking / effort / sampling / fallbacks; tool_use → calls + raw blocks; blocks sent back unchanged, tool results grouped with `is_error`; another provider's content not sent raw; refusal not retried; 429 retried; key never logged; scripted agent run on claude-sonnet-5-5 answers, same tools every step, writer on the same model). T-059 corrected (D-114): both tools on every step; a `run_sql` on the last step refused (`last_step`) → step_cap. 10 fail for the right reason (no `provider_content`, no Anthropic `chat()`, loop unchanged).
 2026-12-12 `/build`: `provider_content` on `Message` / `AdapterChatResponse` / `ChatResult` (client passes it through; loop copies it into assistant messages, text-only and tool replies); loop offers both tools every step, refuses `run_sql` on the last step (`last_step`); `AnthropicAdapter.chat()` per §17.10 (`_chat_turns`, strict closed tools, auto + no parallel calls, raw blocks out as `provider_content`, `_create` error mapping). Unit: `test_chat_internals.py` (the old "not supported" test replaced by 2 turn-translation tests). Suite 1323 passed; ruff, mypy clean. Live smoke (`tutor ask --model anthropic:claude-sonnet-5-5 --db fixture`, run 20261212T140946Z-0b8fa479): answered in 2 steps, $0.044, the real API accepted the strict tools and the returned thinking blocks.
 2026-12-12 `/test run` **✅**: builder's diff touches no judging file; T-078's 9 contract tests and T-059's corrected last-step tests pass; Done when 1–4 met (4 also live). T-077 unblocked.
+
+
+### T-079 · Replace the 2 read sealed judgment questions
+**Milestone:** M8 follow-up · **Size:** S · **Owner:** test · **Traces to:** D-115; rule 2.
+**Log:** 2026-12-12: the human allowed reading the M8 test split's findings misses; re-run of the 2 sealed judgment questions × 3 with outputs kept ($0.66, `evals/results/agent/unsealed_test_judgment_rerun_t079.json`): all misses are bundled optional details (one question 0/3, the other 3/3) → fine, per the human. Builder: `MOVED_TO_DEV` (appended to dev as dev-015 / dev-016, D-111 wording), `NEW_TEST` (2 new sealed questions, one gaps, one verdict; drawn outside the seeded draw); dev-v8 (16 cases, 24 findings), test-v4 (6 cases; the 4 factual unchanged). Tests updated: T-061 versions, T-062 split 5/3 dev, 1/1 test, 16 / 6; T-063 counts; T-074 originals include the moved findings, test changes only by T-079. Suite 1323 passed. **👀** awaiting the human's confirmation of the new findings wording (rule 11).
 
 
 ## Eval baselines (dev)
@@ -2136,6 +2142,7 @@ Every item has a trigger: the condition that would make it worth doing.
 | 2026-12-12 | — | — | T-076, T-077 | `/pm plan` M8 (the human: "ok do m8"): T-076 sealed test-split run (M8 approved in `evals/test_approvals.json`), T-077 Part 2 model comparison. |
 | 2026-12-12 | T-076 | — | — | First agent test-split run: code-checked metrics, prose, themes 1.00 on test; findings 0.67 (pre-D-111 wording on test). $1.84. **✅** |
 | 2026-12-12 | T-077 | — | — | **Blocked**: Anthropic `chat()` was never built (deferred at T-055); building it needs an architecture call on carrying thinking blocks across tool turns. $0. |
+| 2026-12-12 | T-079 | — | — | Read the M8 test findings misses (human's leave): bundled optional details → fine. The 2 read questions → dev (dev-v8); 2 new sealed (test-v4). 👀 wording awaits the human. $0.66. |
 | 2026-12-12 | — | — | T-078 | `/pm idea` Anthropic `chat()` (the human: "Build it"): **Add**, unblocks T-077. `/architect` D-114, §17.10. |
 | 2026-12-12 | T-078 | — | — | Anthropic `chat()` built (D-114); live smoke on Sonnet 5.5 answered. **✅**; T-077 unblocked. |
 | 2026-12-12 | T-077 | — | — | Part 2 model comparison: gpt-5.5 findings 1.00 / recall 0.93 / grounding 0.97; Sonnet 0.83 / 0.87 / 0.74 at −42 % cost, −30 % latency; Opus 0.78 / 0.92 / 0.76, highest cost. gpt-5.5 stays. **✅ M8 done** (T-076, T-077, T-078). $8.32. |

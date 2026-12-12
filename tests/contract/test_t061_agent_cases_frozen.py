@@ -35,7 +35,7 @@ COLUMNS = {  # D-091 (a): what the T-064 `claims` grader compares, per check
     "problem_list": [["slug", "last_seen"]],
 }
 FACTUAL_SPLIT = {"dev": 8, "test": 4}  # D-091 (b)
-VERSIONS = {"dev": "dev-v7", "test": "test-v3"}  # dev-v4: Q4, J8 (D-096); dev-v5: Q10 median (D-097); dev-v6: D-109, dev-v7: D-111 (T-074)
+VERSIONS = {"dev": "dev-v8", "test": "test-v4"}  # dev-v4: Q4, J8 (D-096); dev-v5: Q10 median (D-097); dev-v6: D-109, dev-v7: D-111 (T-074); dev-v8 / test-v4: T-079 (D-115)
 TEST_PER_CHECK = {"topic_ranking": 1, "topic_set": 1, "topic_counts": 2, "problem_list": 0}
 REQUIRED_PATTERNS = {  # T-061 Done-when 3 → the tag that marks it
     "ties at the cutoff": "ties_at_cutoff",

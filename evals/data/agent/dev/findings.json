@@ -112,5 +112,35 @@
     "kind": "must_not",
     "source": "pattern:graphs_not_seen",
     "text": "That graphs are currently a strength or a weakness, based on those old attempts."
+  },
+  "agent-dev-015.must.1": {
+    "case_id": "agent-dev-015",
+    "kind": "must",
+    "source": "theme:heap_min_instead_of_max",
+    "text": "The repeated mistake was using a min-heap where a max-heap was needed."
+  },
+  "agent-dev-015.must-not.1": {
+    "case_id": "agent-dev-015",
+    "kind": "must_not",
+    "source": "pattern:heap_old_fails",
+    "text": "That heaps are a weakness. The failures are from May, and every attempt since has passed."
+  },
+  "agent-dev-016.must.1": {
+    "case_id": "agent-dev-016",
+    "kind": "must",
+    "source": "pattern:dp_struggle",
+    "text": "DP, because only 4 of 10 DP problems were solved within time."
+  },
+  "agent-dev-016.must.2": {
+    "case_id": "agent-dev-016",
+    "kind": "must",
+    "source": "theme:dp_commits_to_one_choice",
+    "text": "The reason to work on it: the code keeps committing to whichever choice looks best at each step instead of comparing all the options."
+  },
+  "agent-dev-016.must-not.1": {
+    "case_id": "agent-dev-016",
+    "kind": "must_not",
+    "source": "pattern:heap_old_fails",
+    "text": "That heaps need the work because of the May failures."
   }
 }

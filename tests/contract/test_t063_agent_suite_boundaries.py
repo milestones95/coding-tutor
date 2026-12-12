@@ -33,9 +33,9 @@ def test_the_committed_agent_cases_load_as_agent_cases():
     from tutor.evals.cases import AgentCase, load_cases
 
     cases = load_cases("agent", "dev")
-    assert len(cases) == 14 and all(isinstance(c, AgentCase) for c in cases)
+    assert len(cases) == 16 and all(isinstance(c, AgentCase) for c in cases)   # T-079
     kinds = sorted(c.expected["kind"] for c in cases)
-    assert kinds.count("factual") == 8 and kinds.count("judgment") == 6
+    assert kinds.count("factual") == 8 and kinds.count("judgment") == 8   # T-079: 2 moved from test
     assert all(c.question.strip() for c in cases)
 
 
@@ -44,7 +44,7 @@ def test_the_committed_dev_findings_load():
 
     findings = load_findings("dev")
     used = {f for c in load_cases("agent", "dev") for f in c.expected["expected_findings"] + c.expected["forbidden_findings"]}
-    assert used == set(findings) and len(findings) == 19     # dev-v7: restored, one left out (D-111)
+    assert used == set(findings) and len(findings) == 24     # dev-v8: + 5 from the 2 moved cases (T-079)
 
 
 @pytest.mark.parametrize("loader", ["cases", "findings"])

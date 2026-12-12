@@ -1776,3 +1776,17 @@ the old loop narrowed the tools to `final_answer` on the last step. No recorded 
 model inside the same call, which would mix models in a model comparison without saying so. The default effort
 differs by model: a comparison caveat, recorded with T-077's numbers.
 **The human**, 2026-12-12: "Build it" (the Anthropic adapter for the Part 2 model comparison).
+
+## D-115 · The 2 read sealed judgment questions move to dev; 2 new ones are sealed · 2026-12-12 · human
+**Decision.** The human authorised reading why the M8 test split's findings scored 0.67 ("it's okay for you to
+look"). A re-run with outputs kept (the sealed run keeps no per-case results) showed both misses on one question,
+each the judge citing a bundled detail the question doesn't ask for (how heaps are going now; the month of the
+old mistake), while the answers named the right mistake; the other question passed 3/3. The human: "if it's
+because they have the optional statements then it's fine and let's move on", and "just generate 2 more test
+records that go into test afterwards". Per rule 2, both read questions move to dev (dev-015 heap all-time,
+dev-016 DP or heaps; appended so dev ids stay), heap-all-time with D-111 wording (its "how heaps go now" finding
+left out, its date trimmed). Two new judgment questions are sealed in their place, one per group (gaps, verdict),
+built on existing planted patterns, findings worded as the conclusion only (D-111). The seeded draw is unchanged
+for every other case. Datasets dev-v8, test-v4; M8's test-split row stays as measured on test-v3.
+**Pending the human:** confirm the 2 new sealed questions' findings and the moved case's trimmed wording (shown in
+the conversation, not written here: rule 2).
