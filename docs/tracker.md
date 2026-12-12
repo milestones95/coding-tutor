@@ -24,7 +24,7 @@ Size: S (under an hour) · M (one session) · no L — split it
 | M5 | Fixture DB + Progress Agent + `run_sql` + harness (T-053 – T-060) | ✅ 2026-11-21 (T-060) | One fixture question answered with a logged trajectory |
 | M6 | Part 2 evals: question set + reference SQL, the 7 graders of §17.7, answer-judge calibration, dev baseline (T-061 – T-069) | ✅ 2026-11-28 (T-069) | All seven graders produce a dev baseline |
 | M7 | Model comparison + test split — **Part 1 only** for now; dataset v2 first (T-038 – T-041) | ✅ 2026-11-19 (T-049) | Comparison table below |
-| M8 | Part 2 model comparison + the agent's first test-split run (M7's Part 2 half, moved out of M6 2026-11-21); agent-v2 median rule first (T-070) | ⬜ T-070 added 2026-11-28, rest not planned (after M6) | Part 2 rows in the comparison table; test-split aggregates logged |
+| M8 | Part 2 model comparison + the agent's first test-split run (M7's Part 2 half, moved out of M6 2026-11-21); agent-v2 median rule first (T-070) | ✅ 2026-12-12 (T-070 – T-078) | Part 2 rows in the comparison table; test-split aggregates logged |
 
 ---
 
@@ -1792,7 +1792,7 @@ stay one line in the milestone table until T-070 closes.
 | T-074 | Code checks the claims (D-109); findings, worded as the conclusion only, check the prose (D-111) | test | M | required | ✅ |
 | T-075 | Prose writer v2: no re-ranking or false comparisons | build | M | required | ✅ |
 | T-076 | M8: the agent's first sealed test-split run (aggregates only) | test | S | none | ✅ |
-| T-077 | M8: Part 2 model comparison on dev (gpt-5.5 vs Sonnet 5.5 vs Opus 5.5) | test | M | none | 🔄 |
+| T-077 | M8: Part 2 model comparison on dev (gpt-5.5 vs Sonnet 5.5 vs Opus 5.5) | test | M | none | ✅ |
 | T-078 | Anthropic `chat()` for the agent loop (D-114, arch §17.10) | build | M | required | ✅ |
 
 ### T-070 · agent-v2: median minutes over solved problems only
@@ -1905,6 +1905,7 @@ stay one line in the milestone table until T-070 closes.
 **Milestone:** M8 · **Size:** M · **Owner:** test · **Traces to:** eval plan (model comparison); M7's Part 1 comparison.
 **Done when:** a 3-repeat dev run per model (openai:gpt-5.5 = the baseline already recorded, anthropic:claude-sonnet-5-5, anthropic:claude-opus-5-5; the writer follows the agent's model, D-108; the judge stays openai:gpt-5.5, calibrated) is recorded in the comparison table with accuracy metrics, cost per run and latency. Estimate shown before each run.
 **Log:** 2026-12-12 runs for anthropic:claude-sonnet-5-5 and -opus-5-5 (20261212T025046Z-fe9c150d, 20261212T025047Z-0fbeb162): every case `LLMConfigError: chat() isn't supported for anthropic`; $0, no model call. The Anthropic adapter's `chat()` was left out at T-055 ("comes with the Part 2 model comparison"). Records renamed `*.failed.json` so the estimator doesn't read a $0 history. **Blocked** on building it, which needs an architecture decision first: in a tool-use conversation Anthropic requires earlier `thinking` blocks to be sent back unchanged, and the provider-neutral `Message` has no place for them.
+2026-12-12 runs after T-078: Sonnet 5.5 (20261212T141021Z-bf80bb52, $3.21 incl. judge), Opus 5.5 (20261212T142311Z-a4f4d5fc, $5.11): table in Model comparison → Part 2. gpt-5.5 stays the agent model. **✅**
 
 
 ### T-078 · Anthropic `chat()` for the agent loop
@@ -2012,6 +2013,25 @@ M7 test run (T-045): runs 20261116T015552Z-a95d2a9f, 20261116T015659Z-002ff9ab, 
 | `anthropic:claude-opus-5-5` | algorithm **1.00** ±0.00 · failure type **0.91** ±0.05 (LLM-decided 0.81) · explanation checklist **0.87** ±0.08 · timeline checklist **0.93** ±0.04 (≤ 5 sentences 0.77, code-counted; first approach 0.88). Real / synthetic: failure 0.83 / 0.95, timeline 0.95 / 0.92 | **$0.043** (0.0071, 0.0114, 0.0243) | model call median 1.5 s / 2.2 s / 4.6 s | failure type flips on one case; timeline length swings ±0.21 |
 All @ prompts algorithm-v2 / failure-v1 / timeline-v3, datasets dev-v2 / dev-v3 / dev-v4, condenser c1, judges failure-explanation-judge-v2 and timeline-judge-v1 **on gpt-5.5** (calibrated on gpt-5.5; a gpt-5.5 judge may favour gpt-5.5's wording, which T-043 can't rule out). Runs: gpt 20261114T155044Z-{93fcd60d, 19b4cf08, dc92cf79}; Sonnet 20261114T163631Z-{fbf51ca4, e768dd64, 548cf92f}; Opus 20261114T232428Z-{f93e75f7, f2513f6d, cfa7e2e0}. 3 repeats each, 2026-11-14. Latency is the model's own call, from `logs/llm_calls.jsonl` (corrected 2026-11-14: the first figures were the result record's per-case latency, which includes the gpt-5.5 judge call). Failure is 39 calls, not 57: verdict-decided cases make no call.
 
+
+### Part 2 — Progress Agent (T-077, 2026-12-12)
+
+All @ prompts agent-v5 + agent_prose-v2 (the writer runs on the agent's model, D-108), dataset dev-v7, fixture-v1, claims v3, judge agent-answer-judge-v2 **on gpt-5.5** (calibrated there), 14 questions × 3 repeats. Each model at its default effort (Opus 5.5 medium, Sonnet 5.5 high; D-114).
+
+| Model | findings | themes | prose | claims precision / recall / counts / verdicts | grounding | trajectory | Agent cost / run (per question) | Median latency | Steps (median / max) | Run |
+|---|---|---|---|---|---|---|---|---|---|---|
+| `openai:gpt-5.5` | **1.00** | 1.00 | 0.98 | 0.96 / **0.93** / 1.00 / 0.95 | **0.97** | 1.00 | $3.94 ($0.094) | 14.9 s | 2 / 5 | 20261212T014051Z-3b2b58c8 |
+| `anthropic:claude-sonnet-5-5` | 0.83 | 1.00 | 0.98 | 0.96 / 0.87 / 1.00 / 1.00 | 0.74 | 1.00 | **$2.27 ($0.054)** | **10.5 s** | 3 / 6 | 20261212T141021Z-bf80bb52 |
+| `anthropic:claude-opus-5-5` | 0.78 | 1.00 | 0.95 | 0.93 / 0.92 / 1.00 / 1.00 | 0.76 | 1.00 | $4.21 ($0.100) | 12.8 s | 3 / 5 | 20261212T142311Z-a4f4d5fc |
+
+**Read with:**
+- **Grounding** is lower for both Claude models because they fetch raw rows and compute medians and counts themselves (dev-006: 35.6, 39.1 → "37.35"), where gpt-5.5 computes them in SQL. The numbers are right (counts / medians exact 1.00 for all three); grounding flags arithmetic done outside a query, which is the riskier habit even when correct.
+- **Findings / recall**: both Claude models leave the not-practiced topics out of "what's not interview ready?" (dev-013, claims recall ~0.25, and so the "graphs not practiced" finding); Opus once doesn't say heaps are a strength (dev-012). dev-002 misses for all three (Deferred definitions overlap).
+- **Precision**: dev-007 ("which topic takes longest?"): Sonnet adds trie (too few problems to rank) in 3/3; Opus lists every topic in 3/3; gpt-5.5 once.
+- **Bias**: agent-v3 – v5 and both writer versions were tuned on gpt-5.5's answers; the Claude rows run prompts written against another model's mistakes. Small n (findings 6, themes 5 per repeat).
+
+**Verdict:** gpt-5.5 stays the agent model: the only one with findings 1.00 and the best recall and grounding. Sonnet 5.5 is the cost / latency option (−42 % agent cost, −30 % latency) at findings 0.83 and recall 0.87. Opus 5.5 is no more accurate than Sonnet here and costs the most.
+
 ---
 
 ## Deferred — not scheduled
@@ -2118,3 +2138,4 @@ Every item has a trigger: the condition that would make it worth doing.
 | 2026-12-12 | T-077 | — | — | **Blocked**: Anthropic `chat()` was never built (deferred at T-055); building it needs an architecture call on carrying thinking blocks across tool turns. $0. |
 | 2026-12-12 | — | — | T-078 | `/pm idea` Anthropic `chat()` (the human: "Build it"): **Add**, unblocks T-077. `/architect` D-114, §17.10. |
 | 2026-12-12 | T-078 | — | — | Anthropic `chat()` built (D-114); live smoke on Sonnet 5.5 answered. **✅**; T-077 unblocked. |
+| 2026-12-12 | T-077 | — | — | Part 2 model comparison: gpt-5.5 findings 1.00 / recall 0.93 / grounding 0.97; Sonnet 0.83 / 0.87 / 0.74 at −42 % cost, −30 % latency; Opus 0.78 / 0.92 / 0.76, highest cost. gpt-5.5 stays. **✅ M8 done** (T-076, T-077, T-078). $8.32. |
