@@ -1887,6 +1887,7 @@ stay one line in the milestone table until T-070 closes.
 **Not included:** the grounding limit (D-113); agent prompt changes; a full agent run (only if the replay passes, for the record).
 **Attempts** (hypothesis → change → result → next):
 - 2026-12-12 `/test write`: `tests/acceptance/test_t075_prose_v2.py` (4: v2 in the manifest, v1 at its sha; v2 keeps every v1 line and adds order / comparison rules; names no topic, problem or case; pinned). All 4 fail for the right reason (no v2). Correction: T-073's pin check follows the pin (agent_prose ≥ v1).
+- 2026-12-12 `/build`: `prompts/agent_prose/v2.md` = v1 + two rules (keep the claims' ranked order, don't re-rank or drop to match the question's number, name every tie; compare like with like and only when true of the cited numbers, else give the numbers without the comparison); manifest; pinned. Suite 1313 passed; ruff, prompts check clean.
 
 
 ## Eval baselines (dev)

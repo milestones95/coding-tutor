@@ -37,7 +37,7 @@ algorithm = "v2"
 failure = "v2"                               # T-047 (D-079, D-081)
 timeline = "v3"
 agent = "v5"                                 # T-073 (D-108: the agent sends claims only)
-agent_prose = "v1"                           # T-073 (D-108: the prose writer, §17.9)
+agent_prose = "v2"                           # T-075 (rankings and comparisons as the claims hold them)
 
 [agent]
 max_steps = 10
