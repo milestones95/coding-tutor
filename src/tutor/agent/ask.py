@@ -38,7 +38,7 @@ def ask(question: str, *, db: Literal["fixture", "analysis"] = "analysis", model
             settings = settings.model_copy(update={"agent": agent})
         db_path = settings.paths.fixture_db if db == "fixture" else settings.paths.analysis_db
         if not db_path.exists():   # sqlite's own "unable to open database file" doesn't say which or why
-            hint = "run `tutor analyze` first" if db == "analysis" else "build the fixture first"
+            hint = "run `tutor migrate`, then `tutor analyze --llm`" if db == "analysis" else "build the fixture first"
             raise AskSetupError(f"the {db} database {db_path} doesn't exist: {hint}")
         ref = ModelRef.parse(model) if model else None
         result = run_agent(question, db_path=db_path, run_id=run_id, question_id=question_id,
