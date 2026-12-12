@@ -1739,3 +1739,13 @@ a tag, then re-running the T-061 / 062 / 074 tests.
 **Pending the human.** cal-aa-13's findings grade: the human graded it false against the old wording; under the
 trimmed wording it may pass. Kept at the human's original grade until re-graded (if stale, it only makes the
 judge's calibration harder). T-062's "a finding is ≥ 5 words" guard is now ≥ 4: "DP is a weakness." was approved.
+
+## D-112 · The planted-error test is how a change to the eval is accepted · 2026-12-12 · tester (T-074)
+**Decision.** A change to what the agent eval checks (findings, graders, references) is accepted only if a
+planted-error test, run 3 times, shows it catches every planted error the previous eval caught and fails no
+unchanged correct answer. The errors and the pass condition are fixed before the run. The script and results are
+kept: `evals/results/agent/planted_errors_t074.py` and `planted_errors_t074_*.json`.
+**Why.** T-074 attempt 1 raised findings 0.67 → 1.00 without the agent changing; the human: "it sounds like you
+adjusted it to make it pass." A score can't show whether an eval became more accurate or more lenient; a set of
+known-wrong and known-right answers can. It rejected attempt 1 (2 errors missed) and accepted attempt 2 (9/9
+caught in 3/3 runs; no correct answer failed).
