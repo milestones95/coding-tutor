@@ -135,8 +135,9 @@ def test_dw4_both_prompts_are_in_the_manifest_and_pinned():
     assert manifest["agent/v4.md"] == V4_SHA256, "agent/v4.md must stay as committed"
     assert not check_manifest()
     pins = load_settings().prompts
-    assert (pins["agent"], pins["agent_prose"]) == ("v5", "v1")
-    writer = load_prompt("agent_prose", "v1")
+    # T-075 corrected: later writer versions build on v1, so the pin is v1 or later
+    assert pins["agent"] == "v5" and pins["agent_prose"] >= "v1"
+    writer = load_prompt("agent_prose", pins["agent_prose"])
     assert sorted(writer.variables) == ["claims", "question"]
 
 

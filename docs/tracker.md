@@ -1886,6 +1886,7 @@ stay one line in the milestone table until T-070 closes.
 **Success, set before any run:** on the replay, (a) no v2 prose failure is a ranking or comparison error (judge reasons read, every prose failure classified); (b) v2's prose ≥ v1's on the same claims, and findings / themes no lower; (c) dev-001 passes prose in 3 / 3 under v2.
 **Not included:** the grounding limit (D-113); agent prompt changes; a full agent run (only if the replay passes, for the record).
 **Attempts** (hypothesis → change → result → next):
+- 2026-12-12 `/test write`: `tests/acceptance/test_t075_prose_v2.py` (4: v2 in the manifest, v1 at its sha; v2 keeps every v1 line and adds order / comparison rules; names no topic, problem or case; pinned). All 4 fail for the right reason (no v2). Correction: T-073's pin check follows the pin (agent_prose ≥ v1).
 
 
 ## Eval baselines (dev)
