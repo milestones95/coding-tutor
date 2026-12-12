@@ -1704,3 +1704,20 @@ claims metric unchanged (the agent's claims work is the same); cost +≈ $0.01�
 **Not changed:** the claims models' fields, `run_sql`, the graders, the judge (its prose rule already asks
 "supported by the claims", the writer's whole job; D-103 (b), cited-session detail, simply goes unused) and its
 calibration, the datasets and the fixture.
+
+### 17.10 Anthropic `chat()` (2026-12-12, D-114)
+
+- **Provider content.** `Message.provider_content`, `AdapterChatResponse.provider_content`, `ChatResult.provider_content`:
+  `{"provider": "anthropic", "blocks": [<raw content blocks of the reply>]}` or `None`. The loop copies it into the
+  assistant message it appends (tool-call and text-only replies alike). An adapter sends `blocks` back verbatim when
+  `provider` is its own, and builds the turn from `content` / `tool_calls` otherwise.
+- **Request.** `system` from the system messages; `tools` = each `ToolSpec` as `{name, description, input_schema:
+  closed_schema(parameters), strict: true}`; `tool_choice = {"type": "auto", "disable_parallel_tool_use": true}`
+  (`"none"` → `{"type": "none"}`); `max_tokens` 16000; no `thinking`, `effort`, sampling or `fallbacks`.
+- **Turns.** user → text; assistant → its `blocks` (or text + `tool_use` blocks built from `tool_calls`); consecutive
+  tool messages → one user turn of `tool_result` blocks (`tool_use_id`, `content`, `is_error`).
+- **Reply.** `text` = the text blocks joined (thinking excluded); `tool_calls` from `tool_use` blocks (`input` →
+  JSON arguments); tokens from `usage`; `refusal` → non-retryable `LLMProviderError`; HTTP 429 / 5xx / connection →
+  retryable, as `structured()`.
+- **Loop (§9).** Both tools are offered on every step; on the last step a `run_sql` call gets
+  `ERROR (last_step): only final_answer is allowed on the last step.` and the run ends `step_cap`.

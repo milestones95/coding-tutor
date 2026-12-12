@@ -1758,3 +1758,21 @@ caught in 3/3 runs; no correct answer failed).
 run was true; the claims they come from are code-checked against the fixture.
 **Revisit** if grounding flags a number that is wrong, or when the grader is next changed: accept numbers derived
 from the claims (counts of `session_ids`, claimed zeros) and dates written in words (agent_prose-v2 writes "August 19, 2026" for 2026-08-19, T-075).
+
+## D-114 · Anthropic `chat()`: opaque provider content, a fixed tool list, no fallbacks · 2026-12-12 · human
+**Decision.** (1) `Message` (assistant only), `AdapterChatResponse` and `ChatResult` gain `provider_content:
+dict | None` = `{"provider": "<name>", "blocks": [...]}`, the reply's raw content blocks. The loop copies it
+into the assistant `Message` it appends; only the adapter of that provider reads it, and sends the blocks back
+unchanged. Nothing above `tutor/llm/adapters/` looks inside. (2) The agent loop offers the same tools on every
+step; on the last step a `run_sql` call is refused (`ERROR (last_step): only final_answer is allowed on the last
+step.`) and the run ends `step_cap`, as before when no valid answer comes. (3) The Anthropic adapter sends no
+server-side `fallbacks`; a `refusal` is a non-retryable `LLMProviderError` (D-047). No `thinking` or `effort` is
+sent: each model runs adaptive thinking at its default effort (Opus 5.5 medium, Sonnet 5.5 high).
+**Why.** (1) Claude's replies in a tool loop carry `thinking` blocks (with signatures) that must be sent back
+unchanged on the next turn; the provider-neutral `Message` had no place for them. (2) Changing `tools` between
+turns invalidates earlier thinking blocks (preserved thinking's history-editing check: a 400 where enforced);
+the old loop narrowed the tools to `final_answer` on the last step. No recorded run has reached the last step
+(max 6 of 10), so the OpenAI baselines stand. (3) A server-side fallback re-runs a refused request on another
+model inside the same call, which would mix models in a model comparison without saying so. The default effort
+differs by model: a comparison caveat, recorded with T-077's numbers.
+**The human**, 2026-12-12: "Build it" (the Anthropic adapter for the Part 2 model comparison).

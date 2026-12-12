@@ -1793,6 +1793,7 @@ stay one line in the milestone table until T-070 closes.
 | T-075 | Prose writer v2: no re-ranking or false comparisons | build | M | required | ✅ |
 | T-076 | M8: the agent's first sealed test-split run (aggregates only) | test | S | none | ✅ |
 | T-077 | M8: Part 2 model comparison on dev (gpt-5.5 vs Sonnet 5.5 vs Opus 5.5) | test | M | none | ⛔ blocked |
+| T-078 | Anthropic `chat()` for the agent loop (D-114, arch §17.10) | build | M | required | 🔄 |
 
 ### T-070 · agent-v2: median minutes over solved problems only
 **Milestone:** M8 · **Size:** M · **Owner:** build · **Test assets:** required · **Depends on:** T-069 ✅ · **Traces to:** D-097; arch §17.5 ("Solve time is a fact, not a verdict"); T-069's finding (1).
@@ -1904,6 +1905,12 @@ stay one line in the milestone table until T-070 closes.
 **Milestone:** M8 · **Size:** M · **Owner:** test · **Traces to:** eval plan (model comparison); M7's Part 1 comparison.
 **Done when:** a 3-repeat dev run per model (openai:gpt-5.5 = the baseline already recorded, anthropic:claude-sonnet-5-5, anthropic:claude-opus-5-5; the writer follows the agent's model, D-108; the judge stays openai:gpt-5.5, calibrated) is recorded in the comparison table with accuracy metrics, cost per run and latency. Estimate shown before each run.
 **Log:** 2026-12-12 runs for anthropic:claude-sonnet-5-5 and -opus-5-5 (20261212T025046Z-fe9c150d, 20261212T025047Z-0fbeb162): every case `LLMConfigError: chat() isn't supported for anthropic`; $0, no model call. The Anthropic adapter's `chat()` was left out at T-055 ("comes with the Part 2 model comparison"). Records renamed `*.failed.json` so the estimator doesn't read a $0 history. **Blocked** on building it, which needs an architecture decision first: in a tool-use conversation Anthropic requires earlier `thinking` blocks to be sent back unchanged, and the provider-neutral `Message` has no place for them.
+
+
+### T-078 · Anthropic `chat()` for the agent loop
+**Milestone:** M8 · **Size:** M · **Owner:** build · **Test assets:** required · **Unblocks:** T-077 · **Traces to:** D-114; arch §17.10; T-055 "Not included".
+**Done when:** (1) `provider_content` on `Message` / `AdapterChatResponse` / `ChatResult`, copied by the loop; (2) the Anthropic adapter's `chat()` per §17.10, checked against the fake Anthropic server (no network): request shape, tool_use → tool calls, raw blocks (thinking + signature) sent back unchanged, tool results grouped with `is_error`, refusal / 429 / 5xx; (3) the loop offers the same tools every step, refuses `run_sql` on the last step; (4) one scripted agent run on an `anthropic:` model answers end to end (loop + writer).
+**Not included:** server-side fallbacks, streaming, effort tuning (D-114).
 
 
 ## Eval baselines (dev)
@@ -2106,3 +2113,4 @@ Every item has a trigger: the condition that would make it worth doing.
 | 2026-12-12 | — | — | T-076, T-077 | `/pm plan` M8 (the human: "ok do m8"): T-076 sealed test-split run (M8 approved in `evals/test_approvals.json`), T-077 Part 2 model comparison. |
 | 2026-12-12 | T-076 | — | — | First agent test-split run: code-checked metrics, prose, themes 1.00 on test; findings 0.67 (pre-D-111 wording on test). $1.84. **✅** |
 | 2026-12-12 | T-077 | — | — | **Blocked**: Anthropic `chat()` was never built (deferred at T-055); building it needs an architecture call on carrying thinking blocks across tool turns. $0. |
+| 2026-12-12 | — | — | T-078 | `/pm idea` Anthropic `chat()` (the human: "Build it"): **Add**, unblocks T-077. `/architect` D-114, §17.10. |
