@@ -7,6 +7,12 @@ holds the structured-output JSON. Every request is recorded with lower-cased hea
 
     server = start_fake_anthropic(monkeypatch, key="sk-ant-...", output={"a": 1})
     server.replies = [(429, None), ("slow", 3), ("refusal", None)]   # queued; default reply "ok"
+
+T-078 (`/test write`, 2026-12-12): `server.contents` queues the content blocks of tool-loop replies. A request
+that sends `tools` takes the next one (stop_reason `tool_use` when it holds a `tool_use` block, else
+`end_turn`); a request without `tools` (structured output) still gets `output`.
+
+    server.contents = [[thinking("a"), tool_use("tu_1", "run_sql", {"query": "SELECT 1"})], ...]
 """
 
 import json
@@ -16,6 +22,19 @@ from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 
 ERROR_TYPES = {400: "invalid_request_error", 401: "authentication_error", 403: "permission_error",
                404: "not_found_error", 429: "rate_limit_error", 500: "api_error", 529: "overloaded_error"}
+
+
+def thinking(sig="sig_fake"):
+    """A display-omitted thinking block, as Opus / Sonnet 5.5 return it: empty text, a signature."""
+    return {"type": "thinking", "thinking": "", "signature": sig}
+
+
+def tool_use(tid, name, input_):
+    return {"type": "tool_use", "id": tid, "name": name, "input": input_}
+
+
+def text_block(t):
+    return {"type": "text", "text": t}
 
 
 def _message(content, stop_reason, model):
@@ -29,6 +48,7 @@ class FakeAnthropic:
         self.output = output
         self.requests: list[dict] = []
         self.replies: list[tuple] = []
+        self.contents: list[list[dict]] = []
         outer = self
 
         class Handler(BaseHTTPRequestHandler):
@@ -46,7 +66,11 @@ class FakeAnthropic:
                     if kind == "slow":
                         time.sleep(arg)
                         kind = "ok"
-                    if kind == "ok":
+                    if kind == "ok" and body.get("tools") and outer.contents:
+                        content = outer.contents.pop(0)
+                        stop = "tool_use" if any(b["type"] == "tool_use" for b in content) else "end_turn"
+                        self._send(200, _message(content, stop, model))
+                    elif kind == "ok":
                         self._send(200, _message([{"type": "thinking", "thinking": "", "signature": "sig_fake"},
                                                   {"type": "text", "text": json.dumps(outer.output)}],
                                                  "end_turn", model))

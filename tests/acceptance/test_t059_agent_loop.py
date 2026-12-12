@@ -121,12 +121,13 @@ def test_dw3_a_text_reply_is_nudged_and_uses_a_step(tmp_path):
     assert nudges == [{"type": "nudge", "step": 1, "text": NUDGE}]
 
 
-def test_dw3_both_tools_are_offered_before_the_last_step_and_only_final_answer_on_it(tmp_path):
+def test_dw3_both_tools_are_offered_on_every_step(tmp_path):
+    # T-078 corrected (D-114): changing `tools` mid-conversation invalidates Claude's thinking blocks, so the
+    # tool list no longer narrows on the last step; a run_sql call there is refused instead (below)
     w = world(tmp_path, sql(OK), text(), text())
     r = w.run(max_steps=3)
     assert (r.stop_reason, r.steps, r.answer) == ("step_cap", 3, None)
-    assert sorted(tool_names(w, 1)) == sorted(tool_names(w, 2)) == ["final_answer", "run_sql"]
-    assert tool_names(w, 3) == ["final_answer"]
+    assert sorted(tool_names(w, 1)) == sorted(tool_names(w, 2)) == sorted(tool_names(w, 3)) == ["final_answer", "run_sql"]
     assert [e["step"] for e in w.events(r) if e["type"] == "nudge"] == [2], "no nudge on the last step"
 
 
@@ -140,13 +141,22 @@ def test_dw3_changing_agent_max_steps_changes_the_cap(tmp_path):
     w = world(tmp_path, text(), text(), TUTOR__AGENT__MAX_STEPS="2")
     r = w.run()
     assert (r.stop_reason, r.steps, len(w.fake.chat_calls)) == ("step_cap", 2, 2)
-    assert tool_names(w, 2) == ["final_answer"]
 
 
 def test_dw3_a_rejected_answer_on_the_last_step_ends_step_cap(tmp_path):
     w = world(tmp_path, sql(OK), final(lookback_days="sixty"))
     r = w.run(max_steps=2)
     assert (r.stop_reason, r.steps, r.answer) == ("step_cap", 2, None)
+
+
+def test_dw3_a_query_on_the_last_step_is_refused_and_ends_step_cap(tmp_path):
+    """T-078 (D-114): the last step still allows only an answer; a run_sql call there is refused, not run."""
+    w = world(tmp_path, sql(OK), sql("SELECT 2"))
+    r = w.run(max_steps=2)
+    assert (r.stop_reason, r.steps, r.answer) == ("step_cap", 2, None)
+    trs = [e for e in w.events(r) if e["type"] == "tool_result"]
+    assert len(trs) == 2 and trs[1]["ok"] is False
+    assert trs[1]["error"] == {"type": "last_step", "message": "only final_answer is allowed on the last step."}
 
 
 def test_dw3_a_valid_answer_on_the_last_step_ends_answered(tmp_path):
