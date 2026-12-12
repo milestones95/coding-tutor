@@ -1790,3 +1790,17 @@ built on existing planted patterns, findings worded as the conclusion only (D-11
 for every other case. Datasets dev-v8, test-v4; M8's test-split row stays as measured on test-v3.
 **Pending the human:** confirm the 2 new sealed questions' findings and the moved case's trimmed wording (shown in
 the conversation, not written here: rule 2).
+
+## D-116 · An ask page: a local web front end for the Progress Agent · 2026-12-12 · human
+
+**Decision:** the human changed the plan: "UI polish" stays out of scope, but a plain local page to ask the
+Progress Agent questions is in (M9, T-080 – T-081). Stack: Python's stdlib `http.server` (no new dependency;
+the request path stays readable, like the agent loop) and one static `index.html` with vanilla JS (no build
+step, no CDN). One `ask()` function backs both `tutor ask` and `POST /api/ask` — one implementation, two
+adapters, as with `run_sql`. The server binds loopback only (the API keys live on it; single user). One agent
+run at a time (a lock), so a double click can't double the spend.
+**Why:** the human wants to use the agent, not only measure it. It teaches no new eval skill, so it is kept to
+the smallest thing that works: no auth, no persistence beyond the existing trajectory logs, no styling work.
+**Eval impact:** none. The agent, its prompts and the datasets are unchanged; no dev or test run is needed.
+**Reverse by:** deleting `src/tutor/web/`, the `serve` subcommand, and `tutor.agent.ask` (the CLI keeps working
+if `_ask` is restored from git).

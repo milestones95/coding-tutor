@@ -25,6 +25,7 @@ Size: S (under an hour) · M (one session) · no L — split it
 | M6 | Part 2 evals: question set + reference SQL, the 7 graders of §17.7, answer-judge calibration, dev baseline (T-061 – T-069) | ✅ 2026-11-28 (T-069) | All seven graders produce a dev baseline |
 | M7 | Model comparison + test split — **Part 1 only** for now; dataset v2 first (T-038 – T-041) | ✅ 2026-11-19 (T-049) | Comparison table below |
 | M8 | Part 2 model comparison + the agent's first test-split run (M7's Part 2 half, moved out of M6 2026-11-21); agent-v2 median rule first (T-070) | ✅ 2026-12-12 (T-070 – T-078) | Part 2 rows in the comparison table; test-split aggregates logged |
+| M9 | Ask page (D-116): `tutor.agent.ask`, `tutor serve` + `POST /api/ask` (T-080), the page (T-081) | 🔄 | A question typed on the page is answered by the agent with its steps shown |
 
 ---
 
@@ -2146,3 +2147,21 @@ Every item has a trigger: the condition that would make it worth doing.
 | 2026-12-12 | — | — | T-078 | `/pm idea` Anthropic `chat()` (the human: "Build it"): **Add**, unblocks T-077. `/architect` D-114, §17.10. |
 | 2026-12-12 | T-078 | — | — | Anthropic `chat()` built (D-114); live smoke on Sonnet 5.5 answered. **✅**; T-077 unblocked. |
 | 2026-12-12 | T-077 | — | — | Part 2 model comparison: gpt-5.5 findings 1.00 / recall 0.93 / grounding 0.97; Sonnet 0.83 / 0.87 / 0.74 at −42 % cost, −30 % latency; Opus 0.78 / 0.92 / 0.76, highest cost. gpt-5.5 stays. **✅ M8 done** (T-076, T-077, T-078). $8.32. |
+
+## Tasks — active milestone: M9: the ask page (D-116, architecture §18)
+
+| ID | Title | Owner | Size | Test assets | Status |
+|---|---|---|---|---|---|
+| T-080 | `tutor.agent.ask` + `tutor serve` + `POST /api/ask` (§18.1–18.2) | build | M | required | ⬜ |
+| T-081 | The ask page, `static/index.html` (§18.3) | build | S | required | ⬜ |
+
+### T-080 · The ask path and the HTTP API
+**Traces to:** architecture §18.1–18.2, D-116. **Done when:** `tests/acceptance/test_t080_ask_api.py` passes;
+`tutor ask` behaves as before (T-060 tests green). **Not included:** auth, saving questions, streaming steps.
+**Log:** 2026-12-12 `/test write`: 19 acceptance tests (ask path, routes, 400/413/404/405/500, loopback only, key never in a reply); all fail on the missing module except the CLI regression guard.
+
+### T-081 · The ask page
+**Traces to:** architecture §18.3, D-116. **Done when:** `tests/acceptance/test_t081_ask_page.py` passes and a
+live question on the fixture is answered in the browser with its steps shown. **Not included:** styling beyond
+readable defaults, markdown rendering, history persistence.
+**Log:** 2026-12-12 `/test write`: 6 static acceptance tests (one file, no external requests, POSTs /api/ask, db choice, reads the reply fields, no HTML sinks); all fail on the missing page.

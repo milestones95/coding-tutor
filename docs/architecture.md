@@ -1721,3 +1721,49 @@ calibration, the datasets and the fixture.
   retryable, as `structured()`.
 - **Loop (§9).** Both tools are offered on every step; on the last step a `run_sql` call gets
   `ERROR (last_step): only final_answer is allowed on the last step.` and the run ends `step_cap`.
+
+## 18. The ask page (2026-12-12, D-116)
+
+### 18.1 `tutor.agent.ask` — the one ask path
+
+```python
+class AskSetupError(Exception): ...   # config, read-only path, prompt, bad model string; message is safe to show
+
+def ask(question: str, *, db: Literal["fixture", "analysis"] = "analysis", model: str | None = None,
+        question_id: str = "ask") -> dict
+```
+Does exactly what `tutor ask` did (D-090: `--db fixture` pins "today" to the fixture's `as_of`), and returns:
+`{run_id, question_id, stop_reason, steps, cost_usd, latency_ms, trajectory (path str), prose (str | None),
+claims (dict | None: the final answer minus "answer"), answer (the full final answer dict | None),
+events (list: the trajectory file's events, parsed, in order)}`.
+`tutor ask` calls it and prints exactly what it printed before (prose line, then the JSON line with keys
+`run_id, question_id, stop_reason, steps, cost_usd, latency_ms, trajectory, answer`).
+
+### 18.2 `tutor serve` and the HTTP API — `src/tutor/web/server.py`
+
+```python
+def make_server(host: str = "127.0.0.1", port: int = 8765) -> http.server.ThreadingHTTPServer
+```
+Refuses (ValueError) any host that isn't loopback (`127.0.0.1`, `localhost`, `::1`). `tutor serve [--host]
+[--port]` prints the URL and serves until Ctrl-C.
+
+| Route | Reply |
+|---|---|
+| `GET /` | `src/tutor/web/static/index.html`, `text/html; charset=utf-8` |
+| `GET /api/health` | `200 {"ok": true}` |
+| `POST /api/ask` | body `{"question": str, "db": "fixture" \| "analysis" (default "analysis"), "model": "provider:model" (optional)}` → `200` with `ask()`'s dict, `question_id` `"web"` (any stop reason: a step cap is an answer-less 200) |
+| bad JSON, a field of the wrong type, blank question, question over 1000 chars, unknown `db`, unparseable `model` | `400 {"error": msg}`, no LLM call |
+| body over 16 KB | `413 {"error": msg}` |
+| `AskSetupError` | `500 {"error": msg}` |
+| unknown path / wrong method | `404` / `405` `{"error": msg}` |
+
+All JSON replies are `application/json`. One `ask()` at a time (a module lock). No secret ever appears in a
+reply. Access log lines go to stderr as usual.
+
+### 18.3 The page — `src/tutor/web/static/index.html`
+
+One file, vanilla JS, no external requests (no CDN, fonts or analytics). A question box, a db choice (analysis
+default, fixture), Ask; while waiting, a "thinking" line. Shows the prose; then, collapsed: each step's SQL and
+its result table (or error), the claims JSON, and a footer with stop reason, steps, cost, latency, model,
+run id. Earlier questions stay on the page (not saved). All model and database text is inserted with
+`textContent` / DOM nodes, never `innerHTML` (it is untrusted).
