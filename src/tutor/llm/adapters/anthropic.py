@@ -12,18 +12,31 @@
   with the same input gets the same answer and costs money.
 - The key comes from `ANTHROPIC_API_KEY` (loaded from `.env` by config). The base URL is the SDK's
   default, which honours `ANTHROPIC_BASE_URL` (the contract tests point it at a local server).
+
+`chat()` (T-078, D-114, architecture §17.10) drives the agent loop's tool calls:
+- Tools are strict with closed schemas; `tool_choice` is auto with parallel tool use off (one call per step,
+  D-083). Forced tool choice isn't used: Opus / Sonnet 5.5 reject it.
+- No `thinking`, `effort`, sampling or server-side `fallbacks`: each model runs adaptive thinking at its own
+  default effort, and a refusal is reported, never silently re-run on another model (it would mix models in
+  the model comparison).
+- A reply's raw content blocks (thinking with its signature, text, tool_use) come back as `provider_content`;
+  the loop keeps them on the assistant message and this adapter sends them back verbatim on the next turn, as
+  the API requires for thinking blocks in a tool loop.
 """
 
 import os
 
 import anthropic
 
-from tutor.llm.adapters import AdapterChatResponse, AdapterResponse
+import json
+
+from tutor.llm.adapters import AdapterChatResponse, AdapterResponse, AdapterToolCall
 from tutor.llm.adapters.schema import strict_schema
 from tutor.llm.errors import LLMConfigError, LLMProviderError
 from tutor.llm.messages import Message, ToolSpec
 
 KEY_ENV = "ANTHROPIC_API_KEY"
+PROVIDER = "anthropic"
 # Thinking shares this budget with the answer. The Part 1 answers are a few hundred tokens; the
 # rest is room to think. Only output actually produced is billed.
 MAX_TOKENS = 16000
@@ -42,8 +55,41 @@ class AnthropicAdapter:
 
     def chat(self, *, model: str, messages: list[Message], tools: list[ToolSpec], tool_choice: str,
              timeout_s: float) -> AdapterChatResponse:
-        """Not built yet: Anthropic `chat()` comes with the Part 2 model comparison (T-055 "Not included")."""
-        raise LLMConfigError("chat() isn't supported for anthropic: models yet; use an openai: model")
+        system = "\n\n".join(m.content for m in messages if m.role == "system")
+        request: dict = {
+            "model": model, "max_tokens": MAX_TOKENS, "messages": _chat_turns(messages),
+            "tools": [{"name": t.name, "description": t.description, "input_schema": closed_schema(t.parameters),
+                       "strict": True} for t in tools],
+            "tool_choice": ({"type": "none"} if tool_choice == "none"
+                            else {"type": "auto", "disable_parallel_tool_use": True}),
+        }
+        if system:
+            request["system"] = system
+        resp = self._create(request, timeout_s)
+        blocks = [b.model_dump(mode="json", exclude_none=True) for b in resp.content]
+        text = "".join(b.text for b in resp.content if b.type == "text")
+        calls = [AdapterToolCall(id=b.id, name=b.name, arguments=json.dumps(b.input))
+                 for b in resp.content if b.type == "tool_use"]
+        return AdapterChatResponse(
+            text=text or None, tool_calls=calls,
+            input_tokens=resp.usage.input_tokens, output_tokens=resp.usage.output_tokens,
+            request=request, response=resp.model_dump(mode="json"),
+            provider_content={"provider": PROVIDER, "blocks": blocks},
+        )
+
+    def _create(self, request: dict, timeout_s: float):
+        """One Messages API request; provider failures become `LLMProviderError` (retryable or not)."""
+        try:
+            resp = self._client.messages.create(**request, timeout=timeout_s)
+        except anthropic.APIStatusError as e:
+            status = e.status_code
+            raise LLMProviderError(self._scrub(f"Anthropic HTTP {status}: {e.message}"),
+                                   retryable=status == 429 or status >= 500, status_code=status) from None
+        except anthropic.APIConnectionError as e:  # includes APITimeoutError
+            raise LLMProviderError(f"Anthropic {type(e).__name__}: {e}", retryable=True) from None
+        if resp.stop_reason == "refusal":
+            raise LLMProviderError("Anthropic refused the request (stop_reason: refusal)", retryable=False)
+        return resp
 
     def structured(self, *, model: str, messages: list[Message], schema: dict, schema_name: str,
                    timeout_s: float) -> AdapterResponse:
@@ -82,6 +128,35 @@ def _turn(m: Message) -> dict:
     if m.role == "tool":
         raise ValueError("a tool message can't be sent through structured()")
     return {"role": m.role, "content": m.content}
+
+
+def _chat_turns(messages: list[Message]) -> list[dict]:
+    """The loop's messages as Messages API turns (§17.10): an assistant reply goes back as its own raw blocks
+    when it came from this provider; consecutive tool messages become one user turn of tool_result blocks."""
+    turns: list[dict] = []
+    for m in messages:
+        if m.role == "system":
+            continue
+        if m.role == "tool":
+            result: dict = {"type": "tool_result", "tool_use_id": m.tool_call_id, "content": m.content}
+            if m.is_error:
+                result["is_error"] = True
+            if turns and turns[-1]["role"] == "user" and isinstance(turns[-1]["content"], list) \
+                    and turns[-1]["content"] and turns[-1]["content"][-1].get("type") == "tool_result":
+                turns[-1]["content"].append(result)
+            else:
+                turns.append({"role": "user", "content": [result]})
+        elif m.role == "assistant":
+            pc = m.provider_content
+            if pc and pc.get("provider") == PROVIDER:
+                turns.append({"role": "assistant", "content": pc["blocks"]})
+            else:
+                content: list[dict] = [{"type": "text", "text": m.content}] if m.content else []
+                content += [{"type": "tool_use", "id": c.id, "name": c.name, "input": c.arguments} for c in m.tool_calls]
+                turns.append({"role": "assistant", "content": content or m.content})
+        else:
+            turns.append({"role": "user", "content": m.content})
+    return turns
 
 
 def closed_schema(schema: dict) -> dict:

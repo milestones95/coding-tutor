@@ -1792,8 +1792,8 @@ stay one line in the milestone table until T-070 closes.
 | T-074 | Code checks the claims (D-109); findings, worded as the conclusion only, check the prose (D-111) | test | M | required | ✅ |
 | T-075 | Prose writer v2: no re-ranking or false comparisons | build | M | required | ✅ |
 | T-076 | M8: the agent's first sealed test-split run (aggregates only) | test | S | none | ✅ |
-| T-077 | M8: Part 2 model comparison on dev (gpt-5.5 vs Sonnet 5.5 vs Opus 5.5) | test | M | none | ⛔ blocked |
-| T-078 | Anthropic `chat()` for the agent loop (D-114, arch §17.10) | build | M | required | 🔄 |
+| T-077 | M8: Part 2 model comparison on dev (gpt-5.5 vs Sonnet 5.5 vs Opus 5.5) | test | M | none | 🔄 |
+| T-078 | Anthropic `chat()` for the agent loop (D-114, arch §17.10) | build | M | required | ✅ |
 
 ### T-070 · agent-v2: median minutes over solved problems only
 **Milestone:** M8 · **Size:** M · **Owner:** build · **Test assets:** required · **Depends on:** T-069 ✅ · **Traces to:** D-097; arch §17.5 ("Solve time is a fact, not a verdict"); T-069's finding (1).
@@ -1912,6 +1912,8 @@ stay one line in the milestone table until T-070 closes.
 **Done when:** (1) `provider_content` on `Message` / `AdapterChatResponse` / `ChatResult`, copied by the loop; (2) the Anthropic adapter's `chat()` per §17.10, checked against the fake Anthropic server (no network): request shape, tool_use → tool calls, raw blocks (thinking + signature) sent back unchanged, tool results grouped with `is_error`, refusal / 429 / 5xx; (3) the loop offers the same tools every step, refuses `run_sql` on the last step; (4) one scripted agent run on an `anthropic:` model answers end to end (loop + writer).
 **Not included:** server-side fallbacks, streaming, effort tuning (D-114).
 **Log:** 2026-12-12 `/test write`: `tests/_fake_anthropic.py` gains `contents` (scripted tool-loop replies) and `thinking` / `tool_use` / `text_block` helpers; `tests/contract/test_t078_anthropic_chat.py` (9: request shape incl. no thinking / effort / sampling / fallbacks; tool_use → calls + raw blocks; blocks sent back unchanged, tool results grouped with `is_error`; another provider's content not sent raw; refusal not retried; 429 retried; key never logged; scripted agent run on claude-sonnet-5-5 answers, same tools every step, writer on the same model). T-059 corrected (D-114): both tools on every step; a `run_sql` on the last step refused (`last_step`) → step_cap. 10 fail for the right reason (no `provider_content`, no Anthropic `chat()`, loop unchanged).
+2026-12-12 `/build`: `provider_content` on `Message` / `AdapterChatResponse` / `ChatResult` (client passes it through; loop copies it into assistant messages, text-only and tool replies); loop offers both tools every step, refuses `run_sql` on the last step (`last_step`); `AnthropicAdapter.chat()` per §17.10 (`_chat_turns`, strict closed tools, auto + no parallel calls, raw blocks out as `provider_content`, `_create` error mapping). Unit: `test_chat_internals.py` (the old "not supported" test replaced by 2 turn-translation tests). Suite 1323 passed; ruff, mypy clean. Live smoke (`tutor ask --model anthropic:claude-sonnet-5-5 --db fixture`, run 20261212T140946Z-0b8fa479): answered in 2 steps, $0.044, the real API accepted the strict tools and the returned thinking blocks.
+2026-12-12 `/test run` **✅**: builder's diff touches no judging file; T-078's 9 contract tests and T-059's corrected last-step tests pass; Done when 1–4 met (4 also live). T-077 unblocked.
 
 
 ## Eval baselines (dev)
@@ -2115,3 +2117,4 @@ Every item has a trigger: the condition that would make it worth doing.
 | 2026-12-12 | T-076 | — | — | First agent test-split run: code-checked metrics, prose, themes 1.00 on test; findings 0.67 (pre-D-111 wording on test). $1.84. **✅** |
 | 2026-12-12 | T-077 | — | — | **Blocked**: Anthropic `chat()` was never built (deferred at T-055); building it needs an architecture call on carrying thinking blocks across tool turns. $0. |
 | 2026-12-12 | — | — | T-078 | `/pm idea` Anthropic `chat()` (the human: "Build it"): **Add**, unblocks T-077. `/architect` D-114, §17.10. |
+| 2026-12-12 | T-078 | — | — | Anthropic `chat()` built (D-114); live smoke on Sonnet 5.5 answered. **✅**; T-077 unblocked. |

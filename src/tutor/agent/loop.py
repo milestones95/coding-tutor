@@ -11,7 +11,8 @@ After a valid `final_answer`, the prose writer (`prose.py`, §17.9, D-108) makes
 question and the claims; the run's answer is its prose plus the claims. It is not a step, and the model in
 the loop never sees it. If it fails, the run ends `error` with no answer: no half answer is returned.
 
-A text-only reply gets a nudge. On the last step only `final_answer` is offered, so a run always ends:
+A text-only reply gets a nudge. On the last step only `final_answer` is accepted (D-114: both tools stay offered, a
+run_sql call is refused), so a run always ends:
 `answered`, `step_cap` (no valid answer in time) or `error` (the provider failed).
 
 Nothing the model does raises: every mistake becomes a message it can read and fix, and an event in the
@@ -104,7 +105,7 @@ def run_agent(question: str, *, db_path: Path, run_id: str, question_id: str, cl
     try:
         for step in range(1, max_steps + 1):
             last = step == max_steps
-            tools = [FINAL_ANSWER] if last else [RUN_SQL, FINAL_ANSWER]
+            tools = [RUN_SQL, FINAL_ANSWER]     # the same on every step (D-114); the last step refuses run_sql
             try:
                 reply = client.chat(purpose=PURPOSE, messages=messages, tools=tools, tool_choice="auto",
                                     run_id=run_id, prompt=system.prompt, model=model)
@@ -122,14 +123,16 @@ def run_agent(question: str, *, db_path: Path, run_id: str, question_id: str, cl
             if not reply.tool_calls:                         # text only
                 if last:
                     break                                    # no step left to nudge into: step_cap
-                messages += [Message(role="assistant", content=reply.text or ""),
+                messages += [Message(role="assistant", content=reply.text or "",
+                                     provider_content=reply.provider_content),
                              Message(role="user", content=NUDGE)]
                 traj.log("nudge", step=step, text=NUDGE)
                 continue
 
-            messages.append(Message(role="assistant", content=reply.text or "", tool_calls=reply.tool_calls))
+            messages.append(Message(role="assistant", content=reply.text or "", tool_calls=reply.tool_calls,
+                                    provider_content=reply.provider_content))
             first, *extra = reply.tool_calls
-            content, is_error, claims = _handle(first, step, traj, conn, settings, has_data)
+            content, is_error, claims = _handle(first, step, traj, conn, settings, has_data, last)
             has_data = has_data or (first.name == "run_sql" and not is_error)
             messages.append(Message(role="tool", content=content, tool_call_id=first.id, is_error=is_error))
             for call in extra:                               # D-083: only the first call runs
@@ -182,7 +185,7 @@ def _write(question: str, claims: Claims, traj: _Trajectory, client: LLMClient, 
 
 
 def _handle(call: ToolCall, step: int, traj: _Trajectory, conn: Any, settings: Settings,
-            has_data: bool) -> tuple[str, bool, Claims | None]:
+            has_data: bool, last: bool = False) -> tuple[str, bool, Claims | None]:
     """Run one tool call. Returns (what the model sees, whether it's an error, the claims if this ended the loop)."""
 
     def refuse(kind: str, message: str) -> tuple[str, bool, None]:
@@ -198,6 +201,8 @@ def _handle(call: ToolCall, step: int, traj: _Trajectory, conn: Any, settings: S
             return refuse("invalid_answer", str(e))
         return "", False, claims       # ends the loop; its arguments are in model_call, the answer in end
 
+    if call.name == "run_sql" and last:     # D-114: tools stay fixed, so the last step's rule is enforced here
+        return refuse("last_step", "only final_answer is allowed on the last step.")
     if call.name != "run_sql":
         return refuse("unknown_tool", f"there is no tool named {call.name!r}; use run_sql or final_answer.")
     query = call.arguments.get("query")

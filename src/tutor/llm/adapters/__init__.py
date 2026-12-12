@@ -40,6 +40,7 @@ class AdapterChatResponse(BaseModel):
     output_tokens: int
     request: dict         # what was sent, minus credentials
     response: dict        # what came back
+    provider_content: dict | None = None   # D-114: raw reply blocks to send back unchanged (see Message)
 
 
 class Adapter(Protocol):

@@ -84,6 +84,7 @@ class ChatResult(BaseModel):
     call_id: str
     usage: Usage          # summed over every attempt, like LLMResult
     latency_ms: int
+    provider_content: dict | None = None   # D-114: the loop copies it into the assistant Message it appends
 
 
 class _BadArguments(ValueError):
@@ -269,7 +270,8 @@ class LLMClient:
 
             self._log(run_id, common, attempt, started, resp.input_tokens, resp.output_tokens, cost, "ok", None)
             return ChatResult(text=resp.text or None, tool_calls=calls, call_id=call_id, usage=totals,
-                              latency_ms=int((time.monotonic() - call_start) * 1000))
+                              latency_ms=int((time.monotonic() - call_start) * 1000),
+                              provider_content=resp.provider_content)
 
     def _backoff(self, retry: int) -> None:
         """Before transient retry `retry` (1-based): 2**retry seconds + jitter in [0, 1) (§6.4)."""
