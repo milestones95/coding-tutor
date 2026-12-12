@@ -1749,3 +1749,12 @@ kept: `evals/results/agent/planted_errors_t074.py` and `planted_errors_t074_*.js
 adjusted it to make it pass." A score can't show whether an eval became more accurate or more lenient; a set of
 known-wrong and known-right answers can. It rejected attempt 1 (2 errors missed) and accepted attempt 2 (9/9
 caught in 3/3 runs; no correct answer failed).
+
+## D-113 · Grounding's drop under the prose writer is accepted as a known grader limit · 2026-12-12 · human
+**Decision.** agent-v5 + agent_prose-v1's grounding 0.96 (agent-v4: 0.99 ±0.01) is accepted as a trade for prose
+(0.83 → 0.95–1.00, no uncited detail). The ungrounded numbers are correct ones the writer derives from the claims
+(a theme's session count, "3 sessions"; zeros in claimed counts), which grounding can't trace to a query row.
+**Why.** The human, 2026-12-12: "we can accept the grounding drop for now." Every flagged number checked in T-073's
+run was true; the claims they come from are code-checked against the fixture.
+**Revisit** if grounding flags a number that is wrong, or when the grader is next changed: accept numbers derived
+from the claims (counts of `session_ids`, claimed zeros).
