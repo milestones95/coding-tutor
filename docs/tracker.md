@@ -2155,16 +2155,16 @@ Every item has a trigger: the condition that would make it worth doing.
 
 | ID | Title | Owner | Size | Test assets | Status |
 |---|---|---|---|---|---|
-| T-080 | `tutor.agent.ask` + `tutor serve` + `POST /api/ask` (§18.1–18.2) | build | M | required | ⬜ |
-| T-081 | The ask page, `static/index.html` (§18.3) | build | S | required | ⬜ |
+| T-080 | `tutor.agent.ask` + `tutor serve` + `POST /api/ask` (§18.1–18.2) | build | M | required | ✅ |
+| T-081 | The ask page, `static/index.html` (§18.3) | build | S | required | 👀 |
 
 ### T-080 · The ask path and the HTTP API
 **Traces to:** architecture §18.1–18.2, D-116. **Done when:** `tests/acceptance/test_t080_ask_api.py` passes;
 `tutor ask` behaves as before (T-060 tests green). **Not included:** auth, saving questions, streaming steps.
-**Log:** 2026-12-12 `/test write`: 19 acceptance tests (ask path, routes, 400/413/404/405/500, loopback only, key never in a reply); all fail on the missing module except the CLI regression guard.
+**Log:** 2026-12-12 `/test write`: 19 acceptance tests (ask path, routes, 400/413/404/405/500, loopback only, key never in a reply); all fail on the missing module except the CLI regression guard. 2026-12-12 `/build` (sub-agent): `agent/ask.py` (+ `fixture_as_of` moved; a missing db is now an `AskSetupError`, so `tutor ask` prints one error line instead of a traceback), `web/server.py` (stdlib, loopback only, lock, 413 before reading), `tutor serve`; 21 unit tests. `/test run`: suite 1370 passed, ruff + mypy clean, no judging file in the diff; live: `POST /api/ask` on the fixture answered in 4 steps, $0.13, 19.4 s (run 20261212T190457Z-d1563bed). **✅**
 
 ### T-081 · The ask page
 **Traces to:** architecture §18.3, D-116. **Done when:** `tests/acceptance/test_t081_ask_page.py` passes and a
 live question on the fixture is answered in the browser with its steps shown. **Not included:** styling beyond
 readable defaults, markdown rendering, history persistence.
-**Log:** 2026-12-12 `/test write`: 6 static acceptance tests (one file, no external requests, POSTs /api/ask, db choice, reads the reply fields, no HTML sinks); all fail on the missing page.
+**Log:** 2026-12-12 `/test write`: 6 static acceptance tests (one file, no external requests, POSTs /api/ask, db choice, reads the reply fields, no HTML sinks); all fail on the missing page. 2026-12-12 `/build` (sub-agent): one file, DOM + textContent only. `/test run`: 6/6, served at `/` (200, text/html). **👀** the hand check in a browser (Done when 2) waits on the human.

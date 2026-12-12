@@ -1,0 +1,304 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Progress Agent</title>
+<style>
+  :root {
+    --bg: #ffffff; --fg: #1d1d1f; --muted: #6b6b70; --border: #d9d9de;
+    --card: #f7f7f9; --code: #eeeef2; --accent: #2a62d4; --err: #c0262d;
+  }
+  @media (prefers-color-scheme: dark) {
+    :root {
+      --bg: #17171a; --fg: #e8e8ec; --muted: #9a9aa2; --border: #34343a;
+      --card: #202024; --code: #2a2a30; --accent: #7aa2ff; --err: #ff6b6b;
+    }
+  }
+  * { box-sizing: border-box; }
+  body {
+    margin: 0; background: var(--bg); color: var(--fg);
+    font: 15px/1.5 -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Helvetica, Arial, sans-serif;
+  }
+  main { max-width: 760px; margin: 0 auto; padding: 24px 16px 64px; }
+  h1 { font-size: 1.4rem; margin: 0 0 16px; }
+  textarea {
+    width: 100%; min-height: 80px; padding: 8px; font: inherit; resize: vertical;
+    color: var(--fg); background: var(--bg); border: 1px solid var(--border); border-radius: 6px;
+  }
+  .controls { display: flex; gap: 8px; align-items: center; margin-top: 8px; flex-wrap: wrap; }
+  .controls .hint { color: var(--muted); font-size: 0.85rem; margin-left: auto; }
+  select, button { font: inherit; padding: 6px 10px; border-radius: 6px; border: 1px solid var(--border);
+    background: var(--card); color: var(--fg); }
+  button { background: var(--accent); color: #fff; border-color: var(--accent); cursor: pointer; }
+  button:disabled { opacity: 0.5; cursor: default; }
+  .card { background: var(--card); border: 1px solid var(--border); border-radius: 8px;
+    padding: 12px 14px; margin-top: 16px; }
+  .q { font-weight: 600; white-space: pre-wrap; overflow-wrap: anywhere; }
+  .prose { white-space: pre-wrap; overflow-wrap: anywhere; margin-top: 8px; }
+  .status { color: var(--muted); margin-top: 8px; }
+  .error { color: var(--err); white-space: pre-wrap; overflow-wrap: anywhere; margin-top: 8px; }
+  details { margin-top: 10px; }
+  summary { cursor: pointer; color: var(--muted); }
+  .step { margin: 10px 0 0 4px; padding-left: 10px; border-left: 2px solid var(--border); }
+  .step-head { font-size: 0.85rem; color: var(--muted); }
+  pre { background: var(--code); padding: 8px; border-radius: 4px; overflow-x: auto;
+    font: 12.5px/1.4 ui-monospace, SFMono-Regular, Menlo, Consolas, monospace; margin: 4px 0; white-space: pre-wrap; }
+  .tablewrap { overflow-x: auto; }
+  table { border-collapse: collapse; font-size: 0.8rem; margin: 4px 0; }
+  th, td { border: 1px solid var(--border); padding: 2px 6px; text-align: left; vertical-align: top; }
+  th { background: var(--code); }
+  .note { color: var(--muted); font-size: 0.8rem; }
+  .footer { color: var(--muted); font-size: 0.8rem; margin-top: 10px; overflow-wrap: anywhere; }
+</style>
+</head>
+<body>
+<main>
+  <h1>Progress Agent</h1>
+  <form id="ask-form">
+    <textarea id="question" maxlength="1000" placeholder="Ask about your practice history, e.g. Which algorithm types do I struggle with most?" required></textarea>
+    <div class="controls">
+      <select id="db" aria-label="Database">
+        <option value="analysis" selected>My practice (analysis DB)</option>
+        <option value="fixture">Demo data (fixture)</option>
+      </select>
+      <button type="submit" id="ask-btn">Ask</button>
+      <span class="hint">Enter to ask, Shift+Enter for a new line</span>
+    </div>
+  </form>
+  <div id="answers"></div>
+</main>
+<script>
+(function () {
+  "use strict";
+
+  var MAX_ROWS = 20;
+  var form = document.getElementById("ask-form");
+  var questionBox = document.getElementById("question");
+  var dbSelect = document.getElementById("db");
+  var askBtn = document.getElementById("ask-btn");
+  var answers = document.getElementById("answers");
+  var busy = false;
+
+  // Build an element whose content is set only through textContent.
+  function el(tag, className, text) {
+    var node = document.createElement(tag);
+    if (className) node.className = className;
+    if (text !== undefined && text !== null) node.textContent = String(text);
+    return node;
+  }
+
+  function asText(value) {
+    if (value === null || value === undefined) return "";
+    if (typeof value === "string") return value;
+    try { return JSON.stringify(value); } catch (e) { return String(value); }
+  }
+
+  function isObj(v) { return v !== null && typeof v === "object" && !Array.isArray(v); }
+
+  function fmtCost(v) { return typeof v === "number" && isFinite(v) ? "$" + v.toFixed(4) : "$?"; }
+  function fmtSecs(ms) { return typeof ms === "number" && isFinite(ms) ? (ms / 1000).toFixed(1) + " s" : "? s"; }
+
+  function renderTable(result) {
+    var wrap = el("div", "tablewrap");
+    var columns = Array.isArray(result.columns) ? result.columns : [];
+    var rows = Array.isArray(result.rows) ? result.rows : [];
+    var total = typeof result.row_count === "number" ? result.row_count : rows.length;
+    var table = el("table");
+    if (columns.length) {
+      var thead = el("thead");
+      var hr = el("tr");
+      columns.forEach(function (c) { hr.appendChild(el("th", null, asText(c))); });
+      thead.appendChild(hr);
+      table.appendChild(thead);
+    }
+    var tbody = el("tbody");
+    rows.slice(0, MAX_ROWS).forEach(function (row) {
+      var tr = el("tr");
+      (Array.isArray(row) ? row : [row]).forEach(function (cell) {
+        tr.appendChild(el("td", null, cell === null ? "NULL" : asText(cell)));
+      });
+      tbody.appendChild(tr);
+    });
+    table.appendChild(tbody);
+    wrap.appendChild(table);
+    var shown = Math.min(rows.length, MAX_ROWS);
+    var notes = [];
+    notes.push(total + (total === 1 ? " row" : " rows"));
+    if (total > shown) notes.push("… " + (total - shown) + " more rows");
+    if (result.truncated) notes.push("truncated by the 200-row cap");
+    wrap.appendChild(el("div", "note", notes.join(" · ")));
+    return wrap;
+  }
+
+  function renderToolResult(result) {
+    if (!result) return el("div", "note", "(no result recorded)");
+    if (result.ok === false || (result.error !== null && result.error !== undefined && result.error !== "")) {
+      return el("div", "error", "Error: " + asText(result.error || "query failed"));
+    }
+    return renderTable(result);
+  }
+
+  function renderSteps(events, stepsCount) {
+    var details = el("details");
+    var modelCalls = events.filter(function (e) { return isObj(e) && e.type === "model_call"; });
+    var n = typeof stepsCount === "number" ? stepsCount : modelCalls.length;
+    details.appendChild(el("summary", null, "How it got there (" + n + (n === 1 ? " step)" : " steps)")));
+
+    var resultsById = {};
+    events.forEach(function (e) {
+      if (isObj(e) && e.type === "tool_result" && e.tool_call_id !== undefined) resultsById[e.tool_call_id] = e;
+    });
+
+    if (!modelCalls.length) {
+      details.appendChild(el("div", "note", "No steps recorded."));
+      return details;
+    }
+
+    modelCalls.forEach(function (call, i) {
+      var step = el("div", "step");
+      var label = "Step " + (call.step !== undefined ? asText(call.step) : i + 1);
+      var bits = [];
+      if (typeof call.input_tokens === "number") bits.push(call.input_tokens + " in");
+      if (typeof call.output_tokens === "number") bits.push(call.output_tokens + " out tokens");
+      if (typeof call.cost_usd === "number") bits.push(fmtCost(call.cost_usd));
+      if (typeof call.latency_ms === "number") bits.push(fmtSecs(call.latency_ms));
+      step.appendChild(el("div", "step-head", label + (bits.length ? " · " + bits.join(" · ") : "")));
+      if (typeof call.text === "string" && call.text.trim()) {
+        step.appendChild(el("div", "prose", call.text));
+      }
+      var toolCalls = Array.isArray(call.tool_calls) ? call.tool_calls : [];
+      toolCalls.forEach(function (tc) {
+        if (!isObj(tc)) return;
+        var args = isObj(tc.arguments) ? tc.arguments : {};
+        if (tc.name === "run_sql") {
+          step.appendChild(el("pre", null, asText(args.query)));
+          step.appendChild(renderToolResult(resultsById[tc.id]));
+        } else if (tc.name === "final_answer") {
+          step.appendChild(el("div", "note", "Gave the final answer."));
+        } else {
+          step.appendChild(el("div", "note", "Tool: " + asText(tc.name)));
+          step.appendChild(el("pre", null, JSON.stringify(args, null, 2)));
+          if (resultsById[tc.id]) step.appendChild(renderToolResult(resultsById[tc.id]));
+        }
+      });
+      details.appendChild(step);
+    });
+    return details;
+  }
+
+  function renderReply(card, reply) {
+    var events = Array.isArray(reply.events) ? reply.events : [];
+    var start = null, proseEv = null;
+    events.forEach(function (e) {
+      if (!isObj(e)) return;
+      if (e.type === "start" && !start) start = e;
+      if (e.type === "prose") proseEv = e;
+    });
+
+    if (typeof reply.prose === "string" && reply.prose !== "") {
+      card.appendChild(el("div", "prose", reply.prose));
+    } else {
+      card.appendChild(el("div", "error", "No answer — stopped: " + asText(reply.stop_reason || "unknown")));
+      if (proseEv && proseEv.error) card.appendChild(el("div", "note", "Prose error: " + asText(proseEv.error)));
+    }
+    if (reply.error) card.appendChild(el("div", "error", asText(reply.error)));
+
+    card.appendChild(renderSteps(events, reply.steps));
+
+    var claimsDetails = el("details");
+    claimsDetails.appendChild(el("summary", null, "Claims"));
+    var claimsText;
+    try { claimsText = JSON.stringify(reply.claims === undefined ? null : reply.claims, null, 2); }
+    catch (e) { claimsText = String(reply.claims); }
+    claimsDetails.appendChild(el("pre", null, claimsText));
+    card.appendChild(claimsDetails);
+
+    var model = start && start.model ? asText(start.model) : (proseEv && proseEv.model ? asText(proseEv.model) : "?");
+    if (start && start.provider) model = asText(start.provider) + ":" + model;
+    var footer = [
+      model,
+      "stop: " + asText(reply.stop_reason || "?"),
+      asText(reply.steps === undefined ? "?" : reply.steps) + " steps",
+      fmtCost(reply.cost_usd),
+      fmtSecs(reply.latency_ms),
+      "run " + asText(reply.run_id || "?")
+    ];
+    card.appendChild(el("div", "footer", footer.join(" · ")));
+  }
+
+  function setBusy(on) {
+    busy = on;
+    askBtn.disabled = on;
+  }
+
+  async function ask(question, db) {
+    var card = el("div", "card");
+    card.appendChild(el("div", "q", question));
+    var status = el("div", "status", "Thinking… (usually 10–30 s) 0 s");
+    card.appendChild(status);
+    answers.insertBefore(card, answers.firstChild);
+
+    var started = Date.now();
+    var timer = setInterval(function () {
+      var secs = Math.floor((Date.now() - started) / 1000);
+      status.textContent = "Thinking… (usually 10–30 s) " + secs + " s";
+    }, 1000);
+
+    setBusy(true);
+    try {
+      var resp;
+      try {
+        resp = await fetch("/api/ask", {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({ question: question, db: db })
+        });
+      } catch (netErr) {
+        card.appendChild(el("div", "error", "Couldn't reach the server — is `tutor serve` running?"));
+        return;
+      }
+      var reply = null;
+      try { reply = await resp.json(); } catch (parseErr) { reply = null; }
+      if (!resp.ok) {
+        var msg = isObj(reply) && reply.error ? asText(reply.error) : "Request failed";
+        card.appendChild(el("div", "error", "Error " + resp.status + ": " + msg));
+        return;
+      }
+      if (!isObj(reply)) {
+        card.appendChild(el("div", "error", "The server sent a reply that isn't JSON."));
+        return;
+      }
+      try {
+        renderReply(card, reply);
+      } catch (renderErr) {
+        card.appendChild(el("div", "error", "Couldn't show the reply: " + asText(renderErr && renderErr.message)));
+      }
+    } finally {
+      clearInterval(timer);
+      status.remove();
+      setBusy(false);
+    }
+  }
+
+  form.addEventListener("submit", function (ev) {
+    ev.preventDefault();
+    if (busy) return;
+    var question = questionBox.value.trim();
+    if (!question) return;
+    if (question.length > 1000) question = question.slice(0, 1000);
+    ask(question, dbSelect.value);
+    questionBox.value = "";
+  });
+
+  questionBox.addEventListener("keydown", function (ev) {
+    if (ev.key === "Enter" && !ev.shiftKey && !ev.isComposing) {
+      ev.preventDefault();
+      if (typeof form.requestSubmit === "function") form.requestSubmit();
+      else form.dispatchEvent(new Event("submit", { cancelable: true }));
+    }
+  });
+})();
+</script>
+</body>
+</html>
