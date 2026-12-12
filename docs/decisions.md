@@ -1757,4 +1757,4 @@ caught in 3/3 runs; no correct answer failed).
 **Why.** The human, 2026-12-12: "we can accept the grounding drop for now." Every flagged number checked in T-073's
 run was true; the claims they come from are code-checked against the fixture.
 **Revisit** if grounding flags a number that is wrong, or when the grader is next changed: accept numbers derived
-from the claims (counts of `session_ids`, claimed zeros).
+from the claims (counts of `session_ids`, claimed zeros) and dates written in words (agent_prose-v2 writes "August 19, 2026" for 2026-08-19, T-075).
