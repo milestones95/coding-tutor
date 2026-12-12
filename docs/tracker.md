@@ -1791,6 +1791,8 @@ stay one line in the milestone table until T-070 closes.
 | T-073 | Prose writer: the agent sends claims only; a separate call writes the prose (agent-v5 + agent_prose-v1) | build | M | required | ✅ | D-108; arch §17.9 |
 | T-074 | Code checks the claims (D-109); findings, worded as the conclusion only, check the prose (D-111) | test | M | required | ✅ |
 | T-075 | Prose writer v2: no re-ranking or false comparisons | build | M | required | ✅ |
+| T-076 | M8: the agent's first sealed test-split run (aggregates only) | test | S | none | 🔄 |
+| T-077 | M8: Part 2 model comparison on dev (gpt-5.5 vs Sonnet 5.5 vs Opus 5.5) | test | M | none | ⬜ |
 
 ### T-070 · agent-v2: median minutes over solved problems only
 **Milestone:** M8 · **Size:** M · **Owner:** build · **Test assets:** required · **Depends on:** T-069 ✅ · **Traces to:** D-097; arch §17.5 ("Solve time is a fact, not a verdict"); T-069's finding (1).
@@ -1889,6 +1891,17 @@ stay one line in the milestone table until T-070 closes.
 - 2026-12-12 `/test write`: `tests/acceptance/test_t075_prose_v2.py` (4: v2 in the manifest, v1 at its sha; v2 keeps every v1 line and adds order / comparison rules; names no topic, problem or case; pinned). All 4 fail for the right reason (no v2). Correction: T-073's pin check follows the pin (agent_prose ≥ v1).
 - 2026-12-12 `/build`: `prompts/agent_prose/v2.md` = v1 + two rules (keep the claims' ranked order, don't re-rank or drop to match the question's number, name every tie; compare like with like and only when true of the cited numbers, else give the numbers without the comparison); manifest; pinned. Suite 1313 passed; ruff, prompts check clean.
 - **Attempt 1, result (2026-12-12, `/test run`, writer replay).** Claims of run 20261204T014337Z-d81e5783 fixed (agent-v5, openai:gpt-5.5); prose re-written by agent_prose-v1 and -v2 (same model); graded dev-v7, claims v3, judge v2 (calibrated). v1: prose 0.98 (dev-001 r3 fails: "lowest solve count" 4 vs 3; r2 says the same and the judge passed it), findings 1.00, themes 1.00. **v2: prose 1.00, findings 1.00, themes 1.00**; dev-001 names all four tied topics in the claims' order in 3/3. Every comparative phrase of v2 read by hand (56): none false (v1: 2 false). *Success line:* (a) met, (b) met, (c) met. Grounding 0.955 → 0.943: one new flag, dev-004 r3 writes correct dates in words ("August 19, 2026" for 2026-08-19), the D-113 class of grader limit. $1.95. **✅ T-075 done.** Finding for the judge: it missed one false comparison in three (v1 r2).
+
+
+### T-076 · M8: the agent's first sealed test-split run
+**Milestone:** M8 · **Size:** S · **Owner:** test · **Traces to:** eval plan (first test-split run); CLAUDE.md rule 2.
+**Why:** every agent change since T-069 was tuned on the 14 dev questions; only the sealed split shows whether the scores hold. The human approved M8, 2026-12-12 ("ok do m8"); `evals/test_approvals.json` lists M8.
+**Done when:** a 3-repeat run of the pinned config (agent-v5 + agent_prose-v2, openai:gpt-5.5, test-v3, fixture-v1, claims v3, judge v2) is recorded in the Test-split log as **aggregates only**, beside the dev baseline; no test case, question or output is printed or described anywhere.
+**Known limit, set before the run:** D-109 / D-111 changed dev only; the test split's 2 judgment questions keep pre-D-111 findings (possibly with optional details bundled, the kind that failed correct dev answers). A dev–test gap in findings may be wording, not overfitting; it can't be checked without reading sealed cases (rule 2).
+
+### T-077 · M8: Part 2 model comparison on dev
+**Milestone:** M8 · **Size:** M · **Owner:** test · **Traces to:** eval plan (model comparison); M7's Part 1 comparison.
+**Done when:** a 3-repeat dev run per model (openai:gpt-5.5 = the baseline already recorded, anthropic:claude-sonnet-5-5, anthropic:claude-opus-5-5; the writer follows the agent's model, D-108; the judge stays openai:gpt-5.5, calibrated) is recorded in the comparison table with accuracy metrics, cost per run and latency. Estimate shown before each run.
 
 
 ## Eval baselines (dev)
@@ -2084,3 +2097,4 @@ Every item has a trigger: the condition that would make it worth doing.
 | 2026-12-12 | — | — | T-075 | `/pm idea` writer comparisons (the human: "let's address these"): **Add**. A measured writer error (T-073 finding); tested by replaying only the writer on stored claims. |
 | 2026-12-12 | T-075 | — | — | agent_prose v2 (writer replay on fixed claims): prose 0.98 → 1.00, no false comparisons (hand-read), dev-001 3/3. **✅**. $1.95. |
 | 2026-12-12 | — | — | — | Pinned baseline (agent-v5 + agent_prose-v2, dev-v7): findings 1.00, themes 1.00, prose 0.98, precision 0.96, recall 0.93, verdicts 0.95, trajectory 1.00, grounding 0.97; $4.81. Three new one-repeat misses, all caught by the eval, Deferred with triggers. |
+| 2026-12-12 | — | — | T-076, T-077 | `/pm plan` M8 (the human: "ok do m8"): T-076 sealed test-split run (M8 approved in `evals/test_approvals.json`), T-077 Part 2 model comparison. |
