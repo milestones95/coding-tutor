@@ -1711,3 +1711,31 @@ scores keep counting (rule 8). The judge prompt did not change.
 **Known limit.** No edited calibration answer targets findings any more (cal-aa-18 / 19's false sentences are now
 prose-graded); findings misses are covered by 4 answers the human failed on findings (cal-aa-09, 10, 16, 17). A new
 findings-targeted edit needs the human's grade.
+
+## D-111 · Findings come back, worded as the conclusion only; code checks stay (supersedes D-109 (3)) · 2026-12-12 · human
+**Decision.** The 14 findings D-109 removed are restored on dev (dataset dev-v7), except one, and four are
+trimmed to the conclusion the question asks for:
+- Restored unchanged: every forbidden finding (dev-010 must-not.2; dev-011 must-not.1; dev-012 must-not.1, 2;
+  dev-013 must-not.1, 2; dev-014 must-not.1), dev-013 must.4, and dev-013 must.2 ("Binary search is a weakness
+  because problems take too long, not because they fail": for binary search the reason *is* the status).
+- Trimmed: dev-014 must.1 (drops "the last one was 79 days ago"); dev-013 must.1 → "DP is a weakness." (drops
+  "most of its failures come from choosing the wrong approach": the question asks what, not why); dev-013 must.3
+  → "Trie can't be judged yet: only 3 problems, too few to judge." (drops "it takes 5"); dev-012 must.1 drops
+  "(6 of 6 solved within time)".
+- Left out: dev-011 must.2 (binary search "counts as a weakness …"): "Why do binary search problems take me so
+  long?" is answered by the theme (must.1); the verdict isn't asked. dev-011 loses its required topic reference
+  too: a claimed verdict is still checked by claims.precision.
+- Kept from D-109: the code checks (claims against reference SQL; dev-012's required topic reference).
+**Why.** The planted-error test (T-074, 2026-12-12): with the findings removed (dev-v6) the eval missed a prose
+that left out the conclusions while the claims held them, and a prose-only "graphs are a weakness"; with the
+original findings (dev-v5) it failed two correct answers on optional details. Code checks what the claims say;
+findings check what the prose tells the person; each layer catches what the other can't. The human approved the
+tester's recommendations, 2026-12-12 ("let's go with your recommendations"), and asked that the change be
+logged and reversible.
+**Rollback.** Git tags `t074-before-dev-v5` (69df944, the original findings) and `t074-attempt1-dev-v6` (68c4388,
+findings removed). Reverting = checking out `evals/build/build_agent_cases.py`, `evals/data/agent/dev/*`,
+`evals/data/manifest.json`, `evals/data/calibration/agent_answer/v1.jsonl` and `evals/graders/agent_claims.py` at
+a tag, then re-running the T-061 / 062 / 074 tests.
+**Pending the human.** cal-aa-13's findings grade: the human graded it false against the old wording; under the
+trimmed wording it may pass. Kept at the human's original grade until re-graded (if stale, it only makes the
+judge's calibration harder). T-062's "a finding is ≥ 5 words" guard is now ≥ 4: "DP is a weakness." was approved.

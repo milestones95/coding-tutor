@@ -95,7 +95,8 @@ def test_every_finding_names_a_planted_theme_decoy_or_pattern():
                 assert name in THEMES["decoys"], f"{fid}: no decoys for {name!r} in themes.json"
             else:
                 assert kind == "pattern" and name in PATTERNS, f"{fid}: {f['source']!r} isn't a §17.8 pattern"
-            assert len(f["text"].split()) >= 5, f"{fid}: a finding is a sentence the judge can check"
+            # >= 4 since D-111: the human approved "DP is a weakness." (4 words), a complete, checkable conclusion
+            assert len(f["text"].split()) >= 4, f"{fid}: a finding is a sentence the judge can check"
 
 
 def test_findings_leave_counting_to_code():

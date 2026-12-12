@@ -71,11 +71,7 @@ def test_dw1_six_edited_answers_each_name_their_source_change_and_target():
         assert e["from"] == f"{r['source_run_id']} {r['case_id']}" and e["change"].strip()
         assert e["meant_to_fail"] in GRADES
         assert r["answer"] != source_answers(r["source_run_id"])[r["case_id"]], "an edit must change the answer"
-    # T-074 (D-109): cal-aa-18 / 19's false sentences are now caught by the prose grade (their findings were
-    # code-covered and removed), so no edit targets findings; findings misses stay covered by real and edited
-    # answers the human failed on findings (cal-aa-09, 10, 16, 17). A new findings edit needs a human grade.
-    assert {r["edit"]["meant_to_fail"] for r in edited} >= set(GRADES) - {"findings"}
-    assert sum(r["human"]["findings"] is False for r in items()) >= 4
+    assert {r["edit"]["meant_to_fail"] for r in edited} == set(GRADES)   # restored at T-074 attempt 2 (D-111)
 
 
 # ------------------------------------------------------------------ Done-when 2: the human decides every grade

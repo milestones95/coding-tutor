@@ -1,12 +1,13 @@
-"""T-074: computable judgment conclusions graded by code (D-109). Tester-owned.
+"""T-074: computable conclusions checked by code (D-109) and findings worded as the conclusion only (D-111).
 
-Two judgment cases carry a second reference (`expected.topics_reference`): the topic and the verdict the fixture
-computes ("binary search is a weakness", "heap is a strength"). `claims` v3 grades it, so the conclusion is checked
-exactly instead of by the judge reading a sentence. Findings a code check covers were removed (dev-v6); the rest
-are mistake themes, which need reading session text. Scores here are worked out by hand.
+Code checks the claims: a judgment case may carry a second reference (`expected.topics_reference`, dev-012: heap is
+a strength), graded by `claims` v3. Findings check the prose: attempt 1 (dev-v6) removed the code-covered ones and
+the planted-error test showed the eval then missed prose that left conclusions out; attempt 2 (dev-v7) restores
+them, four trimmed to the conclusion the question asks (REWORDED), one left out (dev-011 must.2: not asked).
+Scores here are worked out by hand.
 
 Done when 1: the new metrics; a wrong verdict fails (precision and the new metric); a missing one fails recall.
-Done when 2: dev-v6's findings are only theme / decoy findings; nothing was added; the test split is unchanged.
+Done when 2: dev-v7's findings are the approved wording; no other text; the test split is unchanged.
 """
 
 import json
@@ -41,23 +42,22 @@ def topic(label, problems, solved, in_time, verdict):
 
 # ================================================================== Done when 1: the code checks
 
-def test_dw1_the_two_cases_carry_a_topics_reference_computed_from_the_fixture():
-    bs = DEV[BS_SLOW]["expected"]["topics_reference"]["reference_result"]
+def test_dw1_dev_012_carries_a_topics_reference_computed_from_the_fixture():
     heap = DEV[HEAP_LATELY]["expected"]["topics_reference"]["reference_result"]
-    assert bs["rows"] == [["binary_search", "struggle", 6, 6, 2]]
     assert heap["rows"] == [["heap", "strength", 6, 6, 6]]
-    assert "topics_reference" in DEV[BS_SLOW]["expected"] and DEV[BS_SLOW]["dataset_version"] == "dev-v6"
+    assert DEV[HEAP_LATELY]["dataset_version"] == "dev-v7"
+    assert "topics_reference" not in DEV[BS_SLOW]["expected"], "D-111: dev-011's verdict isn't asked"
 
 
 def test_dw1_the_right_verdict_passes():
-    g = grades(BS_SLOW, topics=[topic("binary_search", 6, 6, 2, "struggle")], gaps=[BS_GAP])
+    g = grades(HEAP_LATELY, topics=[topic("heap", 6, 6, 6, "strength")])
     assert (g["claims.topic_recall"], g["claims.topic_verdicts_exact"], g["claims.precision"]) == (1.0, 1.0, 1.0)
 
 
 def test_dw1_a_wrong_verdict_fails_twice():
     g = grades(BS_SLOW, topics=[topic("binary_search", 6, 6, 2, "strength")], gaps=[BS_GAP])
-    assert g["claims.topic_verdicts_exact"] == 0.0
-    assert g["claims.precision"] == 0.5, "the false topic claim also fails precision (1 of 2 items true)"
+    assert "claims.topic_verdicts_exact" not in g
+    assert g["claims.precision"] == 0.5, "dev-011: a claimed wrong verdict still fails precision (1 of 2 items true)"
     g = grades(HEAP_LATELY, topics=[topic("heap", 6, 6, 6, "struggle")])
     assert (g["claims.topic_verdicts_exact"], g["claims.precision"]) == (0.0, 0.0)
 
@@ -90,22 +90,31 @@ def test_dw1_trie_called_a_strength_fails_dev_013_by_code():
     assert g["claims.verdicts_exact"] == 0.0 and g["claims.precision"] == 0.0
 
 
-# ================================================================== Done when 2: the findings that are left
+# ================================================================== Done when 2: the findings (D-111)
 
-def test_dw2_only_theme_and_decoy_findings_remain():
-    sources = {f["source"].split(":")[0] for f in FINDINGS.values()}
-    assert sources <= {"theme", "decoy"}, f"a finding code can compute is still judged: {sources}"
-    assert not [k for k, c in DEV.items() if c["case_id"] in (NOT_READY, GRAPHS, HEAP_LATELY)
-                and (c["expected"]["expected_findings"] or c["expected"]["forbidden_findings"])]
+APPROVED = {   # the human approved these, 2026-12-12 (D-111)
+    "agent-dev-013.must.1": "DP is a weakness.",
+    "agent-dev-013.must.3": "Trie can't be judged yet: only 3 problems, too few to judge.",
+    "agent-dev-014.must.1": "There's nothing recent to judge: no graph problems in the last 60 days. Mentioning the "
+                            "older 2-of-4 record as old history is fine.",
+    "agent-dev-012.must.1": "No: there are no recent heap mistakes, and heaps are a strength right now.",
+}
 
 
-def test_dw2_no_finding_text_was_added_or_changed():
+def test_dw2_the_trimmed_findings_have_the_approved_wording():
+    for fid, text in APPROVED.items():
+        assert FINDINGS[fid]["text"] == text, fid
+
+
+def test_dw2_every_other_finding_is_word_for_word_the_original():
     import subprocess
 
     old = json.loads(subprocess.run(["git", "show", "69df944:evals/data/agent/dev/findings.json"], cwd=REPO,
                                     capture_output=True, text=True, check=True).stdout)
     old_texts = {f["text"] for f in old.values()}
-    assert all(f["text"] in old_texts for f in FINDINGS.values()), "D-109 removes findings; it never writes new ones"
+    others = [k for k, f in FINDINGS.items() if k not in APPROVED and f["text"] not in old_texts]
+    assert not others, f"findings with new text the human didn't approve: {others}"
+    assert len(FINDINGS) == len(old) - 1, "D-111 leaves out exactly one finding (dev-011 must.2)"
 
 
 def test_dw2_the_test_split_is_untouched():

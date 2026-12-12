@@ -41,7 +41,9 @@ SEED = 20261121
 # dev-v5 (2026-11-23): Q10's median back to solved problems only (D-097); its result is unchanged.
 # dev-v6 (2026-12-11, T-074, D-109): two judgment cases gain a code-checked topic reference; findings a code
 #   check covers are removed (CODE_COVERED names each check). No finding text added or changed; test unchanged.
-VERSIONS = {"dev": "dev-v6", "test": "test-v3"}
+# dev-v7 (2026-12-12, T-074 attempt 2, D-111): findings restored, four trimmed to the conclusion (REWORDED), one
+#   left out (CODE_COVERED); dev-011's required topic reference dropped. Test unchanged.
+VERSIONS = {"dev": "dev-v7", "test": "test-v3"}
 # Questions already run and read during development can never be sealed (rule 2). "weakest-three" is the
 # M5 checkpoint question (D-090): the agent answered it at T-060 and the human read the trajectory.
 DEV_ONLY = {"weakest-three"}
@@ -269,25 +271,22 @@ JUDGMENT_TEST_PER_GROUP = {"gaps": 1, "verdict": 1}   # 6 dev / 2 test, 14 / 6 o
 # TOPICS_REFERENCE gives a judgment case a second reference, the topics (with verdict and counts) a right answer
 # must claim; `claims` grades it (claims.topic_recall, claims.topic_verdicts_exact).
 TOPICS_REFERENCE = {
-    "binary-search-slow": topic_counts("label = 'binary_search'"),
     "heap-lately": topic_counts("label = 'heap'"),
 }
-# Findings removed because a code check covers them: key -> {(kind, number): the covering check}. Dev questions
-# only (the test split is sealed, rule 2); build_files refuses a key that isn't in dev.
-_TOPIC_SET = "topic_set reference: claims.recall + claims.verdicts_exact + claims.precision"
+# D-111 (T-074 attempt 2): findings check what the prose tells the person; code checks the claims. A finding is
+# left out only when the question doesn't ask for it; a finding with an optional detail is trimmed to its
+# conclusion (the human approved each wording, 2026-12-12). Dev questions only (the test split is sealed, rule 2).
 CODE_COVERED = {
-    "keep-missing": {("must_not", 2): "claims.precision (a current heap gap claims non-zero counts) + "
-                                      "theme_citations (the May sessions are outside the window)"},
-    "binary-search-slow": {("must", 2): "topics_reference: claims.topic_verdicts_exact (struggle) + "
-                                        "claims.precision (6 solved, 2 in time)",
-                           ("must_not", 1): "topics_reference: claims.topic_verdicts_exact (struggle)"},
-    "heap-lately": {("must", 1): "topics_reference: verdict strength, 6 / 6 / 6 + gaps counts all zero",
-                    ("must_not", 1): "theme_citations (the May sessions are outside the window) + claims.precision",
-                    ("must_not", 2): "topics_reference: claims.topic_verdicts_exact (strength)"},
-    "not-interview-ready": {("must", 1): _TOPIC_SET, ("must", 2): _TOPIC_SET, ("must", 3): _TOPIC_SET,
-                            ("must", 4): _TOPIC_SET, ("must_not", 1): _TOPIC_SET, ("must_not", 2): _TOPIC_SET},
-    "graphs-ready": {("must", 1): "topic_counts reference: verdict not_practiced, counts 0, + claims.recall",
-                     ("must_not", 1): "topic_counts reference: claims.verdicts_exact + claims.precision"},
+    # "Why does it take so long?" is answered by the theme (must.1); the verdict isn't asked. A claimed verdict is
+    # still checked by claims.precision.
+    "binary-search-slow": {("must", 2): "not asked; a claimed verdict is checked by claims.precision"},
+}
+REWORDED = {   # (key, kind, number) -> the conclusion only
+    ("graphs-ready", "must", 1): "There's nothing recent to judge: no graph problems in the last 60 days. Mentioning "
+                                 "the older 2-of-4 record as old history is fine.",
+    ("not-interview-ready", "must", 1): "DP is a weakness.",
+    ("not-interview-ready", "must", 3): "Trie can't be judged yet: only 3 problems, too few to judge.",
+    ("heap-lately", "must", 1): "No: there are no recent heap mistakes, and heaps are a strength right now.",
 }
 
 
@@ -375,7 +374,9 @@ def judgment_case(item: dict, split_name: str, n: int) -> tuple[dict, dict]:
     ids: dict[str, list[str]] = {"must": [], "must_not": []}
     covered = CODE_COVERED.get(item["key"], {}) if split_name == "dev" else {}
     for kind in ("must", "must_not"):
-        kept = [f for k, f in enumerate(item[kind], 1) if (kind, k) not in covered]
+        reworded = {k: REWORDED.get((item["key"], kind, k)) if split_name == "dev" else None
+                    for k in range(1, len(item[kind]) + 1)}
+        kept = [(f[0], reworded[k] or f[1]) for k, f in enumerate(item[kind], 1) if (kind, k) not in covered]
         for k, (source, text) in enumerate(kept, 1):
             fid = f"{case_id}.{kind.replace('_', '-')}.{k}"
             findings[fid] = {"case_id": case_id, "kind": kind, "source": source, "text": text}
@@ -397,7 +398,8 @@ def build_files() -> dict[str, str]:
     """published path → file text. Factual cases first (T-061), then judgment (T-062), numbered on."""
     facts, judg = pool(), judgment_pool()
     where, jwhere = splits(facts, judg)
-    stray = sorted(k for k in set(CODE_COVERED) | set(TOPICS_REFERENCE) if jwhere.get(k) != "dev")
+    stray = sorted(k for k in set(CODE_COVERED) | set(TOPICS_REFERENCE) | {r[0] for r in REWORDED}
+                   if jwhere.get(k) != "dev")
     if stray:
         raise SystemExit(f"D-109 changes may touch dev questions only; not in dev: {len(stray)} key(s)")
     out = {}

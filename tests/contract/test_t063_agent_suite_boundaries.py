@@ -44,7 +44,7 @@ def test_the_committed_dev_findings_load():
 
     findings = load_findings("dev")
     used = {f for c in load_cases("agent", "dev") for f in c.expected["expected_findings"] + c.expected["forbidden_findings"]}
-    assert used == set(findings) and len(findings) == 6      # dev-v6: theme and decoy findings only (D-109)
+    assert used == set(findings) and len(findings) == 19     # dev-v7: restored, one left out (D-111)
 
 
 @pytest.mark.parametrize("loader", ["cases", "findings"])
