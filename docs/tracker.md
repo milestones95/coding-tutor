@@ -1792,7 +1792,7 @@ stay one line in the milestone table until T-070 closes.
 | T-074 | Code checks the claims (D-109); findings, worded as the conclusion only, check the prose (D-111) | test | M | required | ✅ |
 | T-075 | Prose writer v2: no re-ranking or false comparisons | build | M | required | ✅ |
 | T-076 | M8: the agent's first sealed test-split run (aggregates only) | test | S | none | ✅ |
-| T-077 | M8: Part 2 model comparison on dev (gpt-5.5 vs Sonnet 5.5 vs Opus 5.5) | test | M | none | ⬜ |
+| T-077 | M8: Part 2 model comparison on dev (gpt-5.5 vs Sonnet 5.5 vs Opus 5.5) | test | M | none | ⛔ blocked |
 
 ### T-070 · agent-v2: median minutes over solved problems only
 **Milestone:** M8 · **Size:** M · **Owner:** build · **Test assets:** required · **Depends on:** T-069 ✅ · **Traces to:** D-097; arch §17.5 ("Solve time is a fact, not a verdict"); T-069's finding (1).
@@ -1903,6 +1903,7 @@ stay one line in the milestone table until T-070 closes.
 ### T-077 · M8: Part 2 model comparison on dev
 **Milestone:** M8 · **Size:** M · **Owner:** test · **Traces to:** eval plan (model comparison); M7's Part 1 comparison.
 **Done when:** a 3-repeat dev run per model (openai:gpt-5.5 = the baseline already recorded, anthropic:claude-sonnet-5-5, anthropic:claude-opus-5-5; the writer follows the agent's model, D-108; the judge stays openai:gpt-5.5, calibrated) is recorded in the comparison table with accuracy metrics, cost per run and latency. Estimate shown before each run.
+**Log:** 2026-12-12 runs for anthropic:claude-sonnet-5-5 and -opus-5-5 (20261212T025046Z-fe9c150d, 20261212T025047Z-0fbeb162): every case `LLMConfigError: chat() isn't supported for anthropic`; $0, no model call. The Anthropic adapter's `chat()` was left out at T-055 ("comes with the Part 2 model comparison"). Records renamed `*.failed.json` so the estimator doesn't read a $0 history. **Blocked** on building it, which needs an architecture decision first: in a tool-use conversation Anthropic requires earlier `thinking` blocks to be sent back unchanged, and the provider-neutral `Message` has no place for them.
 
 
 ## Eval baselines (dev)
@@ -2104,3 +2105,4 @@ Every item has a trigger: the condition that would make it worth doing.
 | 2026-12-12 | — | — | — | Pinned baseline (agent-v5 + agent_prose-v2, dev-v7): findings 1.00, themes 1.00, prose 0.98, precision 0.96, recall 0.93, verdicts 0.95, trajectory 1.00, grounding 0.97; $4.81. Three new one-repeat misses, all caught by the eval, Deferred with triggers. |
 | 2026-12-12 | — | — | T-076, T-077 | `/pm plan` M8 (the human: "ok do m8"): T-076 sealed test-split run (M8 approved in `evals/test_approvals.json`), T-077 Part 2 model comparison. |
 | 2026-12-12 | T-076 | — | — | First agent test-split run: code-checked metrics, prose, themes 1.00 on test; findings 0.67 (pre-D-111 wording on test). $1.84. **✅** |
+| 2026-12-12 | T-077 | — | — | **Blocked**: Anthropic `chat()` was never built (deferred at T-055); building it needs an architecture call on carrying thinking blocks across tool turns. $0. |
