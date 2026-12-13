@@ -2196,6 +2196,7 @@ and the matching `.claude/commands/` file for one named task, and list its paths
 <role> <base>` exits non-zero when a builder diff touches a tester path, a tester diff touches `src/`, or either
 touches `evals/data/calibration/`; acceptance tests cover each case. (3) One dry run per role, logged here.
 **Not included:** a `PreToolUse` hook (D-117: only if a breach is seen); a PM subagent.
+**Log:** 2026-12-13 `/test write` (sub-agent): `tests/acceptance/test_t082_role_paths.py`, 52 acceptance tests (42 on the script as a black box in a throwaway git repo: clean builder and tester diffs pass, builder in each of 9 tester areas fails, tester in `src/`, `prompts/agent/`, `tests/unit/` fails, either role in `evals/data/calibration/` fails, paths outside both roles fail, directory-boundary prefixes, staged / unstaged / untracked / deleted / renamed paths count, every offending path printed, usage errors exit 2; 10 static on the two agent files). Contract in the file's docstring. All 52 fail on the missing script and agent files; checked against a throwaway reference script (not committed): 41/41 script tests pass, and dropping rename or untracked handling fails the matching test. Done when (3), one dry run per role, is for `/test run`.
 
 ### T-083 · Before-numbers on dev-v8
 **Traces to:** D-117; rule 7. **Done when:** a 3-repeat dev run at today's pins is in the baselines table with
