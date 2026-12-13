@@ -19,8 +19,8 @@ def _weakest_with_dp_median(median):
 
 
 def test_dw1_the_grader_is_claims_v2():
-    # T-074 bumped it to v3 (topics_reference); the v2 rounding rule is unchanged
-    assert AgentClaims.name == "claims" and AgentClaims.version in ("v2", "v3")
+    # T-074 bumped it to v3 (topics_reference), T-087 to v4 (ranked right); the v2 rounding rule is unchanged
+    assert AgentClaims.name == "claims" and AgentClaims.version in ("v2", "v3", "v4")
 
 
 def test_dw2_an_exact_half_rounds_up_like_sqlite():

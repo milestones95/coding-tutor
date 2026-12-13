@@ -2189,7 +2189,7 @@ M9 closed and the human approved D-117 and the eval-plan edit, 2026-12-13. Names
 | T-084 | Rubric spec + labelling guide (pass/fail checks, 0–3 anchors, general examples) | test | M | required | ✅ | — |
 | T-085 | Calibration set v2: ~25 labelled answers + 10 holdout outside the repo (the human labels) | test | M | required | ⬜ | T-084 (T-090's deeper answers help) |
 | T-086 | `evals/calibrate/agreement.py`: ordinal metrics (exact, within 1, caught, constant-judge baseline) | test | S | required | 🔄 | — |
-| T-087 | "Ranked right" code check in `claims` (the computable half of `worst_first`) | test | S | required | ⬜ | — |
+| T-087 | "Ranked right" code check in `claims` (the computable half of `worst_first`) | test | S | required | 🔄 | — |
 | T-088 | Judge v3 (`prompts/judges/agent_answer/v3.md` + grader, new metric names + display names for old ids): calibrate, planted-error test, holdout, tag | test | M | required | ⬜ | T-084 – T-087 |
 | T-089 | Judge-v3 baseline: agent dev suite × 3 at the T-083 pins | test | S | none | ⬜ | T-088 |
 | T-090 | "Why" fields for each repeated mistake on the fact sheet + answer writer (`agent_prose`) v3 that explains them (built, not tuned) | build | M | required | ⬜ | T-082 |
@@ -2249,7 +2249,40 @@ environment only, as in T-082's log); ruff clean; `uv run mypy` clean (the gate 
 `evals/data/calibration/` read. Needs a fresh `/test run` (own assets) and the human's call on the open points
 in the report (one-sided N/A excluded from n; a score with no human ≤ 1 fails).
 
-### T-087 – T-091
+### T-087 · "Ranked right" code check
+**Traces to:** D-117 (4); rubric `evals/graders/agent_answer_rubric.md` §4.3, §5; D-075's ranking rules; the T-087
+finding below. **Done when:** (1) "ranked right" (`claims.ranked_right`) applies only to a case with a severity
+ranking (a `topic_ranking` reference, or an `expected.ranking_reference` block), and no other case gets it;
+(2) a dropped top item scores 0; (3) problem-list date order is its own metric under its old id, `claims.order`,
+unchanged; (4) the display name "ranked right" is recorded for T-088 (no display-name mechanism exists);
+(5) claims v4, with the tests that pin the version updated; `tests/acceptance/test_t087_ranked_right.py` passes;
+(6) the human has decided which dev judgment cases, if any, gain a ranking reference (an expected-answer change,
+rule 10). **Not included:** any change to a dev or test case; the judge's `worst_first` (T-088).
+**Log:** 2026-12-13 `/test write` (sub-agent; no LLM calls; nothing under `evals/data/calibration/` or
+`evals/data/*/test/` read). `evals/graders/agent_claims.py` → **claims v4**: new `claims.ranked_right`, which reuses
+`_tie_groups`. It applies when the case has a `topic_ranking` reference or an `expected.ranking_reference` block
+(the shape of `topics_reference`; none in the dataset yet), and not when the ranking is empty. It passes when the
+claimed topics include an item from the top tie group and never go backwards in rank. A missing top item scores 0
+(v3 gave 1.00, or no grade when nothing matched). `claims.order` is now emitted for `problem_list` only, with its
+v3 behaviour, so dev-004's history lines up. On dev-001 and dev-007 the order grade moves from `claims.order` to
+`claims.ranked_right`, so old `claims.order` aggregates (n=9 over dev-001/004/007) don't compare with new ones
+(n=3, dev-004 only). Id choice: the eval-upgrade plan lists "ranked right" as a new metric (T-087), and D-117 (7)
+says old ids keep their meaning; mapping `claims.order` → "ranked right" would mislabel date order. **Display
+name for T-088:** `claims.ranked_right` → "ranked right", `claims.order` → "date order" (proposed). Tests:
+`test_t087_ranked_right.py` 33 acceptance (16 fail against claims v3); T-064 tests that pinned `claims.order` on dev-001
+moved to `claims.ranked_right` (same values), T-071's version pin allows v4. Claims tests (T-064, T-071, T-074,
+T-087) 83 passed; contract + acceptance + unit 1520 passed, 6 failed + 9 errors, all environment-only in the
+worktree (settings resolve to the main checkout, no `ux-extension/node_modules`, no ignored `evals/results/`);
+ruff and mypy clean. **For the human (rule 10), proposed only, nothing written:** dev-016 ("Should I spend next week
+on dynamic programming or heaps?", a "which first" choice) gains a `ranking_reference`: D-075's ranking SQL
+(`build_agent_cases.ranking` with `AND v.label IN ('dynamic_programming', 'heap')` in `ranked` and no `rk`
+cutoff) gives dynamic_programming 4/10, then heap 6/6. Considered and proposed N/A: dev-013 ("not interview
+ready": a set, not a ranking; most of its topics have < 5 problems, which D-075 doesn't rank), dev-010 (gaps, not
+a ranking), dev-014 (all `not_practiced`). Rubric mismatch to decide: dev-007 ("which topic takes me longest") has a
+`topic_ranking` reference, so ranked right applies, but "longest" isn't in §4.3's ranking words, so `worst_first`
+would be N/A. 🔄 waiting on the human's call on dev-016 and dev-007, then `/test run`.
+
+### T-088 – T-091
 One line each until T-084 closes (plan one step ahead): see the table and `docs/eval-upgrade-plan.md` Phases 3–5.
 
 **T-088 (the human, 2026-12-13, with the T-084 approval):** Holdout runs write no answers, reasons or request bodies inside the repo (calibration `--out` outside the repo, enforced by T-086; LLM request-body logs pointed outside or deleted — a builder change if the client needs one).

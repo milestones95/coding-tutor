@@ -17,8 +17,20 @@ is left out, so it never lifts an average. A run with no answer scores 0 on ever
                            A median is over the counted problems in the window that were solved (D-097).
     claims.verdicts_exact  of the reference items claimed, those whose verdict equals the reference; a missing
                            verdict is wrong.
-    claims.order           ranking and problem-list answers: the reference items appear in reference order;
-                           items tied in the reference may come in either order.
+    claims.ranked_right    "ranked right" (T-087, D-117 (4); the computable half of the rubric's `worst_first`).
+                           Applies only when the case carries a severity ranking: a `topic_ranking` reference
+                           (D-075: rate ascending, or median descending; ties at the cutoff included), or an
+                           `expected.ranking_reference` block on any other case. Passes (1.0) when the answer's
+                           topics hold a top-ranked reference item and the reference items it claims never go
+                           backwards in rank; tied items may come in either order. A dropped top item scores 0,
+                           even when the rest are in order (the rubric's worst case); a missed lower item is
+                           recall's job. An item outside the reference is precision's job.
+    claims.order           problem-list answers only (T-087: the date order, which is not a severity ranking,
+                           keeps this name so its history lines up): the reference items claimed appear in
+                           reference order; items tied in the reference may come in either order.
+
+An optional `expected.ranking_reference` (T-087) has the shape of `topics_reference`: `reference_sql` plus a
+frozen `reference_result` with `label`, `problems` and `passed_in_time` columns, rows in D-075 rank order.
 
 A judgment case may carry a second reference, `expected.topics_reference` (D-109, T-074): the topics a right
 answer must claim, with the verdict the fixture computes. It adds two metrics (only for those cases):
@@ -41,7 +53,7 @@ from evals.graders.base import Grade, GradeContext
 REPO = Path(__file__).resolve().parents[2]
 FIXTURE = REPO / "evals" / "fixtures" / "progress.db"
 THEMES = REPO / "evals" / "fixtures" / "themes.json"
-STRICT = {"topic_ranking", "problem_list"}
+STRICT = {"topic_ranking", "problem_list"}      # answers must name only reference items
 FAILURE_KEYS = ("wrong_approach", "implementation_bug", "too_slow", "did_not_finish", "over_time")
 COUNT_KEYS = ("problems", "solved", "passed_in_time")
 
@@ -133,7 +145,8 @@ def _ratio(hits: int, n: int) -> float:
 
 class AgentClaims:
     name = "claims"
-    version = "v3"                  # T-074: + topics_reference (topic_recall, topic_verdicts_exact); T-071: rounding
+    version = "v4"                  # T-087: claims.ranked_right (ranking cases, drop-the-top fails; + ranking_reference),
+                                    # claims.order kept for problem lists only. v3 T-074: + topics_reference; T-071: rounding
     kind = "deterministic"
 
     def grade(self, case, output: dict, ctx: GradeContext) -> list[Grade]:
@@ -156,7 +169,9 @@ class AgentClaims:
         applies = {"precision": True, "recall": bool(required),
                    "counts_exact": (check == "gaps" and bool(required))
                                    or any(c in cols for c in COUNT_KEYS + ("median_min",)),
-                   "verdicts_exact": "verdict" in cols, "order": check in STRICT}
+                   "verdicts_exact": "verdict" in cols, "order": check == "problem_list"}
+        ranking = _ranking_rows(e, check, ref_rows)
+        applies["ranked_right"] = bool(ranking and ranking[0])    # an empty ranking has no order to get right
 
         topics_ref = e.get("topics_reference")
         if topics_ref:
@@ -206,12 +221,26 @@ class AgentClaims:
             grades.append(Grade(metric="claims.verdicts_exact", value=_ratio(len(matched) - len(wrong), len(matched)),
                                 detail=f"wrong verdicts: {wrong}" if wrong else None))
 
-        if applies["order"] and matched:
+        if applies["order"] and matched:       # problem lists: date order, unchanged since v1
             group = _tie_groups(ref_rows, key, cols)
             seq = [group[it.get(key)] for it in claimed[block] if it.get(key) in group]
             in_order = all(a <= b for a, b in zip(seq, seq[1:]))
             grades.append(Grade(metric="claims.order", value=1.0 if in_order else 0.0,
                                 detail=None if in_order else f"claimed order {[it.get(key) for it in claimed[block]]}"))
+
+        if ranking and applies["ranked_right"]:      # T-087: ranked right
+            rank_rows, rank_cols = ranking
+            group = _tie_groups(rank_rows, "label", rank_cols)
+            order = [t.get("label") for t in claimed["topics"]]
+            seq = [group[k] for k in order if k in group]
+            top = [r["label"] for r in rank_rows if group[r["label"]] == 0]
+            if 0 not in seq:
+                value, detail = 0.0, f"top item missing: {top}; claimed {order}"
+            elif any(a > b for a, b in zip(seq, seq[1:])):
+                value, detail = 0.0, f"claimed order {order}"
+            else:
+                value, detail = 1.0, None
+            grades.append(Grade(metric="claims.ranked_right", value=value, detail=detail))
 
         if topics_ref:      # D-109: the computable conclusion, checked against the second reference
             rcols = topics_ref["reference_result"]["columns"]
@@ -225,6 +254,17 @@ class AgentClaims:
             grades.append(Grade(metric="claims.topic_verdicts_exact", value=_ratio(len(want) - len(wrong), len(want)),
                                 detail=f"wrong or missing verdict: {wrong}" if wrong else None))
         return grades
+
+
+def _ranking_rows(e: dict, check: str, ref_rows: list[dict]) -> tuple[list[dict], list[str]] | None:
+    """The severity ranking "ranked right" grades against, or None when the case has none (T-087)."""
+    rr = e.get("ranking_reference")
+    if rr:
+        rcols = rr["reference_result"]["columns"]
+        return [dict(zip(rcols, row)) for row in rr["reference_result"]["rows"]], rcols
+    if check == "topic_ranking":
+        return ref_rows, e["reference_result"]["columns"]
+    return None
 
 
 def _tie_groups(rows: list[dict], key: str, cols: list[str]) -> dict:
