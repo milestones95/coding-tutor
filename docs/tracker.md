@@ -4,7 +4,7 @@
 > only `/test` moves a task to ✅. Every status change gets a dated log line with evidence.
 
 **Last reviewed:** 2026-11-03 (`/pm review`, M1 close)
-**Active milestone:** M8 (T-070 planned 2026-11-28; the rest one line). M6 ✅ 2026-11-28.
+**Active milestone:** M10 (D-117; T-082 – T-085 planned, the rest one line). M9 ✅ 2026-12-13.
 **Cost of one full dev eval run:** agent suite, 3 repeats: **$4.61** ($3.34 agent + $1.27 judge; run 20261127T204856Z-0e613a28, T-069). Part 1 per-field costs are in the Model comparison table.
 
 Status: ⬜ Not started · 🔄 In progress · ⏸ Blocked (name who/what) · ✅ Done (by `/test` only)
@@ -25,7 +25,8 @@ Size: S (under an hour) · M (one session) · no L — split it
 | M6 | Part 2 evals: question set + reference SQL, the 7 graders of §17.7, answer-judge calibration, dev baseline (T-061 – T-069) | ✅ 2026-11-28 (T-069) | All seven graders produce a dev baseline |
 | M7 | Model comparison + test split — **Part 1 only** for now; dataset v2 first (T-038 – T-041) | ✅ 2026-11-19 (T-049) | Comparison table below |
 | M8 | Part 2 model comparison + the agent's first test-split run (M7's Part 2 half, moved out of M6 2026-11-21); agent-v2 median rule first (T-070) | ✅ 2026-12-12 (T-070 – T-078) | Part 2 rows in the comparison table; test-split aggregates logged |
-| M9 | Ask page (D-116): `tutor.agent.ask`, `tutor serve` + `POST /api/ask` (T-080), the page (T-081) | 🔄 | A question typed on the page is answered by the agent with its steps shown |
+| M9 | Ask page (D-116): `tutor.agent.ask`, `tutor serve` + `POST /api/ask` (T-080), the page (T-081) | ✅ 2026-12-13 (T-081) | A question typed on the page is answered by the agent with its steps shown |
+| M10 | Rubric answer judge + answers that explain why (D-117; `docs/eval-upgrade-plan.md`): subagent roles, judge v3 calibrated on 0–3 scores, "why" fields for each repeated mistake, agent tuned against the frozen judge (T-082 – T-091) | 🔄 | `explains_why` and `covers_the_points` above the judge-v3 baseline by more than the spread, every pass/fail check and code check inside its band, holdout in the same direction |
 
 ---
 
@@ -2150,13 +2151,15 @@ Every item has a trigger: the condition that would make it worth doing.
 | 2026-12-12 | — | — | T-078 | `/pm idea` Anthropic `chat()` (the human: "Build it"): **Add**, unblocks T-077. `/architect` D-114, §17.10. |
 | 2026-12-12 | T-078 | — | — | Anthropic `chat()` built (D-114); live smoke on Sonnet 5.5 answered. **✅**; T-077 unblocked. |
 | 2026-12-12 | T-077 | — | — | Part 2 model comparison: gpt-5.5 findings 1.00 / recall 0.93 / grounding 0.97; Sonnet 0.83 / 0.87 / 0.74 at −42 % cost, −30 % latency; Opus 0.78 / 0.92 / 0.76, highest cost. gpt-5.5 stays. **✅ M8 done** (T-076, T-077, T-078). $8.32. |
+| 2026-12-13 | — | — | T-082 – T-091 (M10) | `/pm idea` rubric judge + deeper answers + subagents (`docs/eval-upgrade-plan.md`): **Add** as M10. It teaches ordinal judging and calibration, judge-overfit holdouts and role-checked subagents, which no task covers; it isn't out of scope (depth names techniques, never code); it blocks no milestone but meets D-108's revisit trigger (prose too vague). Displaces nothing active; closes two Deferred items (D-103 one-off prose, dev-014). D-117 proposed; eval-plan edit awaits the human. |
+| 2026-12-13 | T-081; **M9 ✅** | M10 | — | The human approved D-117 and the eval-plan wording, and confirmed T-081's browser check. Plain names for the answer checks (D-117 (7)). |
 
 ## Tasks — active milestone: M9: the ask page (D-116, architecture §18)
 
 | ID | Title | Owner | Size | Test assets | Status |
 |---|---|---|---|---|---|
 | T-080 | `tutor.agent.ask` + `tutor serve` + `POST /api/ask` (§18.1–18.2) | build | M | required | ✅ |
-| T-081 | The ask page, `static/index.html` (§18.3) | build | S | required | 👀 |
+| T-081 | The ask page, `static/index.html` (§18.3) | build | S | required | ✅ |
 
 ### T-080 · The ask path and the HTTP API
 **Traces to:** architecture §18.1–18.2, D-116. **Done when:** `tests/acceptance/test_t080_ask_api.py` passes;
@@ -2167,4 +2170,49 @@ Every item has a trigger: the condition that would make it worth doing.
 **Traces to:** architecture §18.3, D-116. **Done when:** `tests/acceptance/test_t081_ask_page.py` passes and a
 live question on the fixture is answered in the browser with its steps shown. **Not included:** styling beyond
 readable defaults, markdown rendering, history persistence.
-**Log:** 2026-12-12 `/test write`: 6 static acceptance tests (one file, no external requests, POSTs /api/ask, db choice, reads the reply fields, no HTML sinks); all fail on the missing page. 2026-12-12 `/build` (sub-agent): one file, DOM + textContent only. `/test run`: 6/6, served at `/` (200, text/html). **👀** the hand check in a browser (Done when 2) waits on the human.
+**Log:** 2026-12-12 `/test write`: 6 static acceptance tests (one file, no external requests, POSTs /api/ask, db choice, reads the reply fields, no HTML sinks); all fail on the missing page. 2026-12-12 `/build` (sub-agent): one file, DOM + textContent only. `/test run`: 6/6, served at `/` (200, text/html). **👀** the hand check in a browser (Done when 2) waits on the human. 2026-12-13: **the human confirmed the browser check** (Done when 2). `/test run`: T-080 + T-081 acceptance 26/26 at b854c6a. **✅** M9 done.
+
+## Tasks — M10: rubric answer judge + answers that explain why (D-117)
+
+M9 closed and the human approved D-117 and the eval-plan edit, 2026-12-13. Names follow the glossary in the plan (D-117 (7)). Plan: `docs/eval-upgrade-plan.md`.
+**Order.** T-082 first, then T-083. After that, two tracks run in parallel (subagents, one worktree each). Track A is the judge: T-084 → T-085, with T-086 and T-087 alongside, then T-088 → T-089. Track B is the agent build: T-090, built and unit-tested but **not scored** until T-089 tags judge v3. Tuning (T-091) is one change per round, against the frozen judge.
+
+| ID | Title | Owner | Size | Test assets | Status | Depends on |
+|---|---|---|---|---|---|---|
+| T-082 | Subagent roles: `.claude/agents/tester.md`, `builder.md`, `scripts/check_role_paths.py` | build | S | required | ⬜ | — |
+| T-083 | Before-numbers: agent dev suite × 3 on dev-v8 at agent-v5 + agent_prose-v2 + judge v2 | test | S | none | ⬜ | — |
+| T-084 | Rubric spec + labelling guide (pass/fail checks, 0–3 anchors, general examples) | test | M | required | ⬜ | — |
+| T-085 | Calibration set v2: ~25 labelled answers + 10 holdout outside the repo (the human labels) | test | M | required | ⬜ | T-084 (T-090's deeper answers help) |
+| T-086 | `evals/calibrate/agreement.py`: ordinal metrics (exact, within 1, caught, constant-judge baseline) | test | S | required | ⬜ | — |
+| T-087 | "Ranked right" code check in `claims` (the computable half of `worst_first`) | test | S | required | ⬜ | — |
+| T-088 | Judge v3 (`prompts/judges/agent_answer/v3.md` + grader, new metric names + display names for old ids): calibrate, planted-error test, holdout, tag | test | M | required | ⬜ | T-084 – T-087 |
+| T-089 | Judge-v3 baseline: agent dev suite × 3 at the T-083 pins | test | S | none | ⬜ | T-088 |
+| T-090 | "Why" fields for each repeated mistake on the fact sheet + answer writer (`agent_prose`) v3 that explains them (built, not tuned) | build | M | required | ⬜ | T-082 |
+| T-091 | Agent tuning rounds against judge v3 (≤ 5, one change each) + Part 1 regression; M10 checkpoint | build | M | required | ⬜ | T-089, T-090 |
+
+### T-082 · Subagent roles and the path check
+**Traces to:** D-117 (6); rule 11. **Done when:** (1) the two agent files tell the subagent to follow `CLAUDE.md`
+and the matching `.claude/commands/` file for one named task, and list its paths. (2) `check_role_paths.py
+<role> <base>` exits non-zero when a builder diff touches a tester path, a tester diff touches `src/`, or either
+touches `evals/data/calibration/`; acceptance tests cover each case. (3) One dry run per role, logged here.
+**Not included:** a `PreToolUse` hook (D-117: only if a breach is seen); a PM subagent.
+
+### T-083 · Before-numbers on dev-v8
+**Traces to:** D-117; rule 7. **Done when:** a 3-repeat dev run at today's pins is in the baselines table with
+versions. No dev-v8 baseline exists yet (T-079 moved 2 questions to dev). **Not included:** any change.
+
+### T-084 · Rubric spec and labelling guide
+**Traces to:** D-117 (3), (4). **Done when:** the spec defines each pass/fail check and each 0–3 anchor, using the plan's names, with an example
+written in general terms (rule 9: no dataset case). It states that extra true detail never lowers a score, says
+which half of `covers_the_points` and `worst_first` is code, and the human approves the wording in this log.
+**Not included:** the judge prompt (T-088).
+
+### T-085 · Calibration set v2
+**Traces to:** D-117 (7); rule 8; D-102's method. **Done when:** ~25 dev answers carry the human's grade for
+every applicable check and score. Every score level and every check has known examples, including failures, from
+real runs, detailed-prompt variants and edited copies with one recorded change each (true detail added; plausible
+unsupported detail added). 10 holdout answers sit outside the repo, and only their count and location class are
+logged here. **Not included:** any agent or Claude filling in a grade (rule 11).
+
+### T-086 – T-091
+One line each until T-084 closes (plan one step ahead): see the table and `docs/eval-upgrade-plan.md` Phases 3–5.

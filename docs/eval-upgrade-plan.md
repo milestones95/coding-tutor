@@ -15,7 +15,7 @@ differently, and that changes the fix.
 | First draft | This plan | Why |
 |---|---|---|
 | "The judge compares to a reference, so extra correct info fails" | The penalty comes from the **prose rule** (D-103), plus a pipeline that can't carry detail | See *Diagnosis* below |
-| Fix only the judge, then tune the agent prompt | Fix the judge **and** the claims schema and prose writer. Prompt tuning alone can't add depth | The prose writer only sees the claims, and a theme is "one short phrase" |
+| Fix only the judge, then tune the agent prompt | Fix the judge **and** the fact sheet and answer writer. Prompt tuning alone can't add depth | The prose writer only sees the claims, and a theme is "one short phrase" |
 | New `evals/judge/` folder; move judge files there | Keep `evals/graders/` and `prompts/judges/` | Rule 11 already names these paths, and moving them breaks the manifest and contract tests for nothing |
 | Build `compare_to_labels` | Extend `evals/calibrate/` (`calibrate_judge.py`, `agreement.py`) to handle ordinal scores | It already exists and already applies D-102's bar: agreement plus catching misses |
 | `EVAL_MAP.md`, `BASELINE.md`, `evals/results/baseline-*.json` | Baselines go in `docs/tracker.md`; runs stay in `evals/results/index.jsonl` | "Where things live": the tracker holds all baselines |
@@ -23,6 +23,54 @@ differently, and that changes the fix.
 | ±1 agreement on a 1–5 scale | A 0–3 anchored scale, exact agreement plus a "catches low scores" bar | On a 5-point scale, a judge that always says 3 lands within ±1 most of the time |
 | "Accuracy: any drop is rejected" | A correctness **gate**, plus the planted-error test (D-112) | A single noisy run can "drop", and a lenient judge can hold accuracy steady while letting falsehoods through |
 | Holdout outside the repo | Keep it, and keep it separate from the sealed agent test split | They guard different things: the holdout catches judge overfit, the test split catches agent overfit |
+
+---
+
+## Names used in this plan
+
+The old names come from the code and the decisions so far. They stay in historical records and file
+paths, so old results still line up. Everything new in M10 uses the new names, and the eval report prints
+the new names for the old metrics too (T-088).
+
+**Things in an answer**
+
+| New name | Old name | What it is |
+|---|---|---|
+| **answer text** | prose | The paragraph the person reads |
+| **answer writer** | prose writer, `agent_prose` | The model call that turns the fact sheet into the answer text (D-108) |
+| **fact sheet** | claims, claims block | The structured facts the agent hands in: topics, counts, verdicts, repeated mistakes, time window |
+| **repeated mistake** | theme | One specific mistake that shows up in 2 or more failed sessions, with those sessions cited |
+| **must-say points** | expected findings | Conclusions a good answer to this question has to reach |
+| **must-not-say points** | forbidden findings | Wrong conclusions the answer must not reach, such as calling a one-off mistake recurring |
+
+**Pass/fail checks (the judge; any fail fails the answer)**
+
+| New name | Replaces | Passes when |
+|---|---|---|
+| `answers_the_question` | — (new) | The answer gives the conclusion asked for |
+| `nothing_made_up` | `answer_judge.prose` | Every statement is backed by the fact sheet or by session text the agent retrieved |
+| `avoids_must_not_say` | forbidden half of `answer_judge.findings` | No must-not-say point is said or implied |
+| `mistakes_match_sessions` | `answer_judge.themes` | Every cited session really shows the repeated mistake it's cited under |
+
+**Scores, 0–3 (the judge)**
+
+| New name | Old draft name | Measures |
+|---|---|---|
+| `covers_the_points` | coverage | How many must-say points and claimed weaknesses the answer text passes on |
+| `explains_why` | depth | How specifically it says what went wrong and why |
+| `worst_first` | priority | Whether weaknesses come in order of severity (ranking questions only) |
+
+**Code checks (no model)**
+
+| Display name | Metric id (unchanged) | Checks |
+|---|---|---|
+| facts correct | `claims.precision` | Every fact on the fact sheet is true in the database |
+| weaknesses found | `claims.recall`, `claims.topic_recall` | The fact sheet includes every weakness the reference query finds |
+| ranked right | (new, T-087) | The fact sheet's order matches the reference ranking |
+| numbers traced | `grounding` | Every number in the answer text appears in a query result |
+| time window right | `lookback` | The answer used the window the question asked for |
+| mistakes cite enough sessions | `theme_citations` | Each repeated mistake cites at least 2 real failed sessions |
+| tool use sound | `trajectory` | Queried before answering, recovered from errors, no repeated queries |
 
 ---
 
@@ -123,16 +171,16 @@ Phase 0  main: /pm idea + decision ──────────────►
 Phase 1  tester A: rubric spec + labelling guide ─► Miles approves
 Phase 2  Miles labels ─────────────────────────────────────────┐
          tester B: agreement.py ordinal metrics (no labels needed)  │
-         builder C (track B): Theme schema + prose v3 + unit tests  │  ← built, not tuned
+         builder C (track B): fact-sheet why fields + answer writer v3 + unit tests  │  ← built, not tuned
 Phase 3  tester D: judge v3 vs. labels ◄─────────────────────────────┘
          calibration runs ×3 in parallel → Miles runs holdout → tag judge v3
 Phase 4  builder E: one change per round; each round's 3 dev runs + Part 1 regression run in parallel
          tester F (fresh): /test run per task
 ```
 
-- **Track B** (builder C) is the main speed-up. The schema and prose-writer changes in Phase 4 steps 1–2
+- **Track B** (builder C) is the main speed-up. The fact-sheet and answer-writer changes in Phase 4 steps 1–2
   don't need the judge to *build*. They only need it to *score*. Built early, they also supply deeper
-  candidate answers for Miles to label, which fills in the top of the depth scale.
+  candidate answers for Miles to label, which fills in the top of the `explains_why` scale.
 - **Tuning stays sequential.** Phase 4 is one change per round, judged against the frozen judge. Parallel
   runs make each round faster. They don't let two changes be judged at once.
 - **Eval runs fan out.** The 3 repeats of any measurement, and the Part 1 regression check, run as
@@ -176,10 +224,10 @@ Goal: `docs/` or `prompts/judges/agent_answer/` gets a rubric spec that Miles si
 
 | Gate | Passes when | Replaces |
 |---|---|---|
-| `answers_question` | The answer gives the conclusion the question asks for. Naming **one** real weakness out of several passes. Missing the others costs coverage, not the gate | — (new; D-109 (1)) |
-| `supported` | Every statement about the data is backed by the claims or by session text the agent retrieved | prose rule (D-103) |
-| `no_forbidden` | No forbidden finding is said or implied, including through a theme | forbidden half of `findings` |
-| `themes_match` | Each theme names one specific mistake that every cited session shows | `themes` (unchanged) |
+| `answers_the_question` | The answer gives the conclusion the question asks for. Naming **one** real weakness out of several passes. Missing the others costs coverage, not the gate | — (new; D-109 (1)) |
+| `nothing_made_up` | Every statement about the data is backed by the fact sheet or by session text the agent retrieved | `answer_judge.prose` (D-103) |
+| `avoids_must_not_say` | No must-not-say point is said or implied, including through a repeated mistake | forbidden half of `answer_judge.findings` |
+| `mistakes_match_sessions` | Each repeated mistake is one specific mistake that every cited session shows | `answer_judge.themes` (same rule) |
 
 Code checks stay as they are: claims, grounding, lookback, theme citations and trajectory.
 
@@ -187,34 +235,34 @@ Code checks stay as they are: claims, grounding, lookback, theme citations and t
 
 | Criterion | 0 | 1 | 2 | 3 |
 |---|---|---|---|---|
-| **coverage** — expected findings present | none | some | most | all |
-| **depth** — why, for each weakness | label only ("wrong approach", "too slow") | names the topic-level pattern | names the concrete technique used and what it should have been | technique, plus the kind of input it breaks on, tied to the sessions |
-| **priority** — order by severity *(N/A unless the question asks for a ranking or "weakest")* | wrong order or a top item missing | top item right, rest wrong | mostly right | right, ties included |
+| **`covers_the_points`** — must-say points present | none | some | most | all |
+| **`explains_why`** — why, for each weakness | label only ("wrong approach", "too slow") | names the topic-level pattern | names the concrete technique used and what it should have been | technique, plus the kind of input it breaks on, tied to the sessions |
+| **`worst_first`** — order by severity *(N/A unless the question asks for a ranking or "weakest")* | wrong order or a top item missing | top item right, rest wrong | mostly right | right, ties included |
 
-Depth counts only for statements that pass `supported`, so invented "why"s score 0 and fail the gate. Each
+`explains_why` counts only for statements that pass `nothing_made_up`, so invented "why"s score 0 and fail the gate. Each
 anchor gets a short example written in general terms, not taken from a dataset case. Miles approves the
 wording.
 
-Coverage is graded 0–3 (Miles, 2026-12-13). This supersedes D-101's all-or-nothing for expected findings.
+`covers_the_points` is graded 0–3 (Miles, 2026-12-13). This supersedes D-101's all-or-nothing for must-say points.
 
-**Code where the data decides, the judge only where it can't (rule 1, D-109 (2)).** Coverage and priority
+**Code where the data decides, the judge only where it can't (rule 1, D-109 (2)).** `covers_the_points` and `worst_first`
 each have a computable half, so the work is split:
 
 | Question | Checked by | Status |
 |---|---|---|
-| Did the claims name every weak topic? (DP, BFS and linked list are all struggles) | `claims.recall` / `claims.topic_recall` against reference SQL | Exists |
-| Are the claimed topics in the right severity order? | Code: claimed order against the reference ranking (D-075's ranking rules) | New code check, only where the question asks for a ranking |
-| Does the **prose** tell the person what the claims hold, in that order? | Judge: `coverage` and `priority` above | New |
-| Does the prose explain **why** (depth)? Are the expected themes present? | Judge: `depth`, `coverage` | New |
+| Did the fact sheet name every weak topic? (DP, BFS and linked list are all struggles) | `claims.recall` / `claims.topic_recall` against reference SQL | Exists |
+| Is the fact sheet in the right severity order? | Code: claimed order against the reference ranking (D-075's ranking rules) | New code check, only where the question asks for a ranking |
+| Does the **answer text** tell the person what the fact sheet holds, in that order? | Judge: `covers_the_points` and `worst_first` | New |
+| Does the answer text explain **why**? Are the must-say points there? | Judge: `explains_why`, `covers_the_points` | New |
 
-This way the judge never decides which topics are weakest. It only checks whether the prose passes on what
+This way the judge never decides which topics are weakest. It only checks whether the answer text passes on what
 code already verified. It also gives a clean read on failures: low `claims.recall` means the agent missed a
-weakness, while full recall with low judge coverage means the prose writer dropped it.
+weakness, while full recall with low `covers_the_points` means the answer writer dropped it.
 
 **Where today's extra-detail failures actually come from.** The "graphs, not practised in 60 days" kind of
-failure came from findings that *required* an optional detail ("the last one was 79 days ago"). D-111 already
+failure came from must-say points that *required* an optional detail ("the last one was 79 days ago"). D-111 already
 trimmed those to the conclusion only. The extra-detail failures still in the tracker are true details from
-sessions that no theme cites (dev-009, dev-010). The widened `supported` gate fixes those. Calibration should
+sessions that no repeated mistake cites (dev-009, dev-010). The widened `nothing_made_up` gate fixes those. Calibration should
 include both kinds as edited answers, scored to show extra true detail costs nothing.
 
 **Stop.** Miles approves the rubric.
@@ -229,10 +277,10 @@ Miles):
 - **About 25 calibration answers** in `evals/data/calibration/agent_answer/v2.jsonl`. The judge's author
   (`/test`) sees these.
 - **About 10 holdout answers outside the repo.** No agent sees them. Miles runs them.
-- **Spread across the scale.** Real runs bunch at depth 0–1, because today's agent is terse. Follow D-102's
+- **Spread across the scale.** Real runs bunch at `explains_why` 0–1, because today's agent is terse. Follow D-102's
   approach: include deeper answer variants (a detailed-prompt run of the current agent) and **edited copies**
   with one recorded change each. Some edits add true detail (this should never lower a score) and some add
-  plausible but unsupported detail (this must fail `supported`). Every scored level and every gate should
+  plausible but unsupported detail (this must fail `nothing_made_up`). Every scored level and every gate should
   have known examples, including failures.
 
 Claude's only job here: if Miles asks, generate candidate answers (current agent, plus terse and detailed
@@ -247,9 +295,9 @@ Branch `eval/phase-3-judge`.
 1. Write `prompts/judges/agent_answer/v3.md` and the grader changes:
    - Per-criterion output with a reason for each.
    - The judge is shown the session texts the agent **retrieved** (from the run's tool log), not only the
-     cited ones. It never sees labels, reference SQL, notes or finding sources (D-014; T-067's contract test
+     cited ones. It never sees labels, reference SQL, notes or where a must-say point came from (D-014; T-067's contract test
      stays).
-   - Runner output per case: `{case_id, gates: {...}, scores: {coverage, depth, priority}, reasons: {...}}`.
+   - Runner output per case: `{case_id, gates: {...}, scores: {covers_the_points, explains_why, worst_first}, reasons: {...}}`.
 2. Extend `evals/calibrate/agreement.py` for ordinal criteria. For each criterion, report:
    - exact agreement, and agreement within 1
    - **catches:** of the answers Miles scored ≤ 1, the share the judge also scored ≤ 1
@@ -269,11 +317,11 @@ Branch `eval/phase-3-judge`.
 6. Miles approves. Record the result in `evals/calibration.json` and `docs/decisions.md` (rule 8), then tag
    `agent-answer-judge-v3`. **The judge is now frozen.**
 7. Re-run the agent dev suite 3 times at the current agent with judge v3. This is the **new baseline** in the
-   tracker. Expect depth near 0–1: today's agent can't express more.
+   tracker. Expect `explains_why` near 0–1: today's agent can't express more.
 
 ---
 
-## Phase 4 — Let the agent carry depth (`/build`)
+## Phase 4 — Let the agent explain why (`/build`)
 
 Branch `eval/phase-4-agent`. Scoring starts only once judge v3 is tagged. Steps 1–2 may already be built on
 track B. If so, round 1 measures them against the judge v3 baseline instead of building them. One change per
@@ -281,20 +329,20 @@ round, at most 5 rounds, each run 3 times on dev.
 
 The work, in the order to try it:
 
-1. **Claims schema.** `Theme` gets a structured why: for example `what_was_done`, `what_was_needed`, and
+1. **Fact sheet.** Each repeated mistake (`Theme` in code) gets a structured why: for example `what_was_done`, `what_was_needed`, and
    `breaks_on` (the kind of input), each grounded in a cited session's text. Code can check that each field
    is present. The judge checks that it's supported.
-2. **Prose writer** (`agent_prose` v3). Explain each theme using those fields, and lift the "keep it short"
-   cap for "why" and "what am I weak at" questions. Facts still come only from the claims.
+2. **Answer writer** (`agent_prose` v3). Explain each repeated mistake using those fields, and lift the "keep it short"
+   cap for "why" and "what am I weak at" questions. Facts still come only from the fact sheet.
 3. **Agent prompt** (`agent` v6). Read the failure explanations and timeline summaries of the sessions
    behind each theme before writing it. Rank weaknesses by severity when the question asks.
 
 **Acceptance bar** (all must hold, means compared against the Phase 3 baseline):
 
-- Depth and coverage go up by more than the run-to-run spread.
+- `explains_why` and `covers_the_points` go up by more than the run-to-run spread.
 - Every gate stays at or above its baseline mean minus spread, and **no run adds a new unsupported
   statement**.
-- The code graders (claims, grounding, lookback, theme citations, trajectory) stay inside their bands.
+- The code checks (facts correct, weaknesses found, ranked right, numbers traced, time window, citations, tool use) stay inside their bands.
 - The Part 1 suite doesn't regress. It shouldn't move, since nothing in Part 1 changes, but run it to confirm.
 - Miles's holdout moves in the same direction as dev.
 - At a milestone Miles approves: `/test run milestone` on the sealed test split, aggregates only.
@@ -321,9 +369,9 @@ The work, in the order to try it:
 
 1. **Support rule: widen.** Any session text the agent retrieved in a tool result counts as support, not only
    the cited sessions. *(Confirmed 2026-12-13.)*
-2. **Coverage: graded 0–3.** This supersedes D-101's all-or-nothing for expected findings. Forbidden findings
+2. **`covers_the_points`: graded 0–3.** This supersedes D-101's all-or-nothing for must-say points. Must-not-say points
    stay a gate.
 3. **No guard hook.** The role commands and contract tests are enough, provided they hold when work runs in
    subagents. See *Running with subagents*, which adds a path check after each subagent instead of a hook.
-4. **Holdout: start with 10.** Choose them so every criterion, priority included, gets a fair share of
+4. **Holdout: start with 10.** Choose them so every score, `worst_first` included, gets a fair share of
    cases. Grow it if the holdout comparison turns out too noisy to read.

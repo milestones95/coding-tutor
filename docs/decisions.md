@@ -1804,3 +1804,32 @@ the smallest thing that works: no auth, no persistence beyond the existing traje
 **Eval impact:** none. The agent, its prompts and the datasets are unchanged; no dev or test run is needed.
 **Reverse by:** deleting `src/tutor/web/`, the `serve` subcommand, and `tutor.agent.ask` (the CLI keeps working
 if `_ask` is restored from git).
+
+## D-117 · A rubric answer judge, and answers that explain why (supersedes D-101's all-or-nothing findings and D-103's sources; new names for the answer checks) · 2026-12-13 · human
+**Decision.** (1) **Support widens.** A statement about the data is supported when it follows from the fact sheet (the claims block),
+or from any session text the agent retrieved in a tool result during the run, not only the sessions a repeated mistake (theme)
+cites (supersedes D-103 (b)). Unsupported statements still fail the answer. (2) **Extra true detail never
+lowers a score.** (3) **Gates plus scores.** The answer judge returns four pass/fail gates (`answers_the_question`, where naming
+one real weakness of several passes; `nothing_made_up`, was `answer_judge.prose`; `avoids_must_not_say`, was the forbidden half of `answer_judge.findings`; `mistakes_match_sessions`, was `answer_judge.themes`) and three criteria scored
+0–3 on anchored levels: `covers_the_points` (must-say points, which were expected findings, and the claimed weaknesses the answer text passes on; supersedes D-101's
+all-or-nothing for expected findings), `explains_why` (why, for each weakness) and `worst_first` (order, only for ranking
+questions). (4) **Code decides what data can.** Whether a weakness was found is `claims.recall`; the ranking
+order gets a code check against the reference ranking. The judge grades only what the answer text passes on and
+explains. (5) **The why lives in the fact sheet.** `Theme` gains structured fields (what was done, what was
+needed, the kind of input it breaks on), so the answer writer (`agent_prose`) still reads the fact sheet only (D-108 holds) and code
+can check that the fields are present. `what_was_needed` names a technique, never code (eval plan: no
+"expected approach" with code). (6) **Subagents.** `/test` and `/build` may run as `tester` / `builder`
+subagents. Each subagent runs in its own worktree, a path check (`scripts/check_role_paths.py`) runs on its
+diff before merge, and a fresh tester instance verifies a builder's task. No guard hook unless a path check
+shows a breach. (7) **Names.** New metrics and new docs use plain names: answer text (prose), answer writer (prose writer), fact sheet (claims), repeated mistake (theme), must-say / must-not-say points (expected / forbidden findings). The eval report prints display names for the old metric ids. Ids, file paths and history keep the old names, so old results still compare (glossary: `docs/eval-upgrade-plan.md`, "Names used in this plan"). (8) **Calibration.** About 25 hand-labelled answers in the repo, plus 10 holdout answers
+outside it that no agent sees. Pass bar: gates as D-102. Each scored criterion ≥ 70% exact, ≥ 90% within 1,
+≥ 80% of the human's ≤ 1 scores caught, and above an always-the-most-common-score judge, on 3 of 3 runs. The new
+judge must also pass the planted-error test (D-112).
+**Why.** The human approved this, 2026-12-13. Answers are terse ("too slow", "wrong approach") and don't say which gap
+caused a failure. The cause is the pipeline: a theme is one short phrase, the writer may only restate the fact sheet,
+and the prose rule fails true detail from uncited sessions (agent-v4: dev-009, 010). The fixture's failure
+explanations already hold the detail (about 20 words, specific). Strictness stays on truth (D-109): only what
+counts as support changes, and depth earns credit.
+**Plan.** `docs/eval-upgrade-plan.md`; tasks T-082 – T-091 (M10).
+**Reverse by.** Re-pin `agent-answer-judge` v2, `agent` v5, `agent_prose` v2. The old prompts and calibration
+set stay in place.
