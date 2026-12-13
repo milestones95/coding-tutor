@@ -10,6 +10,7 @@ Every model here forbids unknown keys, and `failure_types` is a fixed five-field
 dict: OpenAI's strict mode can't express a dict, so it would have forced the counts to `{}` (D-088).
 """
 
+import copy
 from datetime import date
 from typing import Annotated, Literal
 
@@ -70,13 +71,12 @@ WhyText = Annotated[str, AfterValidator(_not_blank)]
 Technique = Annotated[str, AfterValidator(_not_blank), AfterValidator(_not_code)]
 
 
+# A mistake that repeats across ≥ 2 sessions, and why it happens (D-107, D-117 (5)). The three why fields carry
+# the explanation on the fact sheet, so the answer writer can explain the mistake while reading only the question
+# and the claims (D-108). Each is optional: answers stored before agent-v6 have none and must still load (rule 7).
+# (A comment, not a docstring: a docstring would become a `description` in the tool schema and change what
+# agent-v5 is sent; see `final_answer_tool`.)
 class Theme(_Model):
-    """A mistake that repeats across ≥ 2 sessions, and why it happens (D-107, D-117 (5)).
-
-    The three why fields carry the explanation on the fact sheet, so the answer writer can explain the mistake
-    while reading only the question and the claims (D-108). Each is optional: answers stored before agent-v6
-    have none and must still load (rule 7)."""
-
     theme: str                        # one short phrase
     session_ids: list[str] = Field(min_length=2)
     what_was_done: WhyText | None = None      # the technique or step the cited sessions used
@@ -111,8 +111,31 @@ class ProseOutput(_Model):
     answer: str
 
 
+WHY_FIELDS = ("what_was_done", "what_was_needed", "breaks_on")
+WHY_FROM_AGENT_VERSION = 6     # the first agent prompt that asks for the why fields (T-090, D-118)
+
 FINAL_ANSWER = ToolSpec(
     name="final_answer",
     description="Finish the run: the claims your answer rests on (topics, problems, gaps and their themes).",
     parameters=Claims.model_json_schema(),
 )
+
+
+def _without_why(schema: dict) -> dict:
+    """The claims schema as it was before T-090: `Theme` offers only `theme` and `session_ids`."""
+    out = copy.deepcopy(schema)
+    theme = out["$defs"]["Theme"]
+    theme["properties"] = {k: v for k, v in theme["properties"].items() if k not in WHY_FIELDS}
+    return out
+
+
+# What agent-v1 … v5 were measured with: byte-identical to the pre-T-090 tool, so a pinned v5 run is the same
+# configuration it was at T-083 (rule 7). `Claims` still parses the call either way.
+FINAL_ANSWER_NO_WHY = FINAL_ANSWER.model_copy(update={"parameters": _without_why(FINAL_ANSWER.parameters)})
+
+
+def final_answer_tool(agent_version: str) -> ToolSpec:
+    """The `final_answer` tool the agent is offered at this agent prompt version (`v5`, `v6`, ...): the why
+    fields only from agent-v6 on (D-118). The tool a prompt version sees is part of that version."""
+    number = int(agent_version.removeprefix("v"))
+    return FINAL_ANSWER if number >= WHY_FROM_AGENT_VERSION else FINAL_ANSWER_NO_WHY

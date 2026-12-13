@@ -1,0 +1,245 @@
+{
+  "name": "final_answer",
+  "description": "Finish the run: the claims your answer rests on (topics, problems, gaps and their themes).",
+  "parameters": {
+    "$defs": {
+      "AlgorithmLabel": {
+        "description": "The fixed algorithm labels (eval plan; D-044 added PREFIX_SUM, D-070 SORTING). Values equal the\n`algorithm_labels` rows (migration 0003); tests/contract/test_label_lists.py keeps every copy in step.",
+        "enum": [
+          "hash_map",
+          "two_pointers",
+          "sliding_window",
+          "binary_search",
+          "stack",
+          "heap",
+          "bfs",
+          "dfs_backtracking",
+          "dynamic_programming",
+          "greedy",
+          "intervals",
+          "linked_list",
+          "tree_traversal",
+          "trie",
+          "union_find",
+          "graph_topological_sort",
+          "bit_manipulation",
+          "math",
+          "prefix_sum",
+          "sorting"
+        ],
+        "title": "AlgorithmLabel",
+        "type": "string"
+      },
+      "FailureCounts": {
+        "additionalProperties": false,
+        "description": "A topic's failed and over-time sessions in the lookback, by type. All five always present.",
+        "properties": {
+          "wrong_approach": {
+            "minimum": 0,
+            "title": "Wrong Approach",
+            "type": "integer"
+          },
+          "implementation_bug": {
+            "minimum": 0,
+            "title": "Implementation Bug",
+            "type": "integer"
+          },
+          "too_slow": {
+            "minimum": 0,
+            "title": "Too Slow",
+            "type": "integer"
+          },
+          "did_not_finish": {
+            "minimum": 0,
+            "title": "Did Not Finish",
+            "type": "integer"
+          },
+          "over_time": {
+            "minimum": 0,
+            "title": "Over Time",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "wrong_approach",
+          "implementation_bug",
+          "too_slow",
+          "did_not_finish",
+          "over_time"
+        ],
+        "title": "FailureCounts",
+        "type": "object"
+      },
+      "GapClaim": {
+        "additionalProperties": false,
+        "properties": {
+          "label": {
+            "$ref": "#/$defs/AlgorithmLabel"
+          },
+          "failure_types": {
+            "$ref": "#/$defs/FailureCounts"
+          },
+          "themes": {
+            "default": [],
+            "items": {
+              "$ref": "#/$defs/Theme"
+            },
+            "title": "Themes",
+            "type": "array"
+          }
+        },
+        "required": [
+          "label",
+          "failure_types"
+        ],
+        "title": "GapClaim",
+        "type": "object"
+      },
+      "ProblemClaim": {
+        "additionalProperties": false,
+        "properties": {
+          "slug": {
+            "title": "Slug",
+            "type": "string"
+          },
+          "last_seen": {
+            "format": "date",
+            "title": "Last Seen",
+            "type": "string"
+          }
+        },
+        "required": [
+          "slug",
+          "last_seen"
+        ],
+        "title": "ProblemClaim",
+        "type": "object"
+      },
+      "Theme": {
+        "additionalProperties": false,
+        "properties": {
+          "theme": {
+            "title": "Theme",
+            "type": "string"
+          },
+          "session_ids": {
+            "items": {
+              "type": "string"
+            },
+            "minItems": 2,
+            "title": "Session Ids",
+            "type": "array"
+          }
+        },
+        "required": [
+          "theme",
+          "session_ids"
+        ],
+        "title": "Theme",
+        "type": "object"
+      },
+      "TopicClaim": {
+        "additionalProperties": false,
+        "properties": {
+          "label": {
+            "$ref": "#/$defs/AlgorithmLabel"
+          },
+          "verdict": {
+            "anyOf": [
+              {
+                "enum": [
+                  "strength",
+                  "struggle",
+                  "needs_more_reps",
+                  "not_practiced"
+                ],
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "default": null,
+            "title": "Verdict"
+          },
+          "problems": {
+            "title": "Problems",
+            "type": "integer"
+          },
+          "solved": {
+            "title": "Solved",
+            "type": "integer"
+          },
+          "passed_in_time": {
+            "title": "Passed In Time",
+            "type": "integer"
+          },
+          "median_min": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "default": null,
+            "title": "Median Min"
+          }
+        },
+        "required": [
+          "label",
+          "problems",
+          "solved",
+          "passed_in_time"
+        ],
+        "title": "TopicClaim",
+        "type": "object"
+      }
+    },
+    "additionalProperties": false,
+    "description": "What the agent sends to `final_answer`: every fact the answer rests on, and nothing else.",
+    "properties": {
+      "lookback_days": {
+        "anyOf": [
+          {
+            "type": "integer"
+          },
+          {
+            "type": "null"
+          }
+        ],
+        "title": "Lookback Days"
+      },
+      "topics": {
+        "default": [],
+        "items": {
+          "$ref": "#/$defs/TopicClaim"
+        },
+        "title": "Topics",
+        "type": "array"
+      },
+      "problems": {
+        "default": [],
+        "items": {
+          "$ref": "#/$defs/ProblemClaim"
+        },
+        "title": "Problems",
+        "type": "array"
+      },
+      "gaps": {
+        "default": [],
+        "items": {
+          "$ref": "#/$defs/GapClaim"
+        },
+        "title": "Gaps",
+        "type": "array"
+      }
+    },
+    "required": [
+      "lookback_days"
+    ],
+    "title": "Claims",
+    "type": "object"
+  }
+}

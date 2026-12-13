@@ -2381,3 +2381,10 @@ D-118. Tests: T-090 contract 34 + T-073 boundary + T-090 acceptance 24 + T-058 a
 (`tests/unit/test_theme_why_internals.py`); `tests/unit` + `tests/contract` 552 pass; acceptance 1083 pass, the
 only failures are the worktree's missing git-ignored local files (T-001, T-002, T-030, T-068). ruff and mypy
 clean. No dev eval (not scored until judge v3, D-117); no LLM calls.
+2026-12-13 `/build` fix before merge (coordinator: rule 7): the `final_answer` tool is now chosen by agent prompt
+version (`final_answer_tool`): the why fields are offered only from agent-v6 on, and agent-v1 … v5 get a tool
+byte-identical to the pre-T-090 one, so pinned v5 runs match T-083. `Theme` still loads answers with or without
+the fields. D-118 updated. Tests: T-090 set 86 pass; unit 21 in `tests/unit/test_theme_why_internals.py` (+9:
+v1/v4/v5 tool equals the 747146a snapshot `tests/unit/data/final_answer_pre_t090.json`, v6+ offers the fields,
+the loop sends the right tool at v5 and v6); `tests/unit` + `tests/contract` 561 pass; acceptance 1102 pass,
+failures environment-only (T-001, T-002, T-030, T-068). ruff and mypy clean. No LLM calls.
