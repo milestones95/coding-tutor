@@ -182,8 +182,9 @@ def test_nothing_made_up_names_both_sources_and_the_non_statements():
     assert re.search(r"advice", body, re.I) and "definitions" in body and "window" in body
 
 
-def test_answers_the_question_passes_on_one_real_weakness_of_several():
-    assert re.search(r"naming one real weakness out of\s+several passes", section(text(RUBRIC), "answers_the_question"),
+def test_answers_the_question_passes_on_one_weakness_of_several():
+    # Was "one real weakness": "real" carried edge case #8, superseded 2026-12-13 (the human; rubric §6.5).
+    assert re.search(r"naming one weakness out of\s+several passes", section(text(RUBRIC), "answers_the_question"),
                      re.I)
 
 

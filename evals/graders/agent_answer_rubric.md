@@ -4,6 +4,8 @@
 written from this file, and the human labels the calibration set (T-085) by it.
 **Amended:** §4.3 widened 2026-12-13 (the human, T-087): `worst_first` applies to any order the question asks for,
 scored against that order (§4.3, §5, §6.1). §4.2 'gap' = fact-sheet gap, 2026-12-13 (the human).
+`answers_the_question` = conclusion of the kind asked, not its truth; supersedes #8, 2026-12-13 (the human)
+(§3, §6.5).
 
 **Traces to:** D-117 (1)–(4), (7); D-109; D-111; D-107; D-103 (c); D-112; `docs/eval-upgrade-plan.md`
 Phase 1. **Where it lives:** `evals/graders/`, not `prompts/judges/agent_answer/`, because every `.md` file
@@ -56,7 +58,8 @@ A check or score that does not apply is recorded as **N/A** (`null`), never as a
 1. **Extra true detail never lowers any score.** A supported statement the question didn't ask for (a date,
    a problem name, a second example, a sentence of context) never costs a level on any score and never fails
    a check. This means *adding* detail. Swapping a conclusion the question needs for a different one is not
-   extra detail: the missing conclusion still costs `covers_the_points` or fails `answers_the_question`.
+   extra detail: the missing conclusion still costs `covers_the_points`, and fails `answers_the_question`
+   only when no conclusion of the kind asked for is left.
 2. **Truth is checked, length is not.** A short answer that is right and complete gets the same scores as a
    long one that is right and complete. A long answer gets no credit for being long.
 3. **`explains_why` credits only supported statements.** A "why" that fails `nothing_made_up` earns nothing
@@ -80,28 +83,38 @@ A check or score that does not apply is recorded as **N/A** (`null`), never as a
 
 ### answers_the_question
 
-Does the answer text give the conclusion the question asks for?
+Does the answer text give the **kind of conclusion** the question asks for? Only the kind: whether that
+conclusion is true is not this check's job.
 
 **Passes** when the answer text gives, in substance, a conclusion of the kind asked for:
-- a weakness question: names at least one weakness the fact sheet holds. **Naming one real weakness out of
-  several passes**; missing the others costs `covers_the_points`, not this check (D-109 (1));
+- a weakness question: names at least one weakness. **Naming one weakness out of several passes**; missing
+  the others costs `covers_the_points`, not this check (D-109 (1)). A named weakness the fact sheet and the
+  retrieved text don't support still passes here: it fails `nothing_made_up` and earns nothing on
+  `covers_the_points` (§6.5);
 - a "why" question: gives a reason, not only a restatement that something went wrong;
 - a ranking or other order question: says which item comes first (the rest of the order is `worst_first`'s job);
 - a factual question: gives the fact asked for (the count, the list, the verdict, the date). When the true
   answer is "none" (no problems unseen, no topic practised), saying so is an answer.
 
 **Fails** when the answer text:
-- gives no conclusion: only describes what it queried, only gives advice, or hedges without committing;
-- answers a different question (asked about one topic, answers about another; asked "why", answers "what");
-- names only weaknesses the fact sheet doesn't hold. "Real" means on the fact sheet or in retrieved session
-  text; whether the fact sheet itself is true is code's job (§5).
+- gives no conclusion: only describes what it queried, gives only counts with no conclusion drawn from them,
+  or hedges without committing;
+- gives advice instead of an answer (what to practise next, with no conclusion about the data);
+- answers a different question or is off the subject (asked about one topic, answers about another; asked
+  "why", answers "what");
+- says nothing was found, or that it couldn't tell, when the question can be answered.
 
 The judge does not check here whether the conclusion is true (that is `nothing_made_up` and the code
-checks), only whether one of the right kind is given.
+checks), only whether one of the right kind is given. A wrong but on-subject conclusion **passes** this
+check; its error is counted where it belongs, by `nothing_made_up` (a pass/fail check, so the answer still
+fails) and by `covers_the_points`, not counted twice (§2 rule 5, §6.5).
 
 *Example (invented).* Asked "Which topics should I drill before an interview?", an answer that says "I
 looked at your last 60 days of sessions across all topics" and stops **fails**. One that says "Topic A: you
-passed 2 of 6" **passes**, even though the fact sheet also names topic B.
+passed 2 of 6" **passes**, even though the fact sheet also names topic B. One that says "Topic D is your
+weak spot", when neither the fact sheet nor the retrieved text supports it, also **passes** this check and
+fails `nothing_made_up`. One that says "you did 14 problems in topic A and 9 in topic B" and draws no
+conclusion **fails**.
 
 ### nothing_made_up
 
@@ -349,3 +362,20 @@ not measured at all.
   down an answer that explains several gaps well, which pushes the agent to name fewer gaps, against
   `covers_the_points`.
 - **Bucket edges of `covers_the_points`:** *decided:* "half" falls in level 1, "more than half" in level 2.
+
+### 6.5 A wrong but on-subject answer to a weakness question
+
+For example the answer names, as the person's weakness, a topic that neither the fact sheet nor the retrieved
+session text supports.
+
+*Decided (2026-12-13, the human):* `answers_the_question` asks only whether the answer gives the kind of
+conclusion the question asks for, not whether it is true. Such an answer **passes** `answers_the_question`,
+**fails** `nothing_made_up`, and the unsupported weakness covers no point on `covers_the_points`. The answer
+fails overall, because `nothing_made_up` is a pass/fail check (§2 rule 4).
+Reason: each check measures one thing, so one mistake is not counted twice, and a judge-vs-human disagreement
+on `answers_the_question` shows that relevance was misjudged, one on `nothing_made_up` that truth was.
+
+**Superseded:** edge case #8 (decided 2026-12-13, superseded 2026-12-13 by the human, for the reason above):
+"a 'real' weakness means on the fact sheet or in retrieved text, so an answer whose only weakness is made up
+fails both checks". It no longer applies; the §3 sentence that carried it ("names only weaknesses the fact
+sheet doesn't hold") was removed from the fail list.

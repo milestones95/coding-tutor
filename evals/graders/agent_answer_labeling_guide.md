@@ -68,7 +68,8 @@ For each answer, fully, before moving to the next:
    data with no source. Do this first: `explains_why` counts only what survives this step.
 3. **`mistakes_match_sessions`.** Each repeated mistake against each cited session's text.
 4. **`avoids_must_not_say`.** The answer text and the repeated mistakes, against each must-not-say point.
-5. **`answers_the_question`.**
+5. **`answers_the_question`.** Only whether the answer gives the kind of conclusion asked for, not whether it
+   is true: an on-subject but unsupported conclusion passes here and fails `nothing_made_up` (rubric §3, §6.5).
 6. **`covers_the_points`.** List the points (must-say points, plus the fact-sheet items that answer the
    question), tick each one covered, then read the level off the table.
 7. **`explains_why`.** Score each named gap; record the level most of them reach (on a tie, the lower one).
