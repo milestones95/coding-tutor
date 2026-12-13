@@ -2188,7 +2188,7 @@ M9 closed and the human approved D-117 and the eval-plan edit, 2026-12-13. Names
 | T-083 | Before-numbers: agent dev suite × 3 on dev-v8 at agent-v5 + agent_prose-v2 + judge v2 | test | S | none | ✅ | — |
 | T-084 | Rubric spec + labelling guide (pass/fail checks, 0–3 anchors, general examples) | test | M | required | ✅ | — |
 | T-085 | Calibration set v2: ~25 labelled answers + 10 holdout outside the repo (the human labels) | test | M | required | ⬜ | T-084 (T-090's deeper answers help) |
-| T-086 | `evals/calibrate/agreement.py`: ordinal metrics (exact, within 1, caught, constant-judge baseline) | test | S | required | ⬜ | — |
+| T-086 | `evals/calibrate/agreement.py`: ordinal metrics (exact, within 1, caught, constant-judge baseline) | test | S | required | 🔄 | — |
 | T-087 | "Ranked right" code check in `claims` (the computable half of `worst_first`) | test | S | required | ⬜ | — |
 | T-088 | Judge v3 (`prompts/judges/agent_answer/v3.md` + grader, new metric names + display names for old ids): calibrate, planted-error test, holdout, tag | test | M | required | ⬜ | T-084 – T-087 |
 | T-089 | Judge-v3 baseline: agent dev suite × 3 at the T-083 pins | test | S | none | ⬜ | T-088 |
@@ -2225,7 +2225,31 @@ real runs, detailed-prompt variants and edited copies with one recorded change e
 unsupported detail added). 10 holdout answers sit outside the repo, and only their count and location class are
 logged here. **Not included:** any agent or Claude filling in a grade (rule 11).
 
-### T-086 – T-091
+### T-086 · Ordinal agreement for rubric records
+**Traces to:** D-117 (8); rule 8; D-102; `docs/eval-upgrade-plan.md` Phase 3 step 2; labelling guide §6–7.
+**Done when:** (1) for each 0–3 score, `evals/calibrate/agreement.py` reports exact and within-1 agreement,
+caught (of the human's ≤ 1 scores, the share the judge also scored ≤ 1), the constant-judge baseline (always the
+human's most common score), and each disagreement with case, criterion, both scores and the judge's reason;
+(2) N/A on either side is left out of n, and the one-sided N/As are counted and listed; (3) a pass function
+encodes D-117 (8) for one run: checks keep D-102 (≥ 0.85 agreement, ≥ 80% of fails caught), scores need ≥ 70%
+exact, ≥ 90% within 1, ≥ 80% caught and exact strictly above the constant judge (3 of 3 runs is the caller's);
+(4) check and score names come from the records, none hard-coded in `agreement.py`; (5) the v1 pass/fail
+functions and their tests are unchanged; (6) `calibrate_judge.py` refuses a holdout run (`--set` outside the
+repo) whose `--out` or, when it builds its own client, `paths.logs` is inside the repo. All checked by
+`tests/acceptance/test_t086_ordinal_agreement.py`, synthetic inputs only. **Not included:** judge v3 or its
+runner (T-088), any label, editing the LLM client.
+**Log:** 2026-12-13 `/test write` (sub-agent; tester-owned code and tests): `agreement.py` gains
+`check_agreement`, `score_agreement`, `score_passes`, `rubric_passes`, `rubric_agreement`, `report_lines`
+(v1 `agreement`/`by_item`/`per_item`/`passes` untouched). `calibrate_judge.py` gains `repo_roots`,
+`inside_repo`, `holdout_refusal`, called before any call or write (exit 2); from a worktree, the main checkout
+counts as the repo too. 40 acceptance tests, 40/40 pass; `-k "calib or agreement or t086"` over contract +
+acceptance 89 passed, 2 failed (T-068 dw1 ×2: git-ignored `evals/results/agent/` missing in this worktree,
+environment only, as in T-082's log); ruff clean; `uv run mypy` clean (the gate doesn't cover `evals/`; mypy on
+`calibrate_judge.py` directly shows 11 errors, all in the unchanged timeline path). No LLM calls; nothing under
+`evals/data/calibration/` read. Needs a fresh `/test run` (own assets) and the human's call on the open points
+in the report (one-sided N/A excluded from n; a score with no human ≤ 1 fails).
+
+### T-087 – T-091
 One line each until T-084 closes (plan one step ahead): see the table and `docs/eval-upgrade-plan.md` Phases 3–5.
 
 **T-088 (the human, 2026-12-13, with the T-084 approval):** Holdout runs write no answers, reasons or request bodies inside the repo (calibration `--out` outside the repo, enforced by T-086; LLM request-body logs pointed outside or deleted — a builder change if the client needs one).
