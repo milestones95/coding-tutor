@@ -2187,7 +2187,7 @@ M9 closed and the human approved D-117 and the eval-plan edit, 2026-12-13. Names
 | T-082 | Subagent roles: `.claude/agents/tester.md`, `builder.md`, `scripts/check_role_paths.py` | build | S | required | ✅ | — |
 | T-083 | Before-numbers: agent dev suite × 3 on dev-v8 at agent-v5 + agent_prose-v2 + judge v2 | test | S | none | ✅ | — |
 | T-084 | Rubric spec + labelling guide (pass/fail checks, 0–3 anchors, general examples) | test | M | required | ✅ | — |
-| T-085 | Calibration set v2: ~25 labelled answers + 10 holdout outside the repo (the human labels) | test | M | required | ⬜ | T-084 (T-090's deeper answers help) |
+| T-085 | Calibration set v2: ~25 labelled answers + 10 holdout outside the repo (the human labels) | test | M | required | 🔄 | T-084 (T-090's deeper answers help) |
 | T-086 | `evals/calibrate/agreement.py`: ordinal metrics (exact, within 1, caught, constant-judge baseline) | test | S | required | ⬜ | — |
 | T-087 | "Ranked right" code check in `claims` (the computable half of `worst_first`) | test | S | required | ⬜ | — |
 | T-088 | Judge v3 (`prompts/judges/agent_answer/v3.md` + grader, new metric names + display names for old ids): calibrate, planted-error test, holdout, tag | test | M | required | ⬜ | T-084 – T-087 |
@@ -2224,6 +2224,7 @@ every applicable check and score. Every score level and every check has known ex
 real runs, detailed-prompt variants and edited copies with one recorded change each (true detail added; plausible
 unsupported detail added). 10 holdout answers sit outside the repo, and only their count and location class are
 logged here. **Not included:** any agent or Claude filling in a grade (rule 11).
+**Log:** 2026-12-13 candidate generation (tester sub-agent; the human approved it, asking that the candidates cover the kinds of depth): **59 unlabelled candidates** to dev questions only (dev-v8, fixture-v1), no grade, reason, N/A or label in any record: 12 real answers copied unchanged from T-083's run `20261213T154808Z-5022997c`; 16 from a throwaway candidate-only writer variant that also sees the retrieved session text, at varying depth (not a prompt version, never ships; gpt-5.5 through `LLMClient`); 31 edited copies (D-102), one recorded change each (true detail added; plausible unsupported detail; right sessions, wrong cause; old mistake as current; one-off folded in; mixed depth across gaps; one gap deep, another dropped; wrong ranking order; dropped conclusion). A coverage note sits with them: grid of `explains_why` level × question type × failure kind, likely fails per check, thin cells, a suggested 10-item holdout split. Thin or empty: did not finish (none in the fixture), too-slow and edge-case only as one-offs, ranking × `explains_why` (ranking runs retrieve no sessions). **Location class: outside the repo, in the human's home folder.** LLM call logs and request bodies for these calls went there too (`TUTOR__PATHS__LOGS`); none in the repo's `logs/`. Cost **$0.84** (16 writer calls); nothing under `evals/data/*/test/` or `evals/data/calibration/` read. Status stays 🔄: picking and labelling are the human's.
 
 ### T-086 – T-091
 One line each until T-084 closes (plan one step ahead): see the table and `docs/eval-upgrade-plan.md` Phases 3–5.
