@@ -98,7 +98,10 @@ def test_dw1_the_models_have_the_fields_of_section_17_5():
     assert list(a.TopicClaim.model_fields) == ["label", "verdict", "problems", "solved", "passed_in_time",
                                               "median_min"]
     assert list(a.ProblemClaim.model_fields) == ["slug", "last_seen"]
-    assert list(a.Theme.model_fields) == ["theme", "session_ids"]
+    # T-090 (D-117 (5); `/test write T-090`, 2026-12-13): each theme gains three optional why fields; the
+    # contract is tests/contract/test_t090_theme_why_fields.py. Changed here so this pin doesn't block the build.
+    assert list(a.Theme.model_fields)[:2] == ["theme", "session_ids"]
+    assert set(a.Theme.model_fields) == {"theme", "session_ids", "what_was_done", "what_was_needed", "breaks_on"}
     assert list(a.GapClaim.model_fields) == ["label", "failure_types", "themes"]
     assert list(a.FailureCounts.model_fields) == list(FIVE)
 
