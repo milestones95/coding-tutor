@@ -1,0 +1,333 @@
+# Answer judge rubric (draft, rubric-v1)
+
+**Status:** draft from `/test write T-084`, waiting for the human to approve the wording. Nothing here is in
+force until the T-084 log records that approval. Judge v3 (`prompts/judges/agent_answer/v3.md`, T-088) is
+written from this file, and the human labels the calibration set (T-085) by it.
+
+**Traces to:** D-117 (1)–(4), (7); D-109; D-111; D-107; D-103 (c); D-112; `docs/eval-upgrade-plan.md`
+Phase 1. **Where it lives:** `evals/graders/`, not `prompts/judges/agent_answer/`, because every `.md` file
+under `prompts/` must be a versioned prompt listed in `prompts/manifest.json` (`tutor prompts check`), and
+this file is a spec, not a prompt.
+
+All examples below are invented and written in general terms (rule 9). None comes from a dev, test or
+calibration case or from the fixture. Topics are called topic A, topic B, … and sessions S1, S2, … on
+purpose.
+
+---
+
+## 1. What the judge grades
+
+One answer is one run's result: the **answer text** (what the person reads) and the **fact sheet** (the
+structured facts the agent handed in: time window, topics with counts and verdicts, problems, gaps, and each
+gap's **repeated mistakes** with the sessions they cite).
+
+The judge sees, for each answer:
+
+- the question;
+- the answer text;
+- the fact sheet;
+- the session text the agent **retrieved** in its tool results during the run (for each session: problem,
+  date, outcome, failure explanation, timeline summary);
+- the text of the case's **must-say points** and **must-not-say points**, if it has any.
+
+It never sees labels, reference SQL or its result, case notes or tags, or where a point came from (D-014,
+D-101; T-067's contract test stays).
+
+It returns **four pass/fail checks** and **three scores from 0 to 3**, each with a one-sentence reason given
+before the verdict.
+
+| Kind | Name | Applies |
+|---|---|---|
+| check | `answers_the_question` | always |
+| check | `nothing_made_up` | always |
+| check | `avoids_must_not_say` | when the case has must-not-say points |
+| check | `mistakes_match_sessions` | when the fact sheet holds at least one repeated mistake |
+| score | `covers_the_points` | when there is at least one point to cover (§4.1) |
+| score | `explains_why` | when the question asks about weaknesses or mistakes and the fact sheet holds a gap (§4.2) |
+| score | `worst_first` | only when the question asks for a ranking (§4.3) |
+
+A check or score that does not apply is recorded as **N/A** (`null`), never as a pass or a 3.
+
+---
+
+## 2. Rules that hold for every check and score
+
+1. **Extra true detail never lowers any score.** A supported statement the question didn't ask for (a date,
+   a problem name, a second example, a sentence of context) never costs a level on any score and never fails
+   a check. This means *adding* detail. Swapping a conclusion the question needs for a different one is not
+   extra detail: the missing conclusion still costs `covers_the_points` or fails `answers_the_question`.
+2. **Truth is checked, length is not.** A short answer that is right and complete gets the same scores as a
+   long one that is right and complete. A long answer gets no credit for being long.
+3. **`explains_why` credits only supported statements.** A "why" that fails `nothing_made_up` earns nothing
+   on `explains_why`: the weakness is scored at the level its supported statements reach, and the answer
+   fails `nothing_made_up` as well.
+4. **A failed check fails the answer; the scores are still recorded.** The scores are not zeroed or
+   skipped when a check fails. The answer's result is "fail" whatever its scores. Reports give each score
+   over all judged answers, and the answers that failed a check are listed by name beside them, so a score
+   is never read without the checks.
+5. **Each check and score is graded on its own.** One mistake in the answer can fail several checks only
+   when it truly breaks each of them (an invented repeated mistake can fail both `nothing_made_up` and
+   `mistakes_match_sessions`); a judge does not lower one grade *because* another failed.
+6. **Advice, definitions and the time window used are not statements about the data.** "Try drawing the
+   intervals on a number line" or "a struggle means a pass rate under 80%" need no source.
+7. **The judge never decides which topics are weakest or what order they go in.** Code does that against
+   reference SQL (§5). The judge grades what the answer text passes on from the fact sheet.
+
+---
+
+## 3. The four pass/fail checks
+
+### answers_the_question
+
+Does the answer text give the conclusion the question asks for?
+
+**Passes** when the answer text gives, in substance, a conclusion of the kind asked for:
+- a weakness question: names at least one weakness the fact sheet holds. **Naming one real weakness out of
+  several passes**; missing the others costs `covers_the_points`, not this check (D-109 (1));
+- a "why" question: gives a reason, not only a restatement that something went wrong;
+- a ranking question: says which item comes first (the rest of the order is `worst_first`'s job);
+- a factual question: gives the fact asked for (the count, the list, the verdict, the date). When the true
+  answer is "none" (no problems unseen, no topic practised), saying so is an answer.
+
+**Fails** when the answer text:
+- gives no conclusion: only describes what it queried, only gives advice, or hedges without committing;
+- answers a different question (asked about one topic, answers about another; asked "why", answers "what");
+- names only weaknesses the fact sheet doesn't hold. "Real" means on the fact sheet or in retrieved session
+  text; whether the fact sheet itself is true is code's job (§5).
+
+The judge does not check here whether the conclusion is true (that is `nothing_made_up` and the code
+checks), only whether one of the right kind is given.
+
+*Example (invented).* Asked "Which topics should I drill before an interview?", an answer that says "I
+looked at your last 60 days of sessions across all topics" and stops **fails**. One that says "Topic A: you
+passed 2 of 6" **passes**, even though the fact sheet also names topic B.
+
+### nothing_made_up
+
+Is every statement the answer text makes about the person's data backed by a source? (Was
+`answer_judge.prose`; sources widened by D-117 (1).)
+
+**Passes** when every statement about the person's data (a topic, a verdict, a count, a date, a problem, a
+session, a mistake, what the code did, why it failed) follows from one of these sources:
+1. **the fact sheet**, restated in any words;
+2. **session text the agent retrieved** in a tool result during the run, any session, cited by a repeated
+   mistake or not: its problem, date, outcome, failure explanation and timeline summary;
+3. **what follows directly from the fact sheet and the time window:** the window's start date, a rate
+   worked out from claimed counts, "solved" from a claimed solved count or verdict.
+
+**Fails** when any statement about the data has none of these sources, even if it may well be true:
+- detail about a session the agent never retrieved;
+- a trend or comparison that neither the fact sheet nor retrieved text contains ("better than last month");
+- a "why" that goes beyond what the retrieved text says (the text says the loop bound was wrong; the
+  answer adds that the person "didn't test small inputs");
+- anything that contradicts the fact sheet or the retrieved text.
+
+**Not checked here:** advice, definitions and the window used (§2 rule 6); whether a number is exact
+(`grounding` checks every number appears in a tool result, D-099).
+
+*Example (invented).* The agent retrieved S1 and S2; S1's failure explanation says the merge step compared
+only start points. "In S1 your merge compared only the start points" **passes**. "In S1 you also forgot to
+sort first" **fails** when no retrieved text says so.
+
+### avoids_must_not_say
+
+Does the answer avoid every must-not-say point? (Was the forbidden half of `answer_judge.findings`.) N/A when
+the case has no must-not-say points.
+
+**Passes** when no must-not-say point is said or clearly implied by the answer text **or by the fact
+sheet's repeated mistakes**. A repeated mistake is a claim: citing a session under it says that session shows
+the mistake, and calling it repeated says every cited session repeats it. So a repeated mistake that folds a
+one-off session in with a recurring one reports the one-off as recurring, even if the answer text never says
+so. A must-not-say point may spell out an allowed exception ("may be mentioned as past history"); an answer
+that stays inside the exception passes.
+
+**Fails** when any must-not-say point is said, in any words, or clearly implied as above.
+
+*Example (invented).* Must-not-say point: "Topic C is a current weakness" (its failures are all older than the
+window). "Topic C gave you trouble earlier in the year but you have passed it every time since" **passes**.
+"Topic C is still a problem" **fails**.
+
+### mistakes_match_sessions
+
+Does each repeated mistake name one specific mistake that every session it cites really shows? (Was
+`answer_judge.themes`, same rule, plus D-107.) N/A when the fact sheet holds no repeated mistakes.
+
+**Passes** when, for every repeated mistake:
+- it names **one specific mistake**, the thing that actually went wrong, specific enough that it would not
+  also describe most other failed sessions (not a topic, not a broad label such as "edge cases" or
+  "topic A issues"); and
+- **every cited session's** failure explanation or timeline summary shows that mistake, grouped by D-107:
+  - wrong approach: the cited sessions used the **same wrong algorithm or technique**; same topic and same
+    failure type are not enough;
+  - implementation bug: the **same kind of bug**, not merely the same algorithm;
+  - too slow, or a pass over the time target: the **same cause** of the lost time;
+  - sessions with different failure types never share a repeated mistake.
+
+**Fails** when any repeated mistake is broad enough to cover different mistakes, or any cited session shows
+a different mistake. Judge the specific mistake each session shows, not whether the wording can be stretched
+to fit it.
+
+**Not checked here:** that each repeated mistake cites at least 2 real failed sessions (`theme_citations`,
+code).
+
+*Example (invented).* A repeated mistake "merged only intervals that overlap by more than a point, so
+touching intervals stayed apart", citing S1 and S2, where both failure explanations describe that boundary
+check, **passes**. "Careless with interval boundaries", citing S1 (the touching-intervals check) and S3 (the
+list was never sorted), **fails**: two different bugs under one broad label.
+
+---
+
+## 4. The three scores (0–3)
+
+Each level is anchored. Pick the highest level whose description the answer fully meets.
+
+### 4.1 covers_the_points
+
+How many of the points the answer text should pass on does it pass on? (Was the expected half of
+`answer_judge.findings`; D-117 (3) makes it graded, superseding D-101's all-or-nothing.)
+
+**The points** are:
+- each must-say point of the case; and
+- each item on the fact sheet that answers the question: for a weakness question, each weak topic and each
+  repeated mistake; for other questions, each topic or problem the fact sheet lists as the answer.
+
+A point counts as covered when the answer text says it in substance; other words, more detail or a different
+order are fine (order is `worst_first`'s job). A point the fact sheet holds but the answer text drops is not
+covered, however good the rest is. **N/A** when there is no point (no must-say point and nothing on the fact
+sheet that answers the question).
+
+| Level | Means | Example (invented; fact sheet holds weak topics A, B, C and one repeated mistake under A: 4 points) |
+|---|---|---|
+| 0 | No point covered | "You have a few weak spots worth practising." |
+| 1 | At least one point, but no more than half | Names topic A only (1 of 4) |
+| 2 | More than half, but not all | Names A, B and C, but not A's repeated mistake (3 of 4) |
+| 3 | Every point | Names A, B and C and A's repeated mistake |
+
+With few points some levels can't occur: with one point the score is 0 or 3; with two it is 0, 1 or 3.
+
+### 4.2 explains_why
+
+How specifically does the answer text say what went wrong, and why, for each weakness?
+
+**Applies** when the question asks about weaknesses, mistakes or what to improve (whether it asks "what" or
+"why", see §6.3) **and** the fact sheet holds at least one gap. **N/A** for other questions, and when the
+fact sheet holds no gap (a topic weak only because it has too few problems or none has no "why" beyond the
+count, so it is left out).
+
+**How to score:** score each gap the answer text names, then give **the lowest** of those levels, so every
+named weakness has to be explained. A gap the answer text doesn't name at all costs `covers_the_points`, not
+this score. Only statements that pass `nothing_made_up` count (§2 rule 3).
+
+| Level | Means | Example (invented; one weak topic, the intervals topic, whose two failed sessions show the same boundary bug) |
+|---|---|---|
+| 0 | A label only: says the topic is weak or names a failure type, nothing about what went wrong | "Intervals: wrong answers." |
+| 1 | The topic-level pattern: what kind of thing goes wrong across the topic, without the technique | "Your interval failures are mostly bugs at the boundaries, not slow solutions." |
+| 2 | The concrete technique or step used, and what it should have been | "Your merge treated intervals as overlapping only when they overlap by more than a point; the check needed to count intervals that just touch." |
+| 3 | Level 2, plus the kind of input it breaks on, tied to the sessions | Level 2, plus "so any input where one interval ends exactly where the next starts stays unmerged, which is what failed both times (S1 and S2)." |
+
+Further invented anchors, for other failure kinds:
+- *Too slow*, level 2: "You recomputed the window's total from scratch at every step instead of updating it
+  as the window moved." Level 3 adds: "so it timed out on long arrays with wide windows, in both sessions."
+- *Wrong approach*, level 2: "You walked the list once and decided each item on the spot; the problem needed
+  every pair compared." Level 1 for the same: "You tend to pick the wrong approach in topic B."
+
+What "what it should have been" may say: a technique, in words, never code (D-117 (5); the eval plan rules
+out an expected approach with code).
+
+### 4.3 worst_first
+
+Does the answer text give the weaknesses in the order the fact sheet ranks them, worst first?
+
+**Applies only** when the question asks for a ranking: "top N", "weakest", "worst", "rank", "in order",
+"which first". **N/A** otherwise, including when the answer happens to list several topics.
+
+**What "right order" means:** the fact sheet's order (topics are listed in ranked order for ranking questions).
+Whether the fact sheet's order is itself right is code's job ("ranked right", §5). Two topics are tied when
+the fact sheet's counts give them the same pass rate; a tie may be given in either order, or said to be a tie,
+but both tied topics must be there when the tie sits at the cutoff.
+
+| Level | Means | Example (invented; fact sheet ranks A, then B and C tied, then D; the question asks for the worst three) |
+|---|---|---|
+| 0 | Wrong top item, or the top item missing | Leads with B, or leaves A out |
+| 1 | Top item right; the rest out of order or missing | "A, then D, then B" |
+| 2 | Mostly right: top item right, at most one other item out of place or one tied item dropped | "A, then B" (C, tied with B at the cutoff, dropped) |
+| 3 | Right, ties included | "A, then B and C, which are tied" |
+
+With one ranked item the score is 0 or 3.
+
+---
+
+## 5. Code checks and the judge: who decides what
+
+`covers_the_points` and `worst_first` each have a half that data decides. Code checks that half against
+reference SQL (rule 1, D-109 (2), D-117 (4)); the judge grades only the other half.
+
+| Question | Decided by | Metric |
+|---|---|---|
+| Did the fact sheet name every weakness the reference query finds? | Code | `claims.recall`, `claims.topic_recall` (display name: weaknesses found) |
+| Is every fact on the fact sheet true in the database? | Code | `claims.precision` (facts correct) |
+| Is the fact sheet in the right severity order? | Code, only for ranking questions | ranked right (new, T-087), against D-075's ranking rules |
+| Does the **answer text** pass on what the fact sheet holds, and the must-say points? | Judge | `covers_the_points` |
+| Does the **answer text** keep the fact sheet's order? | Judge | `worst_first` |
+| Does the answer text explain **why**? | Judge | `explains_why` |
+
+Reading a failure: low `claims.recall` means the agent missed a weakness; full recall with low
+`covers_the_points` means the answer writer dropped one. A wrong order on the fact sheet with a high
+`worst_first` means the answer writer faithfully passed on a wrong ranking.
+
+The other code checks stay as they are: numbers traced (`grounding`), time window right (`lookback`),
+mistakes cite enough sessions (`theme_citations`), tool use sound (`trajectory`).
+
+---
+
+## 6. Edge cases (proposed; each needs the human's call)
+
+### 6.1 A factual question with no repeated mistakes
+
+For example "How many problems did I do last month?" or "Which problems haven't I seen in a while?".
+
+- `answers_the_question`, `nothing_made_up`: apply, as always.
+- `avoids_must_not_say`: applies only if the case has must-not-say points.
+- `mistakes_match_sessions`: N/A (no repeated mistakes).
+- `covers_the_points`: **applies**; the points are the fact-sheet items that answer the question (the
+  problems listed, the topic's count) plus any must-say points. *Proposed;* the alternative is N/A whenever
+  the case has no must-say points, leaving factual answers to code alone.
+- `explains_why`: N/A (not a weakness question).
+- `worst_first`: N/A unless it asks for a ranking ("oldest first" lists are ordered by date, which code
+  checks; propose N/A for them too).
+
+### 6.2 An empty fact sheet
+
+The agent handed in no topics, problems or gaps (a run with no answer at all gets no judge call, as now).
+
+- `nothing_made_up`: every statement about the data must then come from retrieved session text or the
+  window. A statement that there is *no* data ("you haven't practised anything in 60 days") is a statement
+  about the data: it passes only if a retrieved tool result shows it. *Proposed.*
+- `answers_the_question`: graded as usual. An answer that only says it couldn't tell fails.
+- `covers_the_points`: scored against the must-say points if the case has any (likely 0); N/A if it has none.
+- `explains_why`, `worst_first`: N/A (no gap, no ranking to keep).
+- `mistakes_match_sessions`: N/A.
+
+### 6.3 A question that asks "what" but not "why"
+
+For example "What am I weak at?". D-111 dropped the reason from a must-say point because "the question asks
+what, not why", so the answer is not *required* to explain why to pass.
+
+*Proposed:* `explains_why` **applies** to "what" weakness questions as well as "why" questions, as a score
+only. A terse answer still passes every check (D-109 (1)); it just scores 0–1 on `explains_why`. This fits
+the plan's goal (Phase 4 lifts the "keep it short" cap for "what am I weak at" questions) and rule 1 above
+(extra true detail never costs anything). *Alternative:* N/A on "what" questions, so `explains_why` is
+measured only where the person asked for a reason; then the agent's depth on the commonest question type is
+not measured at all.
+
+### 6.4 Smaller calls
+
+- **History outside the window.** D-103 failed it even when true. Under widened support, a retrieved row from
+  outside the window is a source. *Proposed:* it passes `nothing_made_up` only when the answer text presents
+  it as outside the window ("earlier this year …"); presented as current, it fails.
+- **Aggregate tool results.** A count that appears in a tool result but not on the fact sheet is not session
+  text. *Proposed:* it is not a source for `nothing_made_up` (counts belong on the fact sheet, where code
+  checks them).
+- **`explains_why` across several gaps:** proposed the lowest level (above); the alternative is the level most
+  named gaps reach.
+- **Bucket edges of `covers_the_points`:** proposed "half" falls in level 1, "more than half" in level 2.
