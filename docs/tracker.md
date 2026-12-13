@@ -2282,6 +2282,29 @@ ready": a set, not a ranking; most of its topics have < 5 problems, which D-075 
 a ranking), dev-014 (all `not_practiced`). Rubric mismatch to decide: dev-007 ("which topic takes me longest") has a
 `topic_ranking` reference, so ranked right applies, but "longest" isn't in §4.3's ranking words, so `worst_first`
 would be N/A. 🔄 waiting on the human's call on dev-016 and dev-007, then `/test run`.
+2026-12-13 **the human decided** all three: (1) keep the id split; T-088 display names `claims.ranked_right` →
+"ranked right", `claims.order` → "date order". (2) dev-016 gains the proposed ranking reference. **Expected-answer
+change (rule 10), reason: the human approved 2026-12-13; a 'which first' choice is a ranking of two, decided by the
+D-075 SQL, not judgment.** (3) `worst_first` widened to any order the question asks for. `/test write` follow-up
+(sub-agent; no LLM calls; nothing under `evals/data/calibration/` or `evals/data/*/test/` opened):
+`evals/build/build_agent_cases.py` gains `ranking_among()` (D-075's ranking SQL over named topics, no cutoff) and
+`RANKING_REFERENCE` (dev-016 only; dev questions only, like `TOPICS_REFERENCE`); `--write` regenerated
+**dev-v9**: only dev-016 changed (plus every dev case's `dataset_version`): `expected.ranking_reference` =
+dynamic_programming struggle 10/4/4, then heap strength 6/6/6. No finding, other case or result changed; the test
+files and both findings files came out byte-identical (test-v4 unchanged; manifest hash only for dev cases).
+Rubric: §4.3 widened (any superlative or ordering word, incl. slowest / longest / oldest first / which first,
+scored against the asked-for order), §2 table, §5 code half ("ranked right" for rankings, "date order" for
+oldest-first lists), §6.1 (oldest-first lists now apply), §3's ranking bullet, plus a dated amendment line in the
+status block; labelling guide steps 1 and 8, the N/A table and the coverage line follow. Tests: T-061 dev version
+pin → dev-v9 and `ranking_reference` allowed (reason: this change); T-074's version pin allows dev-v9; T-084's
+regex still matches (unchanged). `test_t087_ranked_right.py` now 48 (dev-016's reference reproduces on the
+fixture; DP first passes, heap first or DP dropped fails; exactly dev-001, 007, 016 get ranked right; §4.3's
+words cover invented order questions such as "takes me longest" and leave out non-order ones; each ranked-right
+dev case asks for an order). Result: ranked right and `worst_first` now apply to the same topic questions
+(dev-001, 007, 016). dev-004 ("haven't touched in a while") asks for no order, so `worst_first` is N/A there
+while code still grades `claims.order`. Contract + acceptance + unit: 1584 passed, 59 failed + 9 errors, all
+either environment-only in the worktree or T-090's tests written ahead of its build; ruff and mypy clean. 🔄
+for a fresh tester's `/test run`.
 
 ### T-088 – T-091
 One line each until T-084 closes (plan one step ahead): see the table and `docs/eval-upgrade-plan.md` Phases 3–5.

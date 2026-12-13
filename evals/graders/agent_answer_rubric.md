@@ -2,6 +2,8 @@
 
 **Status:** approved by the human on 2026-12-13 (T-084 log), with the edge cases in §6 decided. Judge v3 (`prompts/judges/agent_answer/v3.md`, T-088) is
 written from this file, and the human labels the calibration set (T-085) by it.
+**Amended:** §4.3 widened 2026-12-13 (the human, T-087): `worst_first` applies to any order the question asks for,
+scored against that order (§4.3, §5, §6.1).
 
 **Traces to:** D-117 (1)–(4), (7); D-109; D-111; D-107; D-103 (c); D-112; `docs/eval-upgrade-plan.md`
 Phase 1. **Where it lives:** `evals/graders/`, not `prompts/judges/agent_answer/`, because every `.md` file
@@ -43,7 +45,7 @@ before the verdict.
 | check | `mistakes_match_sessions` | when the fact sheet holds at least one repeated mistake |
 | score | `covers_the_points` | when there is at least one point to cover (§4.1) |
 | score | `explains_why` | when the question asks about weaknesses or mistakes and the fact sheet holds a gap (§4.2) |
-| score | `worst_first` | only when the question asks for a ranking (§4.3) |
+| score | `worst_first` | only when the question asks for a ranking or another order (§4.3) |
 
 A check or score that does not apply is recorded as **N/A** (`null`), never as a pass or a 3.
 
@@ -84,7 +86,7 @@ Does the answer text give the conclusion the question asks for?
 - a weakness question: names at least one weakness the fact sheet holds. **Naming one real weakness out of
   several passes**; missing the others costs `covers_the_points`, not this check (D-109 (1));
 - a "why" question: gives a reason, not only a restatement that something went wrong;
-- a ranking question: says which item comes first (the rest of the order is `worst_first`'s job);
+- a ranking or other order question: says which item comes first (the rest of the order is `worst_first`'s job);
 - a factual question: gives the fact asked for (the count, the list, the verdict, the date). When the true
   answer is "none" (no problems unseen, no topic practised), saying so is an answer.
 
@@ -238,15 +240,21 @@ out an expected approach with code).
 
 ### 4.3 worst_first
 
-Does the answer text give the weaknesses in the order the fact sheet ranks them, worst first?
+Does the answer text give the items in the order the question asks for, as the fact sheet orders them, first
+item first?
 
-**Applies only** when the question asks for a ranking: "top N", "weakest", "worst", "rank", "in order",
-"which first". **N/A** otherwise, including when the answer happens to list several topics.
+**Applies only** when the question asks for a ranking or another order (widened 2026-12-13, the human, T-087).
+Any superlative or ordering word counts, whatever it ranks by: "top N", "weakest", "worst", "best", "rank",
+"in order", "slowest", "longest", "takes the most time", "oldest first", "most recent", "which first", or a
+choice of which of several things to do first. It is scored against the order the question asks for: weakest
+first for a weakness ranking, slowest first for a time ranking, oldest first for a date list. **N/A**
+otherwise, including when the answer happens to list several topics.
 
-**What "right order" means:** the fact sheet's order (topics are listed in ranked order for ranking questions).
-Whether the fact sheet's order is itself right is code's job ("ranked right", §5). Two topics are tied when
-the fact sheet's counts give them the same pass rate; a tie may be given in either order, or said to be a tie,
-but both tied topics must be there when the tie sits at the cutoff.
+**What "right order" means:** the fact sheet's order (items are listed in the asked-for order for these
+questions). Whether the fact sheet's order is itself right is code's job ("ranked right" or "date order", §5).
+Two items are tied when the fact sheet gives them the same value for the ordering (the same pass rate, the
+same time, the same date); a tie may be given in either order, or said to be a tie, but both tied items must be
+there when the tie sits at the cutoff.
 
 | Level | Means | Example (invented; fact sheet ranks A, then B and C tied, then D; the question asks for the worst three) |
 |---|---|---|
@@ -268,7 +276,7 @@ reference SQL (rule 1, D-109 (2), D-117 (4)); the judge grades only the other ha
 |---|---|---|
 | Did the fact sheet name every weakness the reference query finds? | Code | `claims.recall`, `claims.topic_recall` (display name: weaknesses found) |
 | Is every fact on the fact sheet true in the database? | Code | `claims.precision` (facts correct) |
-| Is the fact sheet in the right severity order? | Code, only for ranking questions | ranked right (new, T-087), against D-075's ranking rules |
+| Is the fact sheet in the order the question asks for? | Code, only when an order is asked for | ranked right (`claims.ranked_right`, T-087) for rankings, against D-075's ranking rules; date order (`claims.order`) for oldest-first lists |
 | Does the **answer text** pass on what the fact sheet holds, and the must-say points? | Judge | `covers_the_points` |
 | Does the **answer text** keep the fact sheet's order? | Judge | `worst_first` |
 | Does the answer text explain **why**? | Judge | `explains_why` |
@@ -295,8 +303,9 @@ For example "How many problems did I do last month?" or "Which problems haven't 
   problems listed, the topic's count) plus any must-say points. *Decided;* the rejected alternative was N/A whenever
   the case has no must-say points, leaving factual answers to code alone.
 - `explains_why`: N/A (not a weakness question).
-- `worst_first`: N/A unless it asks for a ranking ("oldest first" lists are ordered by date, which code
-  checks; N/A for them too, decided).
+- `worst_first`: N/A unless it asks for a ranking or another order. An "oldest first" list asks for an order,
+  so it applies, scored against the date order (code checks the fact sheet's date order). *Widened
+  2026-12-13 (the human, T-087);* it was N/A for date lists before.
 
 ### 6.2 An empty fact sheet
 

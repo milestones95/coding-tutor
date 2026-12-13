@@ -45,7 +45,8 @@ def topic(label, problems, solved, in_time, verdict):
 def test_dw1_dev_012_carries_a_topics_reference_computed_from_the_fixture():
     heap = DEV[HEAP_LATELY]["expected"]["topics_reference"]["reference_result"]
     assert heap["rows"] == [["heap", "strength", 6, 6, 6]]
-    assert DEV[HEAP_LATELY]["dataset_version"] in ("dev-v7", "dev-v8")   # dev-v8: T-079 moved 2 cases in
+    # dev-v8: T-079 moved 2 cases in; dev-v9: T-087 added dev-016's ranking reference (dev-012 unchanged)
+    assert DEV[HEAP_LATELY]["dataset_version"] in ("dev-v7", "dev-v8", "dev-v9")
     assert "topics_reference" not in DEV[BS_SLOW]["expected"], "D-111: dev-011's verdict isn't asked"
 
 

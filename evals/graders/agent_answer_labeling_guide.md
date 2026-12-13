@@ -31,7 +31,8 @@ Of the 8 edited copies, at least:
   session, or an answer that drops its conclusion).
 
 Coverage to reach across the whole set: every check has **at least 2 fails**, and every score has at least 2
-answers at each level it can take, `worst_first` included (so at least 6 answers to ranking questions).
+answers at each level it can take, `worst_first` included (so at least 6 answers to questions that ask for an
+order).
 After grading, count the levels and fill gaps with more edited copies or variants before you stop.
 
 ---
@@ -41,7 +42,7 @@ After grading, count the levels and fill gaps with more edited copies or variant
 Grade from the **same inputs the judge sees** (rubric §1), so a disagreement is about judgment, not about
 who saw more:
 
-1. the question (and whether it asks for a ranking);
+1. the question (and whether it asks for a ranking or another order: rubric §4.3);
 2. the answer text;
 3. the fact sheet, laid out readably (window, topics, problems, gaps, each repeated mistake with its cited
    sessions);
@@ -62,7 +63,7 @@ Shuffle the items so an edited copy never sits next to its source.
 For each answer, fully, before moving to the next:
 
 1. **Decide what applies.** Mark N/A first (§5): no must-not-say points, no repeated mistakes, not a
-   weakness question, not a ranking question.
+   weakness question, no ranking or other order asked for.
 2. **`nothing_made_up`.** Go through the answer text statement by statement and underline anything about the
    data with no source. Do this first: `explains_why` counts only what survives this step.
 3. **`mistakes_match_sessions`.** Each repeated mistake against each cited session's text.
@@ -71,7 +72,8 @@ For each answer, fully, before moving to the next:
 6. **`covers_the_points`.** List the points (must-say points, plus the fact-sheet items that answer the
    question), tick each one covered, then read the level off the table.
 7. **`explains_why`.** Score each named gap; record the level most of them reach (on a tie, the lower one).
-8. **`worst_first`.** Compare the answer text's order with the fact sheet's.
+8. **`worst_first`.** Compare the answer text's order with the fact sheet's, in the order the question asks
+   for (weakest, slowest, oldest first, …).
 
 Grade each one on its own (rubric §2 rule 5). If you notice you want to lower a score because a check failed,
 don't: the failed check already fails the answer.
@@ -103,7 +105,7 @@ Use `null`, and a reason naming the rule:
 | `mistakes_match_sessions` | the fact sheet holds no repeated mistakes | "No repeated mistakes." |
 | `covers_the_points` | no must-say point and nothing on the fact sheet answers the question | "Nothing to cover." |
 | `explains_why` | not a weakness or mistake question, or no gap on the fact sheet | "Not a weakness question." / "No gap." |
-| `worst_first` | the question doesn't ask for a ranking | "Not a ranking question." |
+| `worst_first` | the question asks for no ranking or other order (rubric §4.3, widened 2026-12-13) | "Not a ranking question." |
 
 `answers_the_question` and `nothing_made_up` are never N/A. A score of 0 is not N/A: 0 means the grade
 applies and the answer met none of it.
