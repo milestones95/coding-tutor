@@ -46,7 +46,9 @@ SEED = 20261121
 # dev-v8 / test-v4 (2026-12-12, T-079, D-115): the human authorised reading the 2 sealed judgment questions' failures
 #   (both bundled-detail findings); per rule 2 they move to dev (appended, D-111 wording) and 2 new questions are
 #   sealed in their place (NEW_TEST). No other case moves: the seeded draw runs on the original pool.
-VERSIONS = {"dev": "dev-v8", "test": "test-v4"}
+# dev-v9 (2026-12-13, T-087): dev-016 ("which first" of two topics) gains a code-checked ranking reference
+#   (RANKING_REFERENCE); the human approved it 2026-12-13. No other case, finding or result changed; test unchanged.
+VERSIONS = {"dev": "dev-v9", "test": "test-v4"}
 # Questions already run and read during development can never be sealed (rule 2). "weakest-three" is the
 # M5 checkpoint question (D-090): the agent answered it at T-060 and the human read the trajectory.
 DEV_ONLY = {"weakest-three"}
@@ -91,6 +93,18 @@ ranked AS (
          RANK() OVER (ORDER BY 1.0 * v.passed_in_time / v.problems {order}) AS rk
   FROM verdicts v CROSS JOIN rules r WHERE v.problems >= r.min_problems)
 SELECT label, problems, solved, passed_in_time FROM ranked WHERE rk <= {n} ORDER BY rate {order}, label"""
+
+
+def ranking_among(where: str, worst: bool = True) -> str:
+    """D-075's ranking over the topics `where` picks, with no cutoff: every listed topic with >= min_problems,
+    in rank order (T-087: a "which first" choice between named topics is a ranking of those topics)."""
+    order = "ASC" if worst else "DESC"
+    return f"""WITH {LATEST}, {RULES}, {VERDICTS},
+ranked AS (
+  SELECT v.*, 1.0 * v.passed_in_time / v.problems AS rate,
+         RANK() OVER (ORDER BY 1.0 * v.passed_in_time / v.problems {order}) AS rk
+  FROM verdicts v CROSS JOIN rules r WHERE v.problems >= r.min_problems AND {where})
+SELECT label, verdict, problems, solved, passed_in_time FROM ranked ORDER BY rate {order}, label"""
 
 
 def topic_set(verdict: str, op: str = "=") -> str:
@@ -291,6 +305,12 @@ JUDGMENT_TEST_PER_GROUP = {"gaps": 1, "verdict": 1}   # 6 dev / 2 test, 14 / 6 o
 TOPICS_REFERENCE = {
     "heap-lately": topic_counts("label = 'heap'"),
 }
+# T-087 (D-117 (4)): a judgment question that asks for an order ("which first") gets a ranking reference by
+# D-075's rules; `claims` grades the claimed order against it (claims.ranked_right). The human approved
+# 2026-12-13; a "which first" choice is a ranking of two, decided by the D-075 SQL, not judgment.
+RANKING_REFERENCE = {
+    "dp-or-heaps": ranking_among("v.label IN ('dynamic_programming', 'heap')"),
+}
 # D-111 (T-074 attempt 2): findings check what the prose tells the person; code checks the claims. A finding is
 # left out only when the question doesn't ask for it; a finding with an optional detail is trimmed to its
 # conclusion (the human approved each wording, 2026-12-12). Dev questions only (the test split is sealed, rule 2).
@@ -357,6 +377,9 @@ def judgment_pool() -> list[dict]:
             if key in TOPICS_REFERENCE:
                 item["topics"] = {"reference_sql": TOPICS_REFERENCE[key],
                                   "reference_result": run_reference(con, TOPICS_REFERENCE[key], params)}
+            if key in RANKING_REFERENCE:
+                item["ranking"] = {"reference_sql": RANKING_REFERENCE[key],
+                                   "reference_result": run_reference(con, RANKING_REFERENCE[key], params)}
             out.append(item)
         return out
     finally:
@@ -410,7 +433,8 @@ def judgment_case(item: dict, split_name: str, n: int) -> tuple[dict, dict]:
                       "reference_sql": item["sql"], "reference_params": item["params"],
                       "reference_result": item["result"], "check": item["check"],
                       "expected_findings": ids["must"], "forbidden_findings": ids["must_not"],
-                      **({"topics_reference": item["topics"]} if "topics" in item and split_name == "dev" else {})},
+                      **({"topics_reference": item["topics"]} if "topics" in item and split_name == "dev" else {}),
+                      **({"ranking_reference": item["ranking"]} if "ranking" in item and split_name == "dev" else {})},
          "label_source": LABEL_SOURCE, "tags": item["tags"],
          "notes": f"fixture-v1; reference_result computed by reference_sql (tester); findings in "
                   f"{split_name}/findings.json; approved by the human {APPROVED}"}
@@ -425,7 +449,8 @@ def build_files() -> dict[str, str]:
     jwhere.update({k: "test" for k in NEW_TEST})
     order = {k: n for n, k in enumerate(MOVED_TO_DEV, 1)}     # moved cases go after dev's own (ids stay)
     judg = sorted(judg, key=lambda i: order.get(i["key"], 0))
-    stray = sorted(k for k in set(CODE_COVERED) | set(TOPICS_REFERENCE) | {r[0] for r in REWORDED}
+    stray = sorted(k for k in set(CODE_COVERED) | set(TOPICS_REFERENCE) | set(RANKING_REFERENCE)
+                   | {r[0] for r in REWORDED}
                    if jwhere.get(k) != "dev")
     if stray:
         raise SystemExit(f"D-109 changes may touch dev questions only; not in dev: {len(stray)} key(s)")
