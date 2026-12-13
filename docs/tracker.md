@@ -2160,6 +2160,7 @@ Every item has a trigger: the condition that would make it worth doing.
 | 2026-12-13 | T-084 | — | — | Rubric-v1 and labelling guide approved by the human ("ok"): edge cases 1–5, 7–9 as proposed; #6 changed to the most common level across named gaps (lower on a tie), not the lowest. T-088 note added: holdout runs write nothing inside the repo. Acceptance 60/60, contract 267, ruff, prompts check. **✅**. $0. |
 | 2026-12-13 | T-087 | — | — | Fresh `/test run`: claims v4 ranked right verified; dev-v9 changes only dev-016's `ranking_reference` (+ version), reproduced from the fixture with independent SQL; test split and findings byte-identical. 28 new verify tests + 181 claims/dataset tests pass; failures only environment or T-090-ahead. Three non-blocking notes for the human (out-of-ranking item first on dev-016, dev-004 date order, median ties). **✅**. $0. |
 | 2026-12-13 | T-090 | — | — | Fresh `/test run`: builder commits touch builder paths only; agent-v1…v5 `final_answer` byte-identical to a tool generated independently from 747146a, the loop picks it from the loaded version (tutor.toml, env, settings copy); pins agent-v5 + agent_prose-v2; prompts and D-118 checked. 17 verify tests; T-090 set 103 pass; full suite (main checkout) 1702 passed, 10 skipped. **✅** (built, not scored until judge v3). $0. |
+| 2026-12-13 | T-086 | — | — | Fourth fresh `/test run` after 1e4037f (fail closed): every path through `holdout_refusal` and `main` refuses rather than crashes or allows; ordinary runs (no `--set`, or `--set` inside the repo, default `--out`, default logs) still proceed, checked end to end with a fake client; a correctly configured holdout is allowed; v1 agreement functions unchanged. 12 verify4 tests; T-086 files 101/101; full suite failures only the known environment set; ruff, mypy clean. **✅**. $0. |
 
 ## Tasks — active milestone: M9: the ask page (D-116, architecture §18)
 
@@ -2190,7 +2191,7 @@ M9 closed and the human approved D-117 and the eval-plan edit, 2026-12-13. Names
 | T-083 | Before-numbers: agent dev suite × 3 on dev-v8 at agent-v5 + agent_prose-v2 + judge v2 | test | S | none | ✅ | — |
 | T-084 | Rubric spec + labelling guide (pass/fail checks, 0–3 anchors, general examples) | test | M | required | ✅ | — |
 | T-085 | Calibration set v2: ~25 labelled answers + 10 holdout outside the repo (the human labels) | test | M | required | 🔄 | T-084 (T-090's deeper answers help) |
-| T-086 | `evals/calibrate/agreement.py`: ordinal metrics (exact, within 1, caught, constant-judge baseline) | test | S | required | 🔄 | — |
+| T-086 | `evals/calibrate/agreement.py`: ordinal metrics (exact, within 1, caught, constant-judge baseline) | test | S | required | ✅ | — |
 | T-087 | "Ranked right" code check in `claims` (the computable half of `worst_first`) | test | S | required | ✅ | — |
 | T-088 | Judge v3 (`prompts/judges/agent_answer/v3.md` + grader, new metric names + display names for old ids): calibrate, planted-error test, holdout, tag | test | M | required | ⬜ | T-084 – T-087 |
 | T-089 | Judge-v3 baseline: agent dev suite × 3 at the T-083 pins | test | S | none | ⬜ | T-088 |
@@ -2302,6 +2303,22 @@ t086"` 138 passed, 2 failed (the same environment-only T-068 dw1 pair); ruff cle
 different device and inode, so identity doesn't match); a worktree outside the main checkout (only this checkout
 and the main checkout from `.git` count as roots); swapping folders between the check and the write (a race the
 guard can't close); hard-linked folders are impossible on APFS, so they are not a gap there.
+2026-12-13 fourth fresh `/test run` (sub-agent, after 1e4037f; no LLM calls; nothing under
+`evals/data/calibration/` or `evals/data/*/test/` read). Fail-closed holds on every path: `main` refuses (exit 2)
+when `--out`/`--set` can't be resolved; `holdout_refusal` refuses when `repo_roots()` raises, treats a set it can't
+place as the holdout, and refuses an `--out` or logs folder that is "unknown" or "inside"; `where` catches every
+`OSError`/`RuntimeError`. **Not a regression for ordinary runs:** no `--set`, or a `--set` inside the repo (absolute,
+relative from the repo cwd, or a case-variant spelling), returns before any disk check and the run proceeds with the
+default `--out` and the default (inside) logs folder; a set inside a repo folder that can't be searched still counts
+as inside; a holdout with `--out` and logs outside the repo is allowed, with the real `repo_roots()`. v1
+`agreement`/`by_item`/`per_item`/`passes` unchanged (no line removed from `agreement.py` since T-068's 888e0f1).
+New `tests/acceptance/test_t086_verify4.py`, 12 tests, incl. an end-to-end `agent_answer` run with a fake judge
+client, a synthetic 2-row dev set inside the repo and the real default `--out` (cleaned up). All five T-086 files
+101/101, none skipped; full suite (`tests` + `evals`) 1770 passed, 11 skipped, failures only the known environment set (T-068 dw1 ×2,
+T-001 ×7 errors, T-002 ×3, T-030 ×2); ruff clean; `uv run mypy` clean. **Further known limits (non-blocking, fail
+closed, so they can only over-refuse):** a holdout set or `--out` in a macOS privacy-protected folder (Documents,
+Desktop, iCloud) the terminal can't stat is refused as "couldn't verify"; `timeline`/`failure_explanation` ignore
+`--set` but still run the guard on it, so an outside `--set` with them refuses an inside `--out`. **✅**
 
 ### T-087 · "Ranked right" code check
 **Traces to:** D-117 (4); rubric `evals/graders/agent_answer_rubric.md` §4.3, §5; D-075's ranking rules; the T-087
