@@ -105,18 +105,38 @@ def test_scores_a_tie_for_most_common_gives_the_same_baseline_share():
     assert p["constant"] == pytest.approx(0.5) and p["most_common"] in (1, 3)
 
 
-# ------------------------------------------------------------------ N/A on either side is excluded from n
+# ------------------------------------------------------------------ N/A: both sides excluded, one side a disagreement
+# The human's decision (2026-12-13): a one-sided N/A counts as a disagreement either way round, so a judge can't
+# dodge hard answers by calling them N/A. Two-sided N/A stays out of n.
 
-def test_na_either_side_is_left_out_of_n_and_counted_separately():
+def test_na_both_sides_is_left_out_one_side_is_in_n_and_never_agrees():
     from evals.calibrate.agreement import score_agreement
 
     s = SCORES[0]
     human = score_recs(s, [None, 2, None, 3, 1])
     judge = score_recs(s, [None, None, 2, 3, 1])
     p = score_agreement(human, judge, ids=["a", "b", "c", "d", "e"])[s]
-    assert p["n"] == 2 and p["exact"] == 1.0
+    assert p["n"] == 4                                   # "a" (both N/A) is out; "b" and "c" are in
+    assert p["exact"] == pytest.approx(2 / 4) and p["within_1"] == pytest.approx(2 / 4)
     assert p["na_human_only"] == 1 and p["na_judge_only"] == 1
     assert {(d["item"], d["human"], d["judge"]) for d in p["na_mismatches"]} == {("b", 2, None), ("c", None, 2)}
+    assert p["disagreements"] == []                      # both-graded items that differ: none here
+
+
+def test_na_a_human_low_score_the_judge_called_na_is_a_miss():
+    from evals.calibrate.agreement import score_agreement
+
+    s = SCORES[1]
+    p = score_agreement(score_recs(s, [1, 0, None]), score_recs(s, [None, 0, 1]))[s]
+    assert p["caught"] == (1, 2)                         # item 1 caught; item 0 missed; item 2 isn't a human low
+
+
+def test_na_the_constant_judge_never_matches_a_human_na():
+    from evals.calibrate.agreement import score_agreement
+
+    s = SCORES[2]
+    p = score_agreement(score_recs(s, [2, 2, None, None]), score_recs(s, [2, 2, 1, 3]))[s]
+    assert p["n"] == 4 and p["most_common"] == 2 and p["constant"] == pytest.approx(2 / 4)
 
 
 def test_na_for_checks_follows_the_same_rule():
@@ -126,16 +146,38 @@ def test_na_for_checks_follows_the_same_rule():
     human = [rec(checks={c: v}) for v in (None, False, True, None)]
     judge = [rec(checks={c: v}) for v in (None, None, True, False)]
     p = check_agreement(human, judge)[c]
-    assert p["n"] == 1 and p["agreement"] == 1.0 and p["misses_caught"] == (0, 0)
+    assert p["n"] == 3 and p["agreement"] == pytest.approx(1 / 3)
+    assert p["misses_caught"] == (0, 1)                  # the human's fail the judge called N/A is a miss
     assert p["na_judge_only"] == 1 and p["na_human_only"] == 1
+    assert p["disagreements"] == []
 
 
-def test_na_a_score_never_graded_has_n_0_and_fails():
+def test_na_a_judge_that_calls_every_hard_answer_na_fails():
+    from evals.calibrate.agreement import score_agreement, score_passes
+
+    s = SCORES[0]
+    human = [3] * 7 + [0, 1, 1]
+    judge = [3] * 7 + [None, None, None]
+    p = score_agreement(score_recs(s, human), score_recs(s, judge))[s]
+    assert p["n"] == 10 and p["exact"] == pytest.approx(0.7) and p["caught"] == (0, 3)
+    assert score_passes(p) is False
+
+
+def test_na_a_score_n_a_on_both_sides_everywhere_has_n_0_and_fails():
+    from evals.calibrate.agreement import score_agreement, score_passes
+
+    s = SCORES[2]
+    p = score_agreement(score_recs(s, [None, None]), score_recs(s, [None, None]))[s]
+    assert p["n"] == 0 and p["exact"] is None and p["constant"] is None
+    assert score_passes(p) is False
+
+
+def test_na_a_score_only_the_judge_graded_is_all_disagreement_and_fails():
     from evals.calibrate.agreement import score_agreement, score_passes
 
     s = SCORES[2]
     p = score_agreement(score_recs(s, [None, None]), score_recs(s, [None, 1]))[s]
-    assert p["n"] == 0 and p["exact"] is None and p["constant"] is None
+    assert p["n"] == 1 and p["exact"] == 0.0 and p["constant"] == 0.0 and p["most_common"] is None
     assert score_passes(p) is False
 
 

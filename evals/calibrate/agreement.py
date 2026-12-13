@@ -66,9 +66,11 @@ def passes(per: dict[str, dict], *, at: float = 0.85, caught: float = 0.80) -> b
 # A record, the human's and the judge's alike, is {"checks": {name: bool|None}, "scores": {name: 0..3|None},
 # "reasons": {name: str}} (labelling guide §6). The names come from the records, not from this file.
 #
-# N/A rule: a check or score that is N/A (None) on EITHER side is left out of that grade's n. The items left out
-# because only one side said N/A are still counted (`na_human_only`, `na_judge_only`) and listed in
-# `na_mismatches`, so a judge that dodges hard answers by calling them N/A shows up in the report.
+# N/A rule (the human's decision, 2026-12-13, T-086): N/A (None) on BOTH sides is left out of n. N/A on ONE side
+# counts as a disagreement, either way round: it is in n and counts against agreement, exact and within 1, and
+# where the human failed a check or scored <= 1 and the judge said N/A, it is a miss (not caught). Otherwise a
+# judge could dodge hard answers by calling them N/A. One-sided N/As are also counted (`na_human_only`,
+# `na_judge_only`) and listed in `na_mismatches`; `disagreements` lists the items both sides graded differently.
 
 LOW = 1                 # "caught": the human scored <= LOW and the judge did too
 SCORE_LEVELS = (0, 1, 2, 3)
@@ -105,19 +107,20 @@ def _pairs(kind: str, human: list[dict], judge: list[dict], ids: list[str] | Non
             hv, jv = valid(hg[name], f"{item} human {name}"), valid(jg[name], f"{item} judge {name}")
             out.setdefault(name, [])
             m = na.setdefault(name, {"na_human_only": 0, "na_judge_only": 0, "na_mismatches": []})
-            if hv is None or jv is None:
-                if (hv is None) != (jv is None):
-                    m["na_human_only" if hv is None else "na_judge_only"] += 1
-                    m["na_mismatches"].append({"item": item, "criterion": name, "human": hv, "judge": jv,
-                                               "judge_reason": reasons.get(name)})
+            if hv is None and jv is None:
                 continue
+            if hv is None or jv is None:
+                m["na_human_only" if hv is None else "na_judge_only"] += 1
+                m["na_mismatches"].append({"item": item, "criterion": name, "human": hv, "judge": jv,
+                                           "judge_reason": reasons.get(name)})
             out[name].append((item, hv, jv, reasons.get(name)))
     return out, na
 
 
 def check_agreement(human: list[dict], judge: list[dict], ids: list[str] | None = None) -> dict[str, dict]:
     """Per check: agreement, n, misses_caught (judge fails among the human's fails), each disagreement and the N/A
-    counts. The shape `passes` reads, so the checks keep D-102's bar."""
+    counts. The shape `passes` reads, so the checks keep D-102's bar. A one-sided N/A is in n and never agrees;
+    a human fail the judge called N/A is a miss not caught (module note above)."""
     pairs, na = _pairs("checks", human, judge, ids, _check_value)
     out = {}
     for name, ps in pairs.items():
@@ -126,7 +129,7 @@ def check_agreement(human: list[dict], judge: list[dict], ids: list[str] | None 
         out[name] = {"agreement": sum(h == j for _, h, j, _ in ps) / n if n else None, "n": n,
                      "misses_caught": (sum(j is False for _, _, j, _ in misses), len(misses)),
                      "disagreements": [{"item": i, "criterion": name, "human": h, "judge": j, "judge_reason": r}
-                                       for i, h, j, r in ps if h != j],
+                                       for i, h, j, r in ps if h != j and h is not None and j is not None],
                      **na[name]}
     return out
 
@@ -137,23 +140,26 @@ def score_agreement(human: list[dict], judge: list[dict], ids: list[str] | None 
       caught (c, m)       of the m items the human scored <= 1, the c the judge also scored <= 1;
       constant            exact agreement of a judge always giving the human's most common score (`most_common`;
                           the lowest score wins a tie, the share is the same either way);
-      disagreements       every item where the scores differ, with the judge's reason;
-    plus n, `human_counts` and the N/A counts (module note above)."""
+      disagreements       every item both sides scored, differently, with the judge's reason;
+    plus n, `human_counts` and the N/A counts. A one-sided N/A is in n and is never exact, never within 1 and
+    never caught (module note above); the constant judge never matches an item the human left N/A."""
     pairs, na = _pairs("scores", human, judge, ids, _score_value)
     out = {}
     for name, ps in pairs.items():
         n = len(ps)
+        both = [p for p in ps if p[1] is not None and p[2] is not None]
         counts = {s: sum(h == s for _, h, _, _ in ps) for s in SCORE_LEVELS}
-        most = max(SCORE_LEVELS, key=lambda s: (counts[s], -s)) if n else None
-        low = [p for p in ps if p[1] <= LOW]
+        most = max(SCORE_LEVELS, key=lambda s: (counts[s], -s)) if any(counts.values()) else None
+        low = [p for p in ps if p[1] is not None and p[1] <= LOW]
         out[name] = {"n": n,
-                     "exact": sum(h == j for _, h, j, _ in ps) / n if n else None,
-                     "within_1": sum(abs(h - j) <= 1 for _, h, j, _ in ps) / n if n else None,
-                     "caught": (sum(j <= LOW for _, _, j, _ in low), len(low)),
-                     "most_common": most, "constant": counts[most] / n if most is not None else None,
+                     "exact": sum(h == j for _, h, j, _ in both) / n if n else None,
+                     "within_1": sum(abs(h - j) <= 1 for _, h, j, _ in both) / n if n else None,
+                     "caught": (sum(j is not None and j <= LOW for _, _, j, _ in low), len(low)),
+                     "most_common": most,
+                     "constant": (counts[most] if most is not None else 0) / n if n else None,
                      "human_counts": counts,
                      "disagreements": [{"item": i, "criterion": name, "human": h, "judge": j, "judge_reason": r}
-                                       for i, h, j, r in ps if h != j],
+                                       for i, h, j, r in both if h != j],
                      **na[name]}
     return out
 

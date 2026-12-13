@@ -2231,7 +2231,10 @@ logged here. **Not included:** any agent or Claude filling in a grade (rule 11).
 **Done when:** (1) for each 0–3 score, `evals/calibrate/agreement.py` reports exact and within-1 agreement,
 caught (of the human's ≤ 1 scores, the share the judge also scored ≤ 1), the constant-judge baseline (always the
 human's most common score), and each disagreement with case, criterion, both scores and the judge's reason;
-(2) N/A on either side is left out of n, and the one-sided N/As are counted and listed; (3) a pass function
+(2) N/A on both sides is left out of n; N/A on one side (either way round) counts as a disagreement: it is in
+n, counts against agreement, exact and within 1, and a human fail or ≤ 1 the judge called N/A is a miss; the
+one-sided N/As are also counted and listed (changed 2026-12-13 by the human's decision, see log; was "N/A on
+either side is left out of n"); (3) a pass function
 encodes D-117 (8) for one run: checks keep D-102 (≥ 0.85 agreement, ≥ 80% of fails caught), scores need ≥ 70%
 exact, ≥ 90% within 1, ≥ 80% caught and exact strictly above the constant judge (3 of 3 runs is the caller's);
 (4) check and score names come from the records, none hard-coded in `agreement.py`; (5) the v1 pass/fail
@@ -2249,6 +2252,15 @@ environment only, as in T-082's log); ruff clean; `uv run mypy` clean (the gate 
 `calibrate_judge.py` directly shows 11 errors, all in the unchanged timeline path). No LLM calls; nothing under
 `evals/data/calibration/` read. Needs a fresh `/test run` (own assets) and the human's call on the open points
 in the report (one-sided N/A excluded from n; a score with no human ≤ 1 fails).
+2026-12-13 human decision (via the coordinator): a one-sided N/A **counts as a disagreement**, whether the human
+graded and the judge said N/A or the reverse; it is in n and counts against exact, within 1 and caught (human ≤ 1
+or fail, judge N/A = a miss). Two-sided N/A stays excluded; the one-sided lists stay in the report. **Why:**
+otherwise a judge can dodge hard answers by calling them N/A. The other proposals stand: no human ≤ 1 → fail,
+n = 0 → fail, empty sets fail. 2026-12-13 `/test write` (sub-agent, follow-up): `agreement.py` `_pairs`,
+`check_agreement`, `score_agreement` updated (a human N/A never matches the constant judge); Done-when (2)
+reworded. T-086 tests 44/44 (N/A tests rewritten, 4 added, incl. a judge that calls every hard answer N/A
+failing); `-k "calib or agreement or t086"` 93 passed, 2 failed (the same environment-only T-068 dw1 pair);
+ruff clean; `uv run mypy` clean, `agreement.py` clean on its own. Stays 🔄 for a fresh `/test run`.
 
 ### T-087 · "Ranked right" code check
 **Traces to:** D-117 (4); rubric `evals/graders/agent_answer_rubric.md` §4.3, §5; D-075's ranking rules; the T-087
