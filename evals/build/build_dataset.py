@@ -205,6 +205,12 @@ def main():
               "evals/data/v1_case_digests.json",            # what dataset v2 must keep (T-040)
               "evals/data/split_v2.json"):                  # every session's split before T-050's move
         manifest[p] = hashlib.sha256((REPO / p).read_bytes()).hexdigest()
+    for p in ("evals/data/agent/dev/cases.jsonl",            # written by build_agent_cases.py (T-061, T-062); kept
+              "evals/data/agent/test/cases.jsonl",
+              "evals/data/agent/dev/findings.json",
+              "evals/data/agent/test/findings.json"):
+        if (REPO / p).is_file():
+            manifest[p] = hashlib.sha256((REPO / p).read_bytes()).hexdigest()
     (DATA / "manifest.json").write_text(json.dumps(manifest, indent=2) + "\n")
     # counts only
     print("sessions per split:", dict(Counter(where.values())))

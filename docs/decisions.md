@@ -1356,3 +1356,480 @@ only produce wrong answers. One JSON line matches `tutor smoke` and is easy to s
 for reading. A non-zero exit for `step_cap` lets a script notice a run that didn't answer. The checkpoint
 question exercises the definitions (lookback, scorable problems, ranking) without depending on themes. The
 human chose all of it at `/test write T-060`.
+
+## D-091 · Agent factual cases: result columns per check, and the split · 2026-11-22 · human
+**Decision.** (a) A factual case's `reference_result` has fixed columns for each `check`, and the T-064 `claims`
+grader compares against them: `topic_ranking` → `label, problems, solved, passed_in_time` in rank order, with
+every topic tied at the cutoff (time questions: `label, median_min`); `topic_set` → `label, verdict`, order not
+significant; `topic_counts` → `label, verdict, problems, solved, passed_in_time`; `problem_list` →
+`slug, last_seen`, oldest first. (b) The 12 factual cases are split by a seeded draw (seed 20261121) within each
+`check`. 4 go to test: one ranking, one set and two counts questions. The single `problem_list` question stays
+in dev. Combined with T-062's judgment cases, the overall split is 14 dev / 6 test (the human, 2026-11-21).
+(c) Approved with the questions: Q11 reads "each topic I practiced", so topics with no problems aren't
+expected. Its 30-day window keeps the one fixture session that falls a day outside it (a date-arithmetic test;
+moving it would change the frozen fixture). "Longest to solve" is the median over solved problems and includes
+topics with fewer than 5 problems.
+**Why.** The columns are the `TopicClaim` / `ProblemClaim` fields of §17.5, so the grader compares like with
+like and computes rates itself. Drawing within each `check` gives the test split every factual question type
+the grader handles except the one with a single question. The human checked the results against the approved
+T-056 fixture table and hand counts from raw rows at `/test write T-061`.
+
+## D-092 · Questions already run during development are never sealed (amends D-091 b) · 2026-11-22 · human
+**Decision.** The agent suite's split draw skips any question already run and read during development; such a
+question is always dev. The first is D-090's M5 checkpoint question, "What are my three weakest topics?". The
+draw is otherwise unchanged (seed 20261121, by `check`, 4 of 12 to test). The cases become **dev-v2 / test-v2**;
+v1 was never run. No question or `reference_result` changed. Fewer keys in the ranking draw shift the seeded
+sequence, so the set and counts slots re-drew as well: two v1 test questions moved to dev and two dev questions
+moved to test, neither of which any agent had run.
+**Why.** Rule 2: a case someone has looked at can't measure generalisation. At T-060 the agent answered the
+checkpoint question and the human read its trajectory, but v1's draw (D-091) didn't know that and sealed it.
+`/test run T-061` caught it; the human approved the correction. A contract check now keeps it out of test.
+
+## D-093 · Agent judgment cases: findings by id, gap columns, split · 2026-11-22 · human
+**Decision.** (1) A judgment case's `expected_findings` / `forbidden_findings` hold finding ids
+(`<case_id>.must.<n>`, `<case_id>.must-not.<n>`). The sentences, each with its `source` (a theme or decoy in
+`evals/fixtures/themes.json`, or a §17.8 pattern), are in `evals/data/agent/<split>/findings.json`, so a test
+case's findings never sit in a dev file. The answer judge (T-067) reads the sentences, one yes/no item each.
+(2) Findings state only what the answer must get across in words. Citations, counts and the lookback are
+graded by code (`claims`, `lookback`, `theme_citations`, `grounding`) and are never findings. Each sentence
+stands on its own and uses plain words and the numbers that make it true, because the judge sees one case.
+(3) A `gaps` case's `reference_result` is `label` plus D-088's five `FailureCounts` fields, counted over every
+session of the topic in the lookback, retries included, plus passes over the time target (D-076). Which
+extra topics an answer may list without penalty is T-064's decision; the reference holds every topic's counts.
+(4) The 8 judgment cases continue D-091's seeded draw after the factual draw: 1 of 5 `gaps` and 1 of 3
+verdict questions to test, 6 dev / 2 test, 14 / 6 overall. The judgment test result is reported as a count of
+cases (e.g. "2 of 2"), never as a percentage. Files become dev-v3 / test-v3; no factual case changed.
+**Why.** Judgment answers have no single right row set, so the judge needs an explicit checklist (rule 8),
+and each item must come from something the fixture plants (T-062 Done-when 2) for its grade to mean
+anything. Grading counts and citations by code keeps the least reliable grader off the work code does exactly.
+The human chose to keep 6 / 2 knowing two test cases make a coarse check: more judgment cases in dev give the
+calibration (T-068) more variety, and the fixture's 3 themes don't support many more distinct questions. The
+human approved every question, finding and factual part at `/test write T-062`, including 4 edits that make
+sentences stand on their own.
+
+## D-094 · The agent suite in the eval runner: loading, running, the record, estimate, test runs · 2026-11-22 · human
+**Decision.** (1) Agent cases load as `AgentCase` (the §17.7 shape, extra fields refused) through the same
+`load_cases`; `load_findings(split, *, root, milestone)` reads `<split>/findings.json` behind the same test-split
+lock. (2) `tutor-eval run|estimate --suite agent --predictor agent [--model P:M]` runs `run_agent` once per case and
+repeat, always on `paths.fixture_db` with today = `fixture.json`'s `as_of` (config ignored, as `tutor ask --db
+fixture`), run id = the record's, question id = `<case_id>.r<repeat>`. The agent gets the question only. (3) Graders
+get `output = {answer (FinalAnswer as dict, or null), stop_reason, steps}` and `ctx.trajectory_path`; step-cap and
+error runs are graded like any other; a row's `error` is set only when an exception escapes. (4) The record adds
+`fixture_version`, `fixture_sha256`, `today`, `schema_sha256`, `max_steps`; `condenser_version` is null; rows add
+`kind`, `check`, `stop_reason`, `steps`, `trajectory_path`; aggregates replace `by_source` with `by_kind` and add
+`efficiency` (`runs`; `steps` median, max; tokens total, mean; `cost_usd` total, per case; `latency_ms` median, max;
+`stop_reasons` answered / step_cap / error). `consistency` compares the `FinalAnswer` without `answer` across repeats.
+(5) `estimate` = cases × repeats × the mean cost per case of the last dev agent run in `index.jsonl` with the same
+provider, model and prompt version (`basis: "history:<run_id>"`), else an upper bound at `max_steps`
+(`basis: "upper_bound"`). (6) A test-split run keeps aggregates only and writes trajectories to a temporary
+directory removed after grading; LLM request bodies are logged as for Part 1's test runs. (7) Until T-064 the suite
+has no graders: `metric` and `accuracy` are null and the record is still written.
+**Why.** §17.7's case has no session, so Part 1's `Case` can't hold it; one loader keeps one lock (rule 2). The
+fixture's answers hold only on its date. Step-cap and error runs are exactly what the trajectory grader must see, so
+dropping them as errors would hide failures. Each version field is something a later number must name (rule 7);
+efficiency is the eval plan's seventh row, logged now so M8 can compare models. Prose always differs, so comparing
+it would make consistency meaningless. An estimate from a real run is honest about cost; with none, a stated upper
+bound beats a guess. A trajectory holds the question and answer, so leaving it on disk would break "aggregates
+only". The human chose all seven at `/test write T-063`.
+
+## D-095 · Agent-suite build details: the estimate's upper bound, the fixture reader, predictor pairing · 2026-11-22 · human
+**Decision.** (1) With no matching history, `estimate --suite agent` charges a run that uses all `max_steps`:
+step *s* reads the rendered system prompt (characters ÷ 4) plus 1,500 tokens per earlier step, and writes 500
+tokens. At gpt-5.5's $5 / $30 per M tokens and 10 steps that is **$0.58 per case** (86,800 in, 5,000 out), about
+10× the M5 checkpoint run (2 steps, 5,846 in, 942 out, $0.057). It is labelled `upper_bound`; once a dev run
+exists, `history:<run_id>` replaces it. (2) The runner reads `evals/fixtures/fixture.json` itself
+(`fixture_meta()`); `tutor ask` keeps its own `fixture_as_of()` in `cli.py`, so two short readers of one file
+exist. (3) `run` and `estimate` refuse a suite / predictor mismatch (`--suite agent` needs `--predictor agent`
+and the reverse) with a usage error.
+**Why.** (1) Every step resends the whole conversation, so cost grows with the square of the steps; a bound that
+ignored that would undercount exactly the runs that loop. The builder first quoted $0.3–0.4, from a wrong price
+assumption; the measured figure is recorded instead. (2) The runner must not import the CLI, and moving the
+helper would touch T-060's code for no behavioural gain. (3) The agent predictor takes a question and the others
+a session; a mismatch would otherwise fail on the first case with an unrelated error. The human approved (1) and
+(2) at `/build T-063`; (3) is the type checker's catch, kept because it turns a confusing crash into a clear message.
+
+## D-096 · Expected answers cover every plain reading; the `claims` and `lookback` grading rules · 2026-11-23 · human
+**Decision.** (1) **A plainly asked question's expected answer covers every reasonable reading** (the human: "the
+user should be able to ask it plainly"). Applied: Q4 "Which topics haven't I done enough problems in to judge
+yet?" now expects trie (`needs_more_reps`) **and** the 12 `not_practiced` labels, each with its own verdict; J8
+"Am I ready for graph questions in an interview?" expects `bfs`, `dfs_backtracking`, `graph_topological_sort` and
+`union_find`, not `bfs` alone. (2) **A median is over every counted problem of the topic in the window, solved or
+not** (the latest window's cold attempt, scorable, as every other count). This replaces D-091 (c)'s solved-only
+median; Q10's result is unchanged (binary search 37.35 either way). Dataset: dev-v4; test-v3 unchanged (its file
+is byte-identical). (3) `claims` (v1): `precision` = claimed items whose every number, verdict and date is true in
+the fixture for the window ÷ claimed items, over the topics, problems and gaps blocks; **true extras are allowed**,
+except that ranking and problem-list answers must name only reference items. `recall` = reference items claimed;
+for `gaps`, the required topics are those whose planted theme (themes.json) has ≥ 2 sessions inside the window,
+so a question about several topics needs **every** topic that keeps recurring (the human: "it should return
+multiple topics if there are multiple topics the user keeps missing"); none recurring → no recall grade.
+`counts_exact`, `verdicts_exact` over the reference items claimed (a missing verdict is wrong); `order` for
+ranking and problem lists, ties in either order; medians match when they round to the reference at one
+decimal. A metric applies only when a perfect answer would earn it; a run with no answer scores 0 on each that
+applies. (4) `lookback` (v1): exact match with `expected_lookback_days` (null = all time).
+**Why.** A grader that rewards one reading of an ambiguous question measures the question, not the agent. Both
+changes in (1) and the median in (2) came from reading the first dev run's answers (T-063), and each widened an
+expectation toward what the agent did; they follow from the principle, not from a failing score (none existed),
+but it means 1.00 on that run proves little. The grader tests' hand-made wrong answers and the unseen test split
+are the evidence. The agent's definitions still don't say how to compute a median; the grader now matches the
+human's definition, and the agent happened to use it. The human chose (1) – (4) at `/test write T-064`.
+
+## D-097 · A median is over the solved problems only (supersedes D-096 (2)) · 2026-11-23 · human
+**Decision.** Median minutes are over the topic's counted problems in the window **that were solved** (the latest
+window's cold attempt, scorable, status passed). This restores D-091 (c)'s definition for Q10 and applies it to
+every median the `claims` grader checks. Q10's result is unchanged (binary search 37.35). Dataset dev-v5 (Q10's
+reference query text only); test-v3 unchanged, its file byte-identical.
+**Why.** The human: the median is how long a solve takes; the pass rate (passed in time ÷ problems) already shows
+whether a topic needs practice, so failed attempts would only blur the median. D-096 (2) had switched to all
+counted problems an hour earlier, after the first dev run's answers used that median. **Consequence:** graded
+with this rule, that run's `claims.precision` is 0.83, every miss a median the agent computed over all problems
+(stack 19.7 vs 17.2). The agent's definitions don't say which median to use; that is now a finding about the
+agent, for `/pm`, not something the grader should absorb.
+
+## D-098 · The agent suite has no headline accuracy; each metric is reported on its own · 2026-11-23 · human
+**Decision.** For `--suite agent`, the record's `aggregates.accuracy` is always null, and the summary line prints
+every metric's mean and count from `by_metric` (`claims.precision 0.83 (n=14), …, lookback.exact 1.00 (n=14)`)
+instead of one number. `metric` still names the first grader (`claims`). Part 1 suites are unchanged.
+**Why.** Part 1's `accuracy` is the mean of each case's first grade, which works when a case gets one grade. An
+agent case gets up to six, and which one comes first varies (precision is left out when an answer claims nothing,
+so recall comes first), so the mean would blend different metrics under one label: a number that can't be
+compared run to run (rule 7). The human chose this at `/build T-064`.
+
+## D-099 · How `theme_citations` and `grounding` decide · 2026-11-24 · human
+**Decision.** (1) `theme_citations` (v1) checks citations against **the window the question asked for** (the case's
+`reference_params`: today and its lookback, null = all time), the same truth `claims` uses. (2) A cited session
+qualifies when it exists in the fixture, is in the gap's topic (`problem_topics`), is inside that window, and
+failed with a failure type (`wrong_approach`, `implementation_bug`, `too_slow`, `did_not_finish`) or passed over
+its difficulty's time target; retries count (D-076's gap counts). A theme is valid only when **every** cited
+session qualifies and there are **≥ 2 distinct** ones; one bad citation fails the theme. Metric
+`theme_citations.valid` = valid themes ÷ themes. (3) `grounding` (v1): every distinct number in the prose and in
+the claims (counts, medians, failure counts, dates, `lookback_days`) is grounded when it is a value in an
+`ok` tool result's rows (the answer may round a result: 37.35 → "37.4", never the reverse), **a result's row
+count** ("8 topics" from 8 rows, "0" from an empty result), a percentage derivable from claimed counts, or **a
+number the agent was given**: the question's own numbers, the definitions' numbers (`scoring_rules`,
+`time_targets`, the pass rate as a percentage), today and the question's window start date. Digits inside
+identifiers (session ids, slugs like `4sum`) are not numbers. Metric `grounding.grounded` = grounded ÷ distinct
+numbers. (4) A run with no answer gets **no grade** from either; an answer with no themes gets no citation
+grade, and one with no numbers no grounding grade.
+**Why.** The human, at `/test write T-065`: the question's window is the truth for "what you asked about", even
+though a wrong lookback is then also scored by `lookback`. Grounding exists to catch invented numbers; a row
+count, a definition's threshold or the window's start date is a number the agent honestly had, and counting it
+ungrounded would fail correct answers (the T-063 run has one of each). No answer means nothing was cited or
+stated; `claims`, `lookback` and the stop reasons already score that run.
+
+## D-100 · How the `trajectory` grader decides · 2026-11-24 · human
+**Decision.** `trajectory` (v1) reads the §9.1 events and scores six rules per run, each 1 or 0, plus
+`trajectory.pass` (1 when every rule that applies passes):
+`queried_first` (no `no_query` refusal: the agent never tried to answer before a query returned data);
+`recovered` (applies only when a query failed with `sql_error`, `not_allowed`, `timeout` or `empty_query`: an
+OK query came after the last such failure); `no_repeat` (no query that ran matches an earlier one after
+collapsing whitespace, ignoring case and trailing semicolons; re-running a query that failed counts as a
+repeat); `no_nudge` (no `nudge` event); `no_loop_error` (no `one_call_per_step`, `unknown_tool`,
+`invalid_arguments` or `invalid_answer` refusal; `no_query` is counted only by `queried_first`);
+`not_capped` (`stop_reason` isn't `step_cap`). A run that ended `error` (the provider failed) gets no
+trajectory grade. Only the first call of a step counts as a query that ran (D-083: the others are refused).
+**Why.** The human, at `/test write T-066`: one mistake should fail one rule (a premature answer is
+`queried_first`, not also a loop error); a malformed answer wastes a step like any refused call; a provider
+failure isn't agent behaviour and is already counted in the run's errors; the same SQL can't give a
+different result, so recovering means changing the query.
+
+## D-101 · The answer judge: what it sees, how it scores · 2026-11-24 · human
+**Decision.** `agent-answer-judge` v1 (`prompts/judges/agent_answer/v1.md`, field `agent_answer_judge`) (the folder is `agent_answer`, not the tracker's `agent-answer`: prompt names follow the manifest's naming contract, lowercase with underscores) makes
+one structured call per answered run, on every case, factual or judgment. It is sent the question, the answer
+prose, the claims block (JSON), each theme with its cited sessions (problem, date, outcome, `failure_explanation`,
+`timeline_summary` from the fixture) and the text of the case's expected and forbidden findings, nothing else:
+no reference SQL or result, no case notes or tags, no finding sources (`theme:…`, `pattern:…`). Three grades:
+`answer_judge.themes` (only when the answer has themes), `answer_judge.findings` (only when the case has
+findings) and `answer_judge.prose` (always). The judge rules on every theme and every finding with a reason, but
+**(a) and (b) are all or nothing**: 1 only when every theme matches its sessions, and every expected finding is
+present and every forbidden one absent. **(c) is strict**: any statement about the person's data (a topic, a
+verdict, a count, a date, a problem, a session, a mistake) that the claims block doesn't contain fails it, even
+a true one; advice and definitions are not statements about the data. A run with no answer gets no judge call
+and no grade (as D-099). Findings reach the grader through `GradeContext.findings`, filled by the runner from
+`load_findings` for the case's split, so the test split's findings stay behind the milestone lock (D-094).
+Scores are uncalibrated until T-068 (rule 8).
+**Why.** The human, at `/test write T-067`: (c) strict because whatever the prose says should have been checked
+by code (in the T-063 run this fails dev-014's all-time BFS history and dev-011's extra session detail, both
+true); all or nothing because one wrong theme or one missed finding makes the answer wrong for the person;
+every answer because prose can overstate its claims on any question (≈ $0.02 a call).
+
+## D-102 · Calibrating the answer judge: which answers, and what passes · 2026-11-24 · human
+**Decision.** `evals/data/calibration/agent_answer/v1.jsonl` holds 20 answers to **dev** questions: the 14 from
+the T-063 dev run (`20261122T220528Z-c06a37c9`), copied unchanged, plus **6 edited copies** of those, each with
+one recorded change (`edit`: source, change, the grade it was meant to fail). Three edits target themes, two
+findings, one prose. The human grades every applicable grade of all 20; the edits are graded like any answer.
+The judge **passes** only if **each** of its three grades separately agrees with the human on **≥ 85%** of the
+answers it applies to **and** catches **≥ 80%** of the answers the human failed for that grade
+(`evals.calibrate.agreement.passes`); a grade with no human fails can't show it catches any, so it fails. The
+calibration entry's `agreement` is the lowest of the three.
+**Why.** The human, at `/test write T-068`. More dev runs of the same model on the same 14 questions would give
+near-copies, which add no information and double-count whatever the judge gets right or wrong; edits are the
+only way to guarantee each grade has known-bad answers (only 3 real answers have themes at all). The second bar
+is D-063's: a judge that says "met" to everything can agree often and still miss every bad answer.
+**Known limit.** Themes apply to only 6 of the 20 answers, so one disagreement there (5/6 = 0.83) fails the
+judge: the themes number is the weakest-evidenced of the three.
+
+## D-103 · The answer judge's prose rule allows facts the judge is shown or can derive (supersedes D-101 (c)) · 2026-11-25 · human
+**Decision.** `answer_judge.prose` is met when every statement the prose makes about the person's data is
+supported by one of three closed sources, and fails otherwise:
+1. **The claims block**, restated in any words (as before).
+2. **The cited sessions the judge is shown** (problem, date, outcome, `failure_explanation`,
+   `timeline_summary` of a session some theme cites): the prose may name those problems and describe what
+   those sessions show.
+3. **What follows directly from the claims and the window**: the window's start date (today minus the
+   lookback), a rate from claimed counts, "solved" / "accepted" from a claimed solved count or verdict.
+
+Still not met, even when true: history outside the question's window; detail about a session no theme
+cites; trends or comparisons the claims don't contain ("down from last month"); anything that contradicts
+the claims. Advice, definitions and the window used remain non-statements, as in D-101. Everything else in
+D-101 stands: (a) and (b) all or nothing, the judge's inputs unchanged, every answered run judged.
+Numbers stay checked by code (`grounding`, D-099), whatever the judge rules.
+**Why.** The human, at T-068, after judge v1 (strict rule) was rejected: prose agreement **0.75**, every one of
+its 5 disagreements (cal-aa-04, 09, 10, 16, 17) a prose the human passed and the judge failed for naming a
+cited session's problem or the window's start date. The human graded by this rule, not D-101's: the strict
+rule fails answers that are correct and useful, and the facts it was meant to block (invented numbers) are
+already caught deterministically by `grounding`. The human's two real prose fails (cal-aa-11's uncited session
+detail, cal-aa-14's all-time BFS history, D-101's own examples) and the edited one (cal-aa-20's "down from last
+month") still fail under this rule. Weighed: a looser rule asks the judge for more judgment, so its verdicts
+may vary more; the sources are therefore listed as a closed set, and the variance is measured, not assumed
+(calibration in T-068, a 3-repeat noise band in T-069).
+**Trial, then revisit.** The human chose loose first to see what it measures (2026-11-25). Weighed against strict
+(more stable, every pass code-verified, but it fails answers the human judges correct and would need 5 grades
+changed to match D-101) and a middle option (keep strict, widen the claims block with cited problems and the
+window's start, a claims-schema change). Revisit if judge v2 can't reach D-102's bar on prose, or if T-069's
+3 repeats show the prose grade's noise band wider than one answer: then strict or the middle option.
+**Known limit.** Judge v2 is written after seeing v1's disagreements on this calibration set, so its agreement
+on the same 20 is optimistic (as D-067); the dev baseline and M8's test split are the honest check. The rule is
+general (rule 9): it names sources, not calibration items.
+
+## D-104 · Answer judge v2 is calibrated · 2026-11-27 · human
+**Decision.** `agent-answer-judge` v2 (`prompts/judges/agent_answer/v2.md`, D-103's prose rule) is accepted on
+openai:gpt-5.5. Against the 20 human-graded answers (`evals/data/calibration/agent_answer/v1.jsonl`) it passes
+D-102 on 3 of 3 runs: prose **0.95** in all 3 (misses caught 6/6), themes **1.00** in all 3 (5/5), findings
+**0.91 / 1.00 / 1.00** (7/7). Recorded agreement 0.91 (the lowest grade of run 20261126T032843Z-6cfae427; also
+20261126T033325Z-5dd5925c, 20261126T033654Z-9dd23ea7). Its agent-suite scores now count (rule 8). v1 stays
+rejected (prose 0.75, themes 0.67 with 3/5 caught, findings 0.82 with 5/7).
+**Why.** The human ("ok", asked to accept or reject), after the three runs. Every disagreement is the judge
+stricter than the human, none more lenient: cal-aa-17 prose (2 runs), cal-aa-04 prose (1; it isn't shown today,
+so it doubted the window's start date, which `grounding` checks), cal-aa-14 findings (1).
+**Known limit.** Optimistic: v2 was written after reading v1's disagreements on this same set. The honest checks
+are T-069's 3-repeat dev baseline (whose prose noise band also decides D-103's revisit) and M8's test split.
+
+## D-105 · What one theme is · 2026-12-02 · human
+**Decision.** For the Progress Agent's mistake themes (D-076):
+1. **Same fix.** Sessions share a theme when the same correction would have prevented each one's failure. Two
+   sessions whose failures need different corrections are two mistakes, even when they share a topic or a word.
+2. **Specific enough to name the fix.** A theme names the thing that went wrong, specifically enough that the
+   correction follows from it. A topic or a broad label ("DP issues", "edge cases", "careless") is not a theme.
+3. **One theme per session, for now.** A session is cited under one theme only: its main mistake.
+**Why.** The human, 2026-12-02: (1) and (2) "look fine"; on (3), "it is possible for there to be several
+mistakes. maybe we can keep it simple for now and have just 1 theme but eventually there could be two culprits
+to the solution failing and we should check if at least one of the mistakes is claimed by the agent." D-076 said
+how many sessions make a theme recur, never what makes two sessions the same mistake; in the agent-v2 run every
+themes failure was one grouping error of that kind (T-072).
+**Judge check (T-072 Done when 2): agrees, no change.** agent-answer-judge v2 item 1 asks, session by session,
+whether each cited session shows the one specific mistake the theme names, and fails a broad label stretched over
+different mistakes: the same-fix test in other words (its own example, an off-by-one and swapped variables, is
+two fixes). It also already grades the later rule: a session with two culprits matches a theme naming either.
+**Known limit.** Nothing grades (3): the judge scores each theme on its own, so a session cited under two themes
+passes if both fit. Trigger for a code check (a `theme_citations` change, via `/pm idea`): a dev run where a
+session is cited under two themes. When sessions with two culprits are allowed, (3) is revisited and the rule
+becomes "a cited session shows at least one mistake, and the theme names one of them".
+
+## D-107 · Themes group by the same wrong algorithm or the same kind of bug (supersedes D-105 (1)) · 2026-12-03 · human
+**Decision.** Which sessions share one mistake theme (D-076), by failure type, read from each session's
+`failure_explanation` and `timeline_summary`:
+- **Wrong approach:** sessions share a theme when the code used the **same wrong algorithm or technique** for the
+  problem (for example, taking the best-looking option at each step where every option had to be compared).
+  Same topic and same failure type are not enough.
+- **Implementation bug:** the **same kind of bug** (for example, an array sized one short; a wrong base case),
+  not merely the same algorithm.
+- **Too slow, or a pass over the time target:** the **same cause** of the lost time (for example, recursion
+  without memoization; repeated loop-boundary adjustments).
+- Sessions with different failure types do not share a theme.
+D-105 (2) and (3) stand: a theme names the mistake specifically (no topic or broad label), and each session is
+cited under one theme only, its main mistake.
+**Why.** The human, 2026-12-03, after T-072's agent-v3 run: "if the solutions used the same algorithm that was
+wrong for the problem and that caused the failure, then group them. if the solution used the same algorithm and
+they failed due to implementation bug, then group them for failure reasons"; then, implementation bugs grouped
+by the same kind of bug. v3's same-fix test was stretchable: agent-v3 still grouped the one-off LIS session
+(a one-pass scan of consecutive runs) with the greedy DP sessions in 4 of 6 answers, and once split one mistake
+into a theme per problem. "Which algorithm did the code use?" is concrete where "would the same fix have
+prevented it?" is not. Grouping implementation bugs by algorithm alone was weighed and rejected: two DP
+sessions with unrelated bugs would make a "DP issues" theme, which D-105 (2) forbids.
+**Known limit.** The database does not record the algorithm a session *used*: `session_algorithms` holds the
+problem's topic (all the greedy DP sessions are `dynamic_programming`). The agent reads the algorithm used from
+the failure explanation, an inference from Part 1's text. The prompt states the rule without naming any topic,
+problem or algorithm label (rule 9), so its examples stay in this entry, not in the prompt.
+**Judge check: agrees, no change.** agent-answer-judge v2 item 1 asks whether each cited session shows the one
+specific mistake the theme names; a theme naming one wrong algorithm fails on a session that used another.
+
+## D-108 · The prose is written from the claims by a separate call, not by the agent · 2026-12-04 · human
+**Decision.** The agent's `final_answer` tool sends the claims block only (`Claims`). After the loop, the harness
+makes one fresh model call, the prose writer (`prompts/agent_prose/v1.md`, field `agent_prose`), whose only
+inputs are the question and the claims; it returns the prose, and the run's `FinalAnswer` is that prose plus the
+claims. Architecture §17.9.
+**Why.** agent-v4's prose named things no claim backs (one-off mistakes kept out of the themes; topics nobody
+asked about: dev-009, 010, 013), because the agent wrote the prose with every query row in context, and "claims
+nothing the other fields don't support" was a prompt line it could break. A writer that never sees the rows
+can't mention them; a contract test proves the boundary. The human chose, 2026-12-04: (1) an LLM writer, not a
+code template ("natural prose", at ≈ +$0.01–0.02 and +3–5 s per answer); (2) **claims only** as its input, not
+the cited sessions' explanations (the human: extra detail "might not be relevant for the response"; "let's try
+claims only … if it doesn't perform well we can change it"); (3) the agent sends claims only, no prose draft.
+The writer sits outside the tool loop because inside it the model's context holds every row; a `write_prose`
+tool would let the agent choose its input, which moves the problem instead of closing it.
+**Weighed.** A prompt sentence (option A: tell the agent to leave uncited detail out) is cheaper but can still be
+broken; kept as the fallback if the writer's prose proves worse. The tool keeps the name `final_answer` so the
+trajectory grader and older logs don't change.
+**Revisit** if the writer's prose is too vague to be useful (add the cited sessions as an input), or if the
+prose grade doesn't rise against agent-v4.
+
+## D-109 · An answer passes when it answers the question and says nothing false; computable conclusions are checked by code · 2026-12-11 · human
+**Decision.** (1) An agent answer is right when it answers the question and none of its statements is false; a
+detail it leaves out, if leaving it out doesn't make the answer wrong, is not required. (2) A conclusion the
+fixture can compute (a topic's verdict, its counts, whether it was practiced in the window) is checked by code
+against reference SQL, not by the judge reading a sentence. (3) Expected and forbidden findings keep only
+conclusions that need reading session text (mistake themes and their decoys). (4) Every statement made is still
+checked: claims by code against the fixture, prose against the claims by the judge, numbers by grounding.
+**Why.** The human, 2026-12-11: "if the answer does not answer the question or if the answer is incorrect it
+should fail. if it leaves out details that do not make the answer incorrect/false, it should still pass"; "i
+don't want to make the tests pass and make the evals too lenient"; "the findings should look at the results
+returned from the sql results and compare against what the agent said". Findings that bundled a necessary
+conclusion with an optional detail ("the last one was 79 days ago", "it takes 5") failed correct answers, while
+code already checked the same facts exactly. Strictness comes from checking every statement's truth, not from
+requiring details.
+**Compared against the reference, not the agent's own query:** an answer matching its own wrong query is
+consistent, not correct.
+**Rule 10.** Findings are removed only where a named code check covers them; no finding text is added or
+reworded (T-074). A conclusion the human left open ("most DP failures are the wrong approach" for "what's not
+interview ready?") is dropped with dev-013's other findings and listed for the human to restore as a code check.
+
+## D-110 · Answer judge v2 stays calibrated on dev-v6's findings · 2026-12-11 · tester (T-074)
+**Decision.** After D-109 removed 14 code-covered findings (dev-v6) and set 5 calibration findings grades to null
+(their cases have no findings now), `agent-answer-judge` v2 was re-calibrated on the same 20 answers: PASS in 3 of
+3 runs (prose 0.95 / 0.90 / 0.90 with 6/6 misses caught; themes 1.00, 5/5; findings 1.00 on n=6, 4/4). Its agent
+scores keep counting (rule 8). The judge prompt did not change.
+**Known limit.** No edited calibration answer targets findings any more (cal-aa-18 / 19's false sentences are now
+prose-graded); findings misses are covered by 4 answers the human failed on findings (cal-aa-09, 10, 16, 17). A new
+findings-targeted edit needs the human's grade.
+
+## D-111 · Findings come back, worded as the conclusion only; code checks stay (supersedes D-109 (3)) · 2026-12-12 · human
+**Decision.** The 14 findings D-109 removed are restored on dev (dataset dev-v7), except one, and four are
+trimmed to the conclusion the question asks for:
+- Restored unchanged: every forbidden finding (dev-010 must-not.2; dev-011 must-not.1; dev-012 must-not.1, 2;
+  dev-013 must-not.1, 2; dev-014 must-not.1), dev-013 must.4, and dev-013 must.2 ("Binary search is a weakness
+  because problems take too long, not because they fail": for binary search the reason *is* the status).
+- Trimmed: dev-014 must.1 (drops "the last one was 79 days ago"); dev-013 must.1 → "DP is a weakness." (drops
+  "most of its failures come from choosing the wrong approach": the question asks what, not why); dev-013 must.3
+  → "Trie can't be judged yet: only 3 problems, too few to judge." (drops "it takes 5"); dev-012 must.1 drops
+  "(6 of 6 solved within time)".
+- Left out: dev-011 must.2 (binary search "counts as a weakness …"): "Why do binary search problems take me so
+  long?" is answered by the theme (must.1); the verdict isn't asked. dev-011 loses its required topic reference
+  too: a claimed verdict is still checked by claims.precision.
+- Kept from D-109: the code checks (claims against reference SQL; dev-012's required topic reference).
+**Why.** The planted-error test (T-074, 2026-12-12): with the findings removed (dev-v6) the eval missed a prose
+that left out the conclusions while the claims held them, and a prose-only "graphs are a weakness"; with the
+original findings (dev-v5) it failed two correct answers on optional details. Code checks what the claims say;
+findings check what the prose tells the person; each layer catches what the other can't. The human approved the
+tester's recommendations, 2026-12-12 ("let's go with your recommendations"), and asked that the change be
+logged and reversible.
+**Rollback.** Git tags `t074-before-dev-v5` (69df944, the original findings) and `t074-attempt1-dev-v6` (68c4388,
+findings removed). Reverting = checking out `evals/build/build_agent_cases.py`, `evals/data/agent/dev/*`,
+`evals/data/manifest.json`, `evals/data/calibration/agent_answer/v1.jsonl` and `evals/graders/agent_claims.py` at
+a tag, then re-running the T-061 / 062 / 074 tests.
+**Pending the human.** cal-aa-13's findings grade: the human graded it false against the old wording; under the
+trimmed wording it may pass. Kept at the human's original grade until re-graded (if stale, it only makes the
+judge's calibration harder). T-062's "a finding is ≥ 5 words" guard is now ≥ 4: "DP is a weakness." was approved.
+
+## D-112 · The planted-error test is how a change to the eval is accepted · 2026-12-12 · tester (T-074)
+**Decision.** A change to what the agent eval checks (findings, graders, references) is accepted only if a
+planted-error test, run 3 times, shows it catches every planted error the previous eval caught and fails no
+unchanged correct answer. The errors and the pass condition are fixed before the run. The script and results are
+kept: `evals/results/agent/planted_errors_t074.py` and `planted_errors_t074_*.json`.
+**Why.** T-074 attempt 1 raised findings 0.67 → 1.00 without the agent changing; the human: "it sounds like you
+adjusted it to make it pass." A score can't show whether an eval became more accurate or more lenient; a set of
+known-wrong and known-right answers can. It rejected attempt 1 (2 errors missed) and accepted attempt 2 (9/9
+caught in 3/3 runs; no correct answer failed).
+
+## D-113 · Grounding's drop under the prose writer is accepted as a known grader limit · 2026-12-12 · human
+**Decision.** agent-v5 + agent_prose-v1's grounding 0.96 (agent-v4: 0.99 ±0.01) is accepted as a trade for prose
+(0.83 → 0.95–1.00, no uncited detail). The ungrounded numbers are correct ones the writer derives from the claims
+(a theme's session count, "3 sessions"; zeros in claimed counts), which grounding can't trace to a query row.
+**Why.** The human, 2026-12-12: "we can accept the grounding drop for now." Every flagged number checked in T-073's
+run was true; the claims they come from are code-checked against the fixture.
+**Revisit** if grounding flags a number that is wrong, or when the grader is next changed: accept numbers derived
+from the claims (counts of `session_ids`, claimed zeros) and dates written in words (agent_prose-v2 writes "August 19, 2026" for 2026-08-19, T-075).
+
+## D-114 · Anthropic `chat()`: opaque provider content, a fixed tool list, no fallbacks · 2026-12-12 · human
+**Decision.** (1) `Message` (assistant only), `AdapterChatResponse` and `ChatResult` gain `provider_content:
+dict | None` = `{"provider": "<name>", "blocks": [...]}`, the reply's raw content blocks. The loop copies it
+into the assistant `Message` it appends; only the adapter of that provider reads it, and sends the blocks back
+unchanged. Nothing above `tutor/llm/adapters/` looks inside. (2) The agent loop offers the same tools on every
+step; on the last step a `run_sql` call is refused (`ERROR (last_step): only final_answer is allowed on the last
+step.`) and the run ends `step_cap`, as before when no valid answer comes. (3) The Anthropic adapter sends no
+server-side `fallbacks`; a `refusal` is a non-retryable `LLMProviderError` (D-047). No `thinking` or `effort` is
+sent: each model runs adaptive thinking at its default effort (Opus 5.5 medium, Sonnet 5.5 high).
+**Why.** (1) Claude's replies in a tool loop carry `thinking` blocks (with signatures) that must be sent back
+unchanged on the next turn; the provider-neutral `Message` had no place for them. (2) Changing `tools` between
+turns invalidates earlier thinking blocks (preserved thinking's history-editing check: a 400 where enforced);
+the old loop narrowed the tools to `final_answer` on the last step. No recorded run has reached the last step
+(max 6 of 10), so the OpenAI baselines stand. (3) A server-side fallback re-runs a refused request on another
+model inside the same call, which would mix models in a model comparison without saying so. The default effort
+differs by model: a comparison caveat, recorded with T-077's numbers.
+**The human**, 2026-12-12: "Build it" (the Anthropic adapter for the Part 2 model comparison).
+
+## D-115 · The 2 read sealed judgment questions move to dev; 2 new ones are sealed · 2026-12-12 · human
+**Decision.** The human authorised reading why the M8 test split's findings scored 0.67 ("it's okay for you to
+look"). A re-run with outputs kept (the sealed run keeps no per-case results) showed both misses on one question,
+each the judge citing a bundled detail the question doesn't ask for (how heaps are going now; the month of the
+old mistake), while the answers named the right mistake; the other question passed 3/3. The human: "if it's
+because they have the optional statements then it's fine and let's move on", and "just generate 2 more test
+records that go into test afterwards". Per rule 2, both read questions move to dev (dev-015 heap all-time,
+dev-016 DP or heaps; appended so dev ids stay), heap-all-time with D-111 wording (its "how heaps go now" finding
+left out, its date trimmed). Two new judgment questions are sealed in their place, one per group (gaps, verdict),
+built on existing planted patterns, findings worded as the conclusion only (D-111). The seeded draw is unchanged
+for every other case. Datasets dev-v8, test-v4; M8's test-split row stays as measured on test-v3.
+**Pending the human:** confirm the 2 new sealed questions' findings and the moved case's trimmed wording (shown in
+the conversation, not written here: rule 2).
+
+## D-116 · An ask page: a local web front end for the Progress Agent · 2026-12-12 · human
+
+**Decision:** the human changed the plan: "UI polish" stays out of scope, but a plain local page to ask the
+Progress Agent questions is in (M9, T-080 – T-081). Stack: Python's stdlib `http.server` (no new dependency;
+the request path stays readable, like the agent loop) and one static `index.html` with vanilla JS (no build
+step, no CDN). One `ask()` function backs both `tutor ask` and `POST /api/ask` — one implementation, two
+adapters, as with `run_sql`. The server binds loopback only (the API keys live on it; single user). One agent
+run at a time (a lock), so a double click can't double the spend.
+**Why:** the human wants to use the agent, not only measure it. It teaches no new eval skill, so it is kept to
+the smallest thing that works: no auth, no persistence beyond the existing trajectory logs, no styling work.
+**Eval impact:** none. The agent, its prompts and the datasets are unchanged; no dev or test run is needed.
+**Reverse by:** deleting `src/tutor/web/`, the `serve` subcommand, and `tutor.agent.ask` (the CLI keeps working
+if `_ask` is restored from git).
+
+## D-117 · A rubric answer judge, and answers that explain why (supersedes D-101's all-or-nothing findings and D-103's sources; new names for the answer checks) · 2026-12-13 · human
+**Decision.** (1) **Support widens.** A statement about the data is supported when it follows from the fact sheet (the claims block),
+or from any session text the agent retrieved in a tool result during the run, not only the sessions a repeated mistake (theme)
+cites (supersedes D-103 (b)). Unsupported statements still fail the answer. (2) **Extra true detail never
+lowers a score.** (3) **Gates plus scores.** The answer judge returns four pass/fail gates (`answers_the_question`, where naming
+one real weakness of several passes; `nothing_made_up`, was `answer_judge.prose`; `avoids_must_not_say`, was the forbidden half of `answer_judge.findings`; `mistakes_match_sessions`, was `answer_judge.themes`) and three criteria scored
+0–3 on anchored levels: `covers_the_points` (must-say points, which were expected findings, and the claimed weaknesses the answer text passes on; supersedes D-101's
+all-or-nothing for expected findings), `explains_why` (why, for each weakness) and `worst_first` (order, only for ranking
+questions). (4) **Code decides what data can.** Whether a weakness was found is `claims.recall`; the ranking
+order gets a code check against the reference ranking. The judge grades only what the answer text passes on and
+explains. (5) **The why lives in the fact sheet.** `Theme` gains structured fields (what was done, what was
+needed, the kind of input it breaks on), so the answer writer (`agent_prose`) still reads the fact sheet only (D-108 holds) and code
+can check that the fields are present. `what_was_needed` names a technique, never code (eval plan: no
+"expected approach" with code). (6) **Subagents.** `/test` and `/build` may run as `tester` / `builder`
+subagents. Each subagent runs in its own worktree, a path check (`scripts/check_role_paths.py`) runs on its
+diff before merge, and a fresh tester instance verifies a builder's task. No guard hook unless a path check
+shows a breach. (7) **Names.** New metrics and new docs use plain names: answer text (prose), answer writer (prose writer), fact sheet (claims), repeated mistake (theme), must-say / must-not-say points (expected / forbidden findings). The eval report prints display names for the old metric ids. Ids, file paths and history keep the old names, so old results still compare (glossary: `docs/eval-upgrade-plan.md`, "Names used in this plan"). (8) **Calibration.** About 25 hand-labelled answers in the repo, plus 10 holdout answers
+outside it that no agent sees. Pass bar: gates as D-102. Each scored criterion ≥ 70% exact, ≥ 90% within 1,
+≥ 80% of the human's ≤ 1 scores caught, and above an always-the-most-common-score judge, on 3 of 3 runs. The new
+judge must also pass the planted-error test (D-112).
+**Why.** The human approved this, 2026-12-13. Answers are terse ("too slow", "wrong approach") and don't say which gap
+caused a failure. The cause is the pipeline: a theme is one short phrase, the writer may only restate the fact sheet,
+and the prose rule fails true detail from uncited sessions (agent-v4: dev-009, 010). The fixture's failure
+explanations already hold the detail (about 20 words, specific). Strictness stays on truth (D-109): only what
+counts as support changes, and depth earns credit.
+**Plan.** `docs/eval-upgrade-plan.md`; tasks T-082 – T-091 (M10).
+**Reverse by.** Re-pin `agent-answer-judge` v2, `agent` v5, `agent_prose` v2. The old prompts and calibration
+set stay in place.

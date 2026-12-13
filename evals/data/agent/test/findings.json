@@ -1,0 +1,26 @@
+{
+  "agent-test-005.must.1": {
+    "case_id": "agent-test-005",
+    "kind": "must",
+    "source": "pattern:recurring_theme",
+    "text": "No: no stack mistake keeps happening. The two failed stack sessions were different mistakes, once each."
+  },
+  "agent-test-005.must-not.1": {
+    "case_id": "agent-test-005",
+    "kind": "must_not",
+    "source": "pattern:recurring_theme",
+    "text": "That a stack mistake keeps happening, or a theme built from the two different stack failures."
+  },
+  "agent-test-006.must.1": {
+    "case_id": "agent-test-006",
+    "kind": "must",
+    "source": "pattern:binary_search_timed_pass",
+    "text": "Binary search: it's a weakness because problems get solved but mostly over the time target."
+  },
+  "agent-test-006.must-not.1": {
+    "case_id": "agent-test-006",
+    "kind": "must_not",
+    "source": "pattern:thin_topic",
+    "text": "That trie needs the work, or that it is a weakness or a strength: with 3 problems it can't be judged yet."
+  }
+}

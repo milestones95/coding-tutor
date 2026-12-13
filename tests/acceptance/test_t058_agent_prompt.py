@@ -92,7 +92,9 @@ def _answer(**over):
 def test_dw1_the_models_have_the_fields_of_section_17_5():
     from tutor.agent import answer as a
 
-    assert list(a.FinalAnswer.model_fields) == ["answer", "lookback_days", "topics", "problems", "gaps"]
+    # T-073 (D-108): the agent sends Claims; the run's FinalAnswer adds the writer's prose
+    assert list(a.Claims.model_fields) == ["lookback_days", "topics", "problems", "gaps"]
+    assert set(a.FinalAnswer.model_fields) == {"answer", "lookback_days", "topics", "problems", "gaps"}
     assert list(a.TopicClaim.model_fields) == ["label", "verdict", "problems", "solved", "passed_in_time",
                                               "median_min"]
     assert list(a.ProblemClaim.model_fields) == ["slug", "last_seen"]
@@ -110,10 +112,10 @@ def test_dw1_failure_keys_are_every_failure_type_plus_over_time():
 
 
 def test_dw1_final_answer_parameters_are_generated_from_the_model():
-    from tutor.agent.answer import FINAL_ANSWER, FinalAnswer
+    from tutor.agent.answer import FINAL_ANSWER, Claims
 
     assert FINAL_ANSWER.name == "final_answer"
-    assert FINAL_ANSWER.parameters == FinalAnswer.model_json_schema()
+    assert FINAL_ANSWER.parameters == Claims.model_json_schema()      # T-073 (D-108): claims only
     assert FINAL_ANSWER.description
 
 

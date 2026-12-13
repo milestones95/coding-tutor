@@ -22,10 +22,11 @@ def _scripted_ask(tmp_path, monkeypatch, capsys, *args, env=None):
     monkeypatch.setenv("TUTOR__PATHS__LOGS", str(tmp_path / "logs"))
     for k, v in (env or {}).items():
         monkeypatch.setenv(k, v)
-    server = start_fake_openai(monkeypatch, key="sk-SENTINEL-unit-ask", output={})
+    # the default output answers the prose writer's structured call (T-073)
+    server = start_fake_openai(monkeypatch, key="sk-SENTINEL-unit-ask", output={"answer": "ok"})
     server.outputs = [[function_call_item("c1", "run_sql", json.dumps({"query": "SELECT 1"}))],
                       [function_call_item("c2", "final_answer", json.dumps(
-                          {"answer": "ok", "lookback_days": 60, "topics": [], "problems": [], "gaps": []}))]]
+                          {"lookback_days": 60, "topics": [], "problems": [], "gaps": []}))]]
     try:
         rc = main(["ask", "q?", *args])
     finally:

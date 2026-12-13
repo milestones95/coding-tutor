@@ -32,3 +32,7 @@ class Message(_Model):
     tool_calls: list[ToolCall] = []      # assistant only
     tool_call_id: str | None = None      # tool only
     is_error: bool = False               # tool only
+    # assistant only (D-114): the reply's raw content blocks, {"provider": "<name>", "blocks": [...]}. Opaque above
+    # tutor/llm/adapters/: only that provider's adapter reads it, to send the blocks back unchanged (Claude's
+    # thinking blocks must come back verbatim on the next turn of a tool loop).
+    provider_content: dict | None = None

@@ -7,7 +7,7 @@ The prompt is the agent's first input on every run, so it's the place a leak wou
   verdict or explanation (and no human label, which never reaches the DB) can enter it.
 - **No planted pattern.** Rule 9: it names no fixture problem and no planted theme.
 - **No false guardrail hints.** It doesn't suggest PRAGMA, which `run_sql` refuses (T-054).
-- **Registered.** `prompts/agent/v1.md` is in the manifest and pinned, like every prompt (rule 6).
+- **Registered.** `prompts/agent/v1.md` is in the manifest, and the pinned agent version is too, like every prompt (rule 6).
 - **Strict-mode safe.** After OpenAI's strict rewrite, every object in `final_answer`'s schema still has
   fields, so no part of the answer is forced to `{}` (the reason for D-088).
 """
@@ -80,12 +80,15 @@ def _template() -> str:
 # ------------------------------------------------------------------ registered like every prompt
 
 def test_agent_v1_is_in_the_manifest_and_pinned():
+    """v1 stays registered after later versions; the pin names a registered agent version. (T-070: the pin
+    moved to v2, so the pin check no longer names a version: which one is pinned is the latest task's test.)"""
     from tutor.config import load_settings
     from tutor.prompts import check_manifest
 
-    assert "agent/v1.md" in json.loads((REPO / "prompts" / "manifest.json").read_text())
+    manifest = json.loads((REPO / "prompts" / "manifest.json").read_text())
+    assert "agent/v1.md" in manifest
     assert check_manifest() == []
-    assert load_settings().prompts.get("agent") == "v1"
+    assert f"agent/{load_settings().prompts.get('agent')}.md" in manifest
 
 
 def test_agent_v1_declares_exactly_its_four_variables():

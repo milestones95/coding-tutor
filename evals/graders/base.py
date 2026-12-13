@@ -21,6 +21,7 @@ class GradeContext(BaseModel):
     trajectory_path: Path | None = None   # agent suite
     client: Any = None                    # llm_judge graders only
     session: Any = None                   # the case's Session, for judges that read the timeline (D-062)
+    findings: dict | None = None          # agent suite: finding id → {case_id, kind, source, text} (D-101)
 
 
 class Grader(Protocol):

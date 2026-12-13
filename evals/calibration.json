@@ -1,5 +1,5 @@
 {
-  "_comment": "Judge calibration (rule 8; architecture §8.4). Tester-owned. One entry per judge version, written after the human hand-grades its calibration set: {judge, version, agreement, n, decision}. A judge's metrics count only when its exact version has agreement >= 0.85.",
+  "_comment": "Judge calibration (rule 8; architecture \u00a78.4). Tester-owned. One entry per judge version, written after the human hand-grades its calibration set: {judge, version, agreement, n, decision}. A judge's metrics count only when its exact version has agreement >= 0.85.",
   "entries": [
     {
       "judge": "timeline-judge",
@@ -99,6 +99,82 @@
       "decision": "accept",
       "note": "(D-080); 1.00 and 4/4 on 3 of 3 runs (also 20261118T013954Z-fe68a6e7, 20261118T014140Z-774e2314)",
       "decision_fixed": "2026-11-19 T-048: the decision held a note, so the runner (exact 'accept') read v4 as uncalibrated; note moved to `note`"
+    },
+    {
+      "judge": "agent-answer-judge",
+      "version": "v1",
+      "agreement": 0.6666666666666666,
+      "n": 20,
+      "by_grade": {
+        "prose": {
+          "agreement": 0.75,
+          "n": 20,
+          "misses_caught": [
+            6,
+            6
+          ]
+        },
+        "themes": {
+          "agreement": 0.6666666666666666,
+          "n": 6,
+          "misses_caught": [
+            3,
+            5
+          ]
+        },
+        "findings": {
+          "agreement": 0.8181818181818182,
+          "n": 11,
+          "misses_caught": [
+            5,
+            7
+          ]
+        }
+      },
+      "model": "openai:gpt-5.5",
+      "calibration_set": "evals/data/calibration/agent_answer/v1.jsonl",
+      "run_id": "20261125T191703Z-3350f446",
+      "date": "2026-11-25",
+      "decision": "reject: below D-102 on every grade (prose 0.75, themes 0.67 and 3/5 caught, findings 0.82 and 5/7 caught)"
+    },
+    {
+      "judge": "agent-answer-judge",
+      "version": "v2",
+      "agreement": 0.9090909090909091,
+      "n": 20,
+      "by_grade": {
+        "prose": {
+          "agreement": 0.95,
+          "n": 20,
+          "misses_caught": [
+            6,
+            6
+          ]
+        },
+        "themes": {
+          "agreement": 1.0,
+          "n": 6,
+          "misses_caught": [
+            5,
+            5
+          ]
+        },
+        "findings": {
+          "agreement": 0.9090909090909091,
+          "n": 11,
+          "misses_caught": [
+            7,
+            7
+          ]
+        }
+      },
+      "model": "openai:gpt-5.5",
+      "calibration_set": "evals/data/calibration/agent_answer/v1.jsonl",
+      "run_id": "20261126T032843Z-6cfae427",
+      "date": "2026-11-25",
+      "decision": "accept",
+      "note": "(D-103, a trial) passes D-102 on 3 of 3 runs (also 20261126T033325Z-5dd5925c, 20261126T033654Z-9dd23ea7): prose 0.95 / 0.95 / 0.95 (6/6 caught), themes 1.00 (5/5) all 3, findings 0.91 / 1.00 / 1.00 (7/7). Every disagreement is the judge stricter than the human: cal-aa-04 prose (run 1, doubts the window start date, which it isn't shown 'today' to check), cal-aa-17 prose (runs 2, 3), cal-aa-14 findings (run 1). Optimistic: v2 written after seeing v1's disagreements on this set (D-103); T-074 (2026-12-11, dev-v6 findings, D-109): re-calibrated on the same 20 answers with 14 code-covered findings removed and 5 findings grades set to null: PASS 3/3 (prose 0.95 / 0.90 / 0.90, 6/6 caught; themes 1.00, 5/5; findings 1.00, n=6, 4/4): runs 20261211T231437Z-6149b615, 20261211T231749Z-b2294e69, 20261211T232120Z-fbe6af61; T-074 attempt 2 (2026-12-12, dev-v7 findings, D-111): PASS 3/3 (prose 0.90, 6/6; themes 1.00, 5/5; findings 0.91 on n=11, 6/7: the one disagreement is cal-aa-13, whose human grade predates the trimmed wording and awaits re-grade): runs 20261212T004512Z-1941454d, 20261212T004813Z-c5121616, 20261212T005120Z-7dfefeb8",
+      "decided": "2026-11-27, the human ('ok' to accept or reject)"
     }
   ]
 }

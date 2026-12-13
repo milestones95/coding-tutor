@@ -107,7 +107,7 @@ An agent answers open-ended questions about my practice by deciding which querie
 **Tools: raw SQL (decided).**
 
 - **Setup:** one read-only `run_sql` tool with the schema in the system prompt. Most flexible, and teaches query errors and recovery. Guardrails: a read-only connection, a 5-second query timeout, at most 200 rows returned, and SQL errors sent back to the model so it can fix its query.
-- **Answer:** a `final_answer` tool whose arguments are the prose answer plus a claims block (topics with counts and verdicts, problems, gaps with cited sessions, the lookback used), checked by code (D-077). It reads no data.
+- **Answer:** a `final_answer` tool whose argument is the fact sheet (the claims block): topics with counts and verdicts, problems, gaps, and the lookback used, checked by code (D-077). Each gap lists its repeated mistakes (themes). Each one cites its sessions and says what was done, what was needed (a technique, never code) and the kind of input it breaks on (D-117). A separate answer writer turns the fact sheet into the answer text the person reads (D-108). It reads no data.
 
 **Definitions (in the system prompt; numbers live in the database, D-073 – D-076):**
 
@@ -159,8 +159,8 @@ Changed 2026-11-15, before the fixture was built (rule 10): the definitions abov
 | --- | --- | --- |
 | Claims | Topics, counts, verdicts, rankings, problem lists | Code, against frozen reference-query results. Claim precision catches invented items |
 | Lookback | The window used matches the question (60 days if none given) | Code |
-| Theme citations | Each gap theme cites at least 2 real, qualifying sessions | Code |
-| Answer judge | Themes match the cited sessions; expected findings present, forbidden ones absent; the prose matches the claims | LLM judge, calibrated first |
+| Theme citations | Each repeated mistake (gap theme) cites at least 2 real, qualifying sessions | Code |
+| Answer judge | Pass/fail: answers the question; nothing made up (every statement backed by the fact sheet or by session text the agent retrieved); avoids the must-not-say points; repeated mistakes match their sessions. Scored 0–3: covers the points, explains why, worst first (ranking questions only). Extra true detail never lowers a score (D-117) | LLM judge, calibrated first |
 | Grounding | Every number in the answer appears in a tool result | Automated check against the logged tool outputs |
 | Trajectory | Queried before answering, recovered from SQL errors, no repeated or pointless queries | Rules on the tool-call log |
 | Efficiency | Steps, tokens, cost, latency per question | Logged per run, compared across models |

@@ -11,7 +11,7 @@ from pathlib import Path
 
 import pytest
 
-from _agent_harness import COST_PER_STEP, QUESTION, calls, final, make_world, sql, text, valid_answer
+from _agent_harness import COST_PER_STEP, QUESTION, WRITER_COST, valid_claims, calls, final, make_world, pinned_agent, sql, text, valid_answer
 
 REPO = Path(__file__).resolve().parents[2]
 OK = "SELECT COUNT(*) AS n FROM problems"
@@ -61,7 +61,7 @@ def test_dw1_a_valid_final_answer_ends_the_run_answered(tmp_path):
     pytest.param({"topics": [{"label": "dp", "problems": 1, "solved": 1, "passed_in_time": 1}]}, id="unknown-label"),
     pytest.param({"gaps": [{**valid_answer()["gaps"][0], "failure_types": {"wrong_approach": 1}}]},
                  id="failure-types-missing"),
-    pytest.param({"answer": None}, id="no-answer-text"),
+    pytest.param({"answer": "prose"}, id="answer-argument-rejected-T-073"),
 ])
 def test_dw1_an_invalid_answer_comes_back_as_an_error_and_the_loop_continues(tmp_path, bad):
     w = world(tmp_path, sql(OK), final(**bad), final())
@@ -121,12 +121,13 @@ def test_dw3_a_text_reply_is_nudged_and_uses_a_step(tmp_path):
     assert nudges == [{"type": "nudge", "step": 1, "text": NUDGE}]
 
 
-def test_dw3_both_tools_are_offered_before_the_last_step_and_only_final_answer_on_it(tmp_path):
+def test_dw3_both_tools_are_offered_on_every_step(tmp_path):
+    # T-078 corrected (D-114): changing `tools` mid-conversation invalidates Claude's thinking blocks, so the
+    # tool list no longer narrows on the last step; a run_sql call there is refused instead (below)
     w = world(tmp_path, sql(OK), text(), text())
     r = w.run(max_steps=3)
     assert (r.stop_reason, r.steps, r.answer) == ("step_cap", 3, None)
-    assert sorted(tool_names(w, 1)) == sorted(tool_names(w, 2)) == ["final_answer", "run_sql"]
-    assert tool_names(w, 3) == ["final_answer"]
+    assert sorted(tool_names(w, 1)) == sorted(tool_names(w, 2)) == sorted(tool_names(w, 3)) == ["final_answer", "run_sql"]
     assert [e["step"] for e in w.events(r) if e["type"] == "nudge"] == [2], "no nudge on the last step"
 
 
@@ -140,13 +141,22 @@ def test_dw3_changing_agent_max_steps_changes_the_cap(tmp_path):
     w = world(tmp_path, text(), text(), TUTOR__AGENT__MAX_STEPS="2")
     r = w.run()
     assert (r.stop_reason, r.steps, len(w.fake.chat_calls)) == ("step_cap", 2, 2)
-    assert tool_names(w, 2) == ["final_answer"]
 
 
 def test_dw3_a_rejected_answer_on_the_last_step_ends_step_cap(tmp_path):
     w = world(tmp_path, sql(OK), final(lookback_days="sixty"))
     r = w.run(max_steps=2)
     assert (r.stop_reason, r.steps, r.answer) == ("step_cap", 2, None)
+
+
+def test_dw3_a_query_on_the_last_step_is_refused_and_ends_step_cap(tmp_path):
+    """T-078 (D-114): the last step still allows only an answer; a run_sql call there is refused, not run."""
+    w = world(tmp_path, sql(OK), sql("SELECT 2"))
+    r = w.run(max_steps=2)
+    assert (r.stop_reason, r.steps, r.answer) == ("step_cap", 2, None)
+    trs = [e for e in w.events(r) if e["type"] == "tool_result"]
+    assert len(trs) == 2 and trs[1]["ok"] is False
+    assert trs[1]["error"] == {"type": "last_step", "message": "only final_answer is allowed on the last step."}
 
 
 def test_dw3_a_valid_answer_on_the_last_step_ends_answered(tmp_path):
@@ -229,8 +239,9 @@ def test_dw4_events_are_in_order(tmp_path):
     w = world(tmp_path, sql(OK), text(), sql(BAD), final())
     r = w.run()
     assert [e["type"] for e in w.events(r)] == [
-        "start", "model_call", "tool_result", "model_call", "nudge", "model_call", "tool_result", "model_call", "end"]
-    assert [e.get("step") for e in w.events(r)[1:-1]] == [1, 1, 2, 2, 3, 3, 4]
+        "start", "model_call", "tool_result", "model_call", "nudge", "model_call", "tool_result", "model_call",
+        "prose", "end"]                     # T-073 (D-108): the writer's event, after the loop
+    assert [e.get("step") for e in w.events(r)[1:-2]] == [1, 1, 2, 2, 3, 3, 4]   # `prose` is not a step
 
 
 def test_dw4_start_names_every_version(tmp_path):
@@ -244,7 +255,7 @@ def test_dw4_start_names_every_version(tmp_path):
     sp = build_system_prompt(conn, settings=w.settings)
     conn.close()
     assert start == {"type": "start", "question": QUESTION, "provider": "openai", "model": "gpt-5.5",
-                     "prompt_version": "agent-v1", "schema_sha256": sp.schema_sha256, "db": "fixture",
+                     "prompt_version": f"agent-{pinned_agent()}", "schema_sha256": sp.schema_sha256, "db": "fixture",
                      "max_steps": 10}
 
 
@@ -281,7 +292,7 @@ def test_dw4_model_call_events_carry_the_reply_and_its_cost(tmp_path):
     assert (mc[0]["input_tokens"], mc[0]["output_tokens"]) == (1000, 500)
     assert mc[0]["cost_usd"] == pytest.approx(COST_PER_STEP)
     assert mc[1]["tool_calls"][0]["name"] == "final_answer"
-    assert mc[1]["tool_calls"][0]["arguments"] == valid_answer()
+    assert mc[1]["tool_calls"][0]["arguments"] == valid_claims()      # T-073: the agent sends claims only
 
 
 def test_dw4_tool_result_events_hold_the_full_rows(tmp_path):
@@ -323,10 +334,11 @@ def test_dw4_end_sums_the_run_and_matches_the_result(tmp_path):
                         "latency_ms", "error"}
     assert (end["stop_reason"], end["steps"], end["error"]) == ("answered", 3, None)
     assert end["answer"] == json.loads(r.answer.model_dump_json())
-    assert (end["input_tokens"], end["output_tokens"]) == (3000, 1500)
-    assert end["cost_usd"] == pytest.approx(3 * COST_PER_STEP)
-    assert (r.usage.input_tokens, r.usage.output_tokens) == (3000, 1500)
-    assert r.usage.cost_usd == pytest.approx(3 * COST_PER_STEP)
+    # T-073: the prose writer's call is part of the run (D-108): 3 steps + 1 writer call
+    assert (end["input_tokens"], end["output_tokens"]) == (4000, 2000)
+    assert end["cost_usd"] == pytest.approx(3 * COST_PER_STEP + WRITER_COST)
+    assert (r.usage.input_tokens, r.usage.output_tokens) == (4000, 2000)
+    assert r.usage.cost_usd == pytest.approx(3 * COST_PER_STEP + WRITER_COST)
     assert end["latency_ms"] >= 0
 
 
@@ -336,7 +348,7 @@ def test_dw4_every_model_call_is_logged_by_the_client_too(tmp_path):
     lines = [json.loads(x) for x in (tmp_path / "logs" / "llm_calls.jsonl").read_text().splitlines()]
     chat = [x for x in lines if x["kind"] == "chat"]
     assert len(chat) == 3 and {x["run_id"] for x in chat} == {"r1"}
-    assert {(x["field"], x["prompt_name"], x["prompt_version"]) for x in chat} == {("agent", "agent", "v1")}
+    assert {(x["field"], x["prompt_name"], x["prompt_version"]) for x in chat} == {("agent", "agent", pinned_agent())}
     assert [x["call_id"] for x in chat] == [e["call_id"] for e in w.events(r) if e["type"] == "model_call"]
 
 

@@ -1,13 +1,17 @@
 """Run a judge on its calibration set and measure agreement with the human's grades (T-033; rule 8).
 Tester-owned. Real LLM calls, through the one client (rule 5); prints the estimated cost first.
 
-    uv run python evals/calibrate/calibrate_judge.py {timeline|failure_explanation} [--version v1]
+    uv run python evals/calibrate/calibrate_judge.py {timeline|failure_explanation|agent_answer} [--version v1]
 
 Reads evals/data/calibration/<judge>/v1.jsonl (dev cases only; the human's grades), runs the judge
 on each output (a summary or an explanation) with the case's dev session, and writes
 evals/results/calibration/<judge>-<ver>-<run>.json
 with the judge's per-item answers and reasons. It never writes evals/calibration.json: the tester
 records the number there after reading the result.
+
+agent_answer (T-068): each item is one agent answer (14 copied from a dev run, 6 edited copies, D-102). The
+judge gets the dev case and the dev split's findings, as in a run; agreement and misses caught are measured
+per grade (themes, findings, prose), and the pass rule needs every grade to pass.
 """
 
 import argparse
@@ -20,7 +24,7 @@ sys.path.insert(0, str(REPO))
 sys.path.insert(0, str(REPO / "src"))
 
 
-def main(argv=None) -> int:
+def main(argv=None, client=None) -> int:
     from evals.calibrate.agreement import agreement, by_item
     from evals.graders import failure_explanation_judge, timeline_judge
     from tutor.condense import condense, render
@@ -31,9 +35,13 @@ def main(argv=None) -> int:
     from tutor.logs import new_run_id
 
     ap = argparse.ArgumentParser()
-    ap.add_argument("judge", choices=["timeline", "failure_explanation"])
+    ap.add_argument("judge", choices=["timeline", "failure_explanation", "agent_answer"])
     ap.add_argument("--version", default="v1")
+    ap.add_argument("--out", type=Path, default=REPO / "evals/results/calibration")
+    ap.add_argument("--set", type=Path, default=None, help="agent_answer: the calibration set (default: v1.jsonl)")
     a = ap.parse_args(argv)
+    if a.judge == "agent_answer":
+        return _agent_answer(a, client)
 
     # judge → (grader module, judge class, suite its cases come from, output key judged, est. tokens in/out)
     spec = {"timeline": (timeline_judge, timeline_judge.TimelineJudge, "timeline", "summary", 5000, 700),
@@ -64,15 +72,70 @@ def main(argv=None) -> int:
         out.append({"item_id": r["item_id"], "human": r["human"], "judge": o.model_dump()})
     res = {"judge": judge.name, "version": a.version, "model": str(ref), "run_id": judge.run_id,
            **agreement(human, judged), "by_item": by_item(human, judged), "cost_usd": round(cost, 4), "items": out}
-    dest = REPO / "evals/results/calibration" / f"{judge.name}-{a.version}-{judge.run_id}.json"
+    dest = a.out / f"{judge.name}-{a.version}-{judge.run_id}.json"
     dest.parent.mkdir(parents=True, exist_ok=True)
     dest.write_text(json.dumps(res, indent=2, ensure_ascii=False) + "\n")
     caught, misses = res["misses_caught"]
     print(f"{judge.name}-{a.version} @ {ref}: agreement {res['agreement']:.2f} (n={res['n']}), "
           f"always-yes would get {res['always_yes']:.2f}, misses caught {caught}/{misses}, "
-          f"${res['cost_usd']:.2f} | {dest.relative_to(REPO)}")
+          f"${res['cost_usd']:.2f} | {dest}")
     for i, (ag, n) in res["by_item"].items():
         print(f"  {i}: {ag}/{n}")
+    return 0
+
+
+GRADES = ("themes", "findings", "prose")
+EST_IN, EST_OUT = 4000, 600      # tokens per answer-judge call: question, answer, claims, cited sessions, findings
+
+
+def _agent_answer(a, client=None) -> int:
+    from evals.calibrate.agreement import passes, per_item
+    from evals.graders.agent_answer_judge import AgentAnswerJudge
+    from evals.graders.base import GradeContext
+    from tutor.config import load_settings
+    from tutor.evals.cases import load_cases, load_findings
+    from tutor.llm import LLMClient
+    from tutor.llm.errors import LLMConfigError
+    from tutor.llm.pricing import DEFAULT_PRICING, price_for
+    from tutor.logs import new_run_id
+
+    path = a.set or REPO / "evals/data/calibration/agent_answer/v1.jsonl"
+    rows = [json.loads(x) for x in path.read_text().splitlines() if x.strip()]
+    cases = {c.case_id: c for c in load_cases("agent", "dev")}     # dev only: the loader refuses test anyway
+    findings = load_findings("dev")                                  # the dev answer key only
+    client = client or LLMClient(load_settings())
+    judge = AgentAnswerJudge()
+    judge.version = a.version
+    judge.run_id = new_run_id()
+    m = client.model_for(judge.field)
+    ref = f"{m.provider}:{m.model}"
+    try:
+        est = f"${len(rows) * price_for(DEFAULT_PRICING, ref).cost(EST_IN, EST_OUT):.2f}"
+    except LLMConfigError:
+        est = f"unknown (no price for {ref})"
+    print(f"estimate: {len(rows)} calls, {est}", file=sys.stderr)
+
+    human, judged, out, cost = [], [], [], 0.0
+    for r in rows:
+        grades = judge.grade(cases[r["case_id"]], {"answer": r["answer"]}, GradeContext(client=client, findings=findings))
+        cost += judge.last_usage.cost_usd if judge.last_usage else 0.0
+        got = {g.metric.removeprefix("answer_judge."): g.value == 1.0 for g in grades}
+        human.append(r["human"])
+        judged.append({k: got.get(k) for k in GRADES})
+        out.append({"item_id": r["item_id"], "human": r["human"], "judge": judged[-1],
+                    "verdicts": judge.last_output.model_dump() if judge.last_output else None})
+    per = per_item(human, judged)
+    res = {"judge": judge.name, "version": a.version, "model": ref, "run_id": judge.run_id,
+           "agreement": min(p["agreement"] for p in per.values()), "by_grade": per, "passes": passes(per),
+           "n_items": len(rows), "cost_usd": round(cost, 4), "items": out}
+    dest = a.out / f"{judge.name}-{a.version}-{judge.run_id}.json"
+    dest.parent.mkdir(parents=True, exist_ok=True)
+    dest.write_text(json.dumps(res, indent=2, ensure_ascii=False) + "\n")
+    print(f"{judge.name}-{a.version} @ {ref}: {'PASS' if res['passes'] else 'FAIL'} (D-102: each grade >= 0.85 and "
+          f">= 80% of misses caught), ${res['cost_usd']:.2f} | {dest}")
+    for g, p in per.items():
+        c, m = p["misses_caught"]
+        print(f"  {g}: agreement {p['agreement']:.2f} (n={p['n']}), misses caught {c}/{m}")
     return 0
 
 

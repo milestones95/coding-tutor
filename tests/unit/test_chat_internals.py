@@ -74,10 +74,25 @@ def test_structured_and_chat_share_one_backoff(tmp_path):
     assert 2 <= waits[0] < 3 and 8 <= waits[1] < 9
 
 
-def test_anthropic_chat_is_a_clear_config_error(monkeypatch):
-    from tutor.llm import LLMConfigError
-    from tutor.llm.adapters.anthropic import AnthropicAdapter
+def test_anthropic_turns_text_only_reply_and_nudge_without_provider_content():
+    # T-078: a text-only assistant reply built from fields (no raw blocks) and the nudge that follows it
+    from tutor.llm.adapters.anthropic import _chat_turns
+    from tutor.llm.messages import Message
 
-    monkeypatch.setenv("ANTHROPIC_API_KEY", "sk-unit-test")
-    with pytest.raises(LLMConfigError, match="anthropic"):
-        AnthropicAdapter().chat(model="m", messages=[], tools=[], tool_choice="auto", timeout_s=1.0)
+    turns = _chat_turns([Message(role="system", content="S"), Message(role="user", content="Q"),
+                         Message(role="assistant", content="Here it is."), Message(role="user", content="Finish.")])
+    assert turns == [{"role": "user", "content": "Q"},
+                     {"role": "assistant", "content": [{"type": "text", "text": "Here it is."}]},
+                     {"role": "user", "content": "Finish."}]
+
+
+def test_anthropic_turns_tool_results_after_a_nudge_start_a_new_user_turn():
+    from tutor.llm.adapters.anthropic import _chat_turns
+    from tutor.llm.messages import Message, ToolCall
+
+    call = ToolCall(id="t1", name="run_sql", arguments={"query": "SELECT 1"})
+    turns = _chat_turns([Message(role="user", content="Q"), Message(role="assistant", content="", tool_calls=[call]),
+                         Message(role="tool", content="OK", tool_call_id="t1")])
+    assert turns[1] == {"role": "assistant", "content": [{"type": "tool_use", "id": "t1", "name": "run_sql",
+                                                          "input": {"query": "SELECT 1"}}]}
+    assert turns[2] == {"role": "user", "content": [{"type": "tool_result", "tool_use_id": "t1", "content": "OK"}]}

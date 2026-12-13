@@ -1,6 +1,6 @@
 """Command-line entry points: `tutor` and `tutor-eval` (architecture §2, §8.2).
 
-Subcommands so far: `tutor prompts check` (T-005), `tutor smoke` (T-007), `tutor migrate` (T-008), `tutor analyze` / `rebuild-timelines` / `check` (T-011), `tutor ask` (T-060). Each task adds its own subcommand (`analyze`, `ask`, `migrate`,
+Subcommands so far: `tutor prompts check` (T-005), `tutor smoke` (T-007), `tutor migrate` (T-008), `tutor analyze` / `rebuild-timelines` / `check` (T-011), `tutor ask` (T-060), `tutor serve` (T-080). Each task adds its own subcommand (`analyze`, `ask`, `migrate`,
 `run`, `estimate`, …) when it is built. argparse keeps this dependency-free.
 """
 
@@ -53,6 +53,11 @@ def _tutor_parser() -> argparse.ArgumentParser:
     ask.add_argument("--model", default=None, metavar="PROVIDER:MODEL", help="override the configured model")
     ask.add_argument("--question-id", default="ask", help="names the trajectory file (default: ask)")
     ask.set_defaults(handler=_ask)
+
+    serve = sub.add_parser("serve", help="serve the ask page on this machine (architecture §18, D-116)")
+    serve.add_argument("--host", default="127.0.0.1", help="loopback only: 127.0.0.1, localhost or ::1")
+    serve.add_argument("--port", type=int, default=8765, help="port (default: 8765)")
+    serve.set_defaults(handler=_serve)
     return p
 
 
@@ -151,42 +156,44 @@ def _rebuild(args: argparse.Namespace) -> int:
 
 
 def fixture_as_of() -> date:
-    """The fixture's "today" (§17.6): `evals/fixtures/fixture.json`'s `as_of`, the date its answers hold on."""
-    from tutor.config import REPO_ROOT
+    """The fixture's "today" (§17.6). Lives in `tutor.agent.ask`; kept here for existing callers."""
+    from tutor.agent.ask import fixture_as_of as _fixture_as_of
 
-    return date.fromisoformat(json.loads((REPO_ROOT / "evals" / "fixtures" / "fixture.json").read_text())["as_of"])
+    return _fixture_as_of()
 
 
 def _ask(args: argparse.Namespace) -> int:
-    from tutor.agent.loop import run_agent
-    from tutor.config import ConfigError, load_settings
-    from tutor.db.readonly import ReadOnlyPathError
-    from tutor.llm import LLMClient, LLMConfigError, ModelRef
-    from tutor.logs import new_run_id
-    from tutor.prompts import PromptError
+    from tutor.agent.ask import AskSetupError, ask
 
-    run_id = new_run_id()
     try:
-        settings = load_settings()
-        if args.db == "fixture":   # D-090: the fixture's date always, whatever agent.today says
-            agent = settings.agent.model_copy(update={"today": fixture_as_of()})
-            settings = settings.model_copy(update={"agent": agent})
-        db_path = settings.paths.fixture_db if args.db == "fixture" else settings.paths.analysis_db
-        model = ModelRef.parse(args.model) if args.model else None
-        result = run_agent(args.question, db_path=db_path, run_id=run_id, question_id=args.question_id,
-                           client=LLMClient(settings), settings=settings, model=model)
-    except (LLMConfigError, ConfigError, ReadOnlyPathError, PromptError, ValueError) as e:
+        r = ask(args.question, db=args.db, model=args.model, question_id=args.question_id)
+    except AskSetupError as e:
         print(f"error: {e}", file=sys.stderr)
         return 1
+    if r["prose"] is not None:
+        print(r["prose"])
+    keys = ("run_id", "question_id", "stop_reason", "steps", "cost_usd", "latency_ms", "trajectory", "answer")
+    print(json.dumps({k: r[k] for k in keys}))
+    return 0 if r["stop_reason"] == "answered" else 1
 
-    end = json.loads(result.trajectory_path.read_text().splitlines()[-1])
-    if result.answer is not None:
-        print(result.answer.answer)
-    print(json.dumps({"run_id": run_id, "question_id": args.question_id, "stop_reason": result.stop_reason,
-                      "steps": result.steps, "cost_usd": result.usage.cost_usd, "latency_ms": end["latency_ms"],
-                      "trajectory": str(result.trajectory_path),
-                      "answer": json.loads(result.answer.model_dump_json()) if result.answer else None}))
-    return 0 if result.stop_reason == "answered" else 1
+
+def _serve(args: argparse.Namespace) -> int:
+    from tutor.web.server import make_server
+
+    try:
+        httpd = make_server(host=args.host, port=args.port)
+    except (ValueError, OSError) as e:
+        print(f"error: {e}", file=sys.stderr)
+        return 1
+    host, port = args.host, httpd.server_address[1]
+    print(f"Serving the ask page at http://{host}:{port}/ (Ctrl-C to stop)", flush=True)
+    try:
+        httpd.serve_forever()
+    except KeyboardInterrupt:
+        pass
+    finally:
+        httpd.server_close()
+    return 0
 
 
 def _check(args: argparse.Namespace) -> int:
@@ -217,7 +224,8 @@ def _eval_parser() -> argparse.ArgumentParser:
         c = sub.add_parser(name, help=helptext)
         c.add_argument("--suite", required=True, choices=["failure", "algorithm", "timeline", "agent"])
         c.add_argument("--split", default="dev", choices=["dev", "test"])
-        c.add_argument("--predictor", required=True, help="what produces the output, e.g. keyword_baseline")
+        c.add_argument("--predictor", required=True,
+                       help="what produces the output, e.g. keyword_baseline; `agent` for --suite agent")
         c.add_argument("--repeats", type=int, default=1)
         c.add_argument("--milestone", default=None, help="required for --split test, and must be approved")
         c.add_argument("--model", default=None, metavar="PROVIDER:MODEL",
@@ -249,7 +257,8 @@ def _eval_run(args: argparse.Namespace) -> int:
         settings = load_settings()
         predictor = _eval_predictor(args, settings)
         est = estimate(args.suite, args.split, predictor=predictor, repeats=args.repeats, milestone=args.milestone)
-        print(f"estimate: {est['calls']} calls, ${est['cost_usd']:.4f}", file=sys.stderr)
+        basis = f" ({est['basis']})" if "basis" in est else ""
+        print(f"estimate: {est['calls']} calls, ${est['cost_usd']:.4f}{basis}", file=sys.stderr)
         record = run(args.suite, args.split, predictor=predictor, settings=settings,
                      repeats=args.repeats, milestone=args.milestone)
     except _eval_errors() as e:
@@ -269,7 +278,9 @@ def _eval_estimate(args: argparse.Namespace) -> int:
     except _eval_errors() as e:
         print(f"error: {e}", file=sys.stderr)
         return 1
-    print(f"{args.suite}/{args.split}: {est['cases']} cases × {args.repeats} = {est['calls']} calls, ${est['cost_usd']:.4f}")
+    basis = f" ({est['basis']})" if "basis" in est else ""
+    print(f"{args.suite}/{args.split}: {est['cases']} cases × {args.repeats} = {est['calls']} calls, "
+          f"${est['cost_usd']:.4f}{basis}")
     return 0
 
 
