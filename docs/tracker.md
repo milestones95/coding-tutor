@@ -2285,6 +2285,23 @@ not edited): 81/81 pass, none skipped (the case-variant test ran: this volume is
 `-k "calib or agreement or t086"` 130 passed, 2 failed (the same environment-only T-068 dw1 pair); ruff clean;
 `uv run mypy` clean (`calibrate_judge.py` alone: the same 11 pre-existing errors). Stays 🔄 for another fresh
 `/test run`.
+2026-12-13 third fix after a fresh verifier's ❌ (sub-agent): the guard crashed (PermissionError, exit 1 with a
+traceback) instead of refusing when it met a folder it couldn't search: on Python 3.13 `Path.exists()` and
+`os.stat` raise on an unsearchable folder. Nothing leaked (before any client or write), but the condition is
+"refuse, not crash or allow". Fix rule: **fail closed.** New `where(path, roots)` returns inside / outside /
+unknown and never raises; any `OSError` while resolving, walking ancestors or stat-ing a repo root gives
+"unknown". `holdout_refusal` treats a set it can't place as the holdout, and refuses an `--out` or logs folder it
+can't show is outside, with a message that it couldn't verify the path, naming it. A repo root that can't be
+stat-ed is no longer skipped quietly: it makes the answer "unknown", so a holdout run refuses. `main` also refuses
+(exit 2) if `--out` or `--set` can't be resolved. `inside_repo` stays, now `where != "outside"`. Comments say why.
+All four T-086 files (`test_t086_ordinal_agreement.py`, and the verifiers' `test_t086_verify.py`,
+`test_t086_verify2.py`, `test_t086_verify3.py`, not edited): 89/89 pass, none skipped; `-k "calib or agreement or
+t086"` 138 passed, 2 failed (the same environment-only T-068 dw1 pair); ruff clean; `uv run mypy` clean
+(`calibrate_judge.py` alone: the same 11 pre-existing errors). Stays 🔄 for another fresh `/test run`.
+**Known limits of the holdout guard (from the third verifier):** bind or nullfs mounts of the repo elsewhere (a
+different device and inode, so identity doesn't match); a worktree outside the main checkout (only this checkout
+and the main checkout from `.git` count as roots); swapping folders between the check and the write (a race the
+guard can't close); hard-linked folders are impossible on APFS, so they are not a gap there.
 
 ### T-087 · "Ranked right" code check
 **Traces to:** D-117 (4); rubric `evals/graders/agent_answer_rubric.md` §4.3, §5; D-075's ranking rules; the T-087

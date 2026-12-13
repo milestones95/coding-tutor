@@ -49,8 +49,12 @@ def main(argv=None, client=None) -> int:
     # Resolve --out and --set once, here, and use these same values for the guard, the read and the write. A
     # literal `~` (zsh and bash don't expand it after `=`) would otherwise be judged as $HOME by the guard but
     # written to <cwd>/~/..., which can be inside the repo (T-086 verifier's finding).
-    a.out = a.out.expanduser().resolve()
-    a.set = a.set.expanduser().resolve() if a.set is not None else None
+    try:
+        a.out = a.out.expanduser().resolve()
+        a.set = a.set.expanduser().resolve() if a.set is not None else None
+    except (OSError, RuntimeError) as e:             # fail closed: a path we can't resolve can't be guarded
+        print(f"refused: couldn't resolve --out or --set to check them ({e}).", file=sys.stderr)
+        return 2
     refused = holdout_refusal(a.set, a.out)
     if refused:
         print(refused, file=sys.stderr)
@@ -114,51 +118,71 @@ def repo_roots(repo: Path = REPO) -> list[Path]:
     return roots
 
 
-def inside_repo(path: Path, roots: list[Path] | None = None) -> bool:
-    """Judges the path as Python opens it: no `~` expansion here, so a literal `~` is a folder under the cwd,
-    exactly where a write to it lands. `main` expands `~` itself, once, before guarding and writing."""
-    roots = roots if roots is not None else repo_roots()
-    p = path.resolve()
-    if any(p.is_relative_to(r) for r in roots):      # same spelling: inside, no need to touch the disk
-        return True
-    # A different spelling can still be the same folder: APFS (macOS's default) is case-insensitive, and
-    # `resolve()` doesn't normalise case, so `.../REPO/x` passes a string check while the write lands in `.../repo/x`
-    # (T-086 second verifier's finding). So decide by filesystem identity: from the nearest existing ancestor of
-    # the target (its tail may not exist yet), is that folder or any parent the same directory as a repo root?
-    ids = set()
-    for r in roots:
-        try:
+def where(path: Path, roots: list[Path]) -> str:
+    """"inside", "outside" or "unknown" (the guard couldn't check). Never raises OSError.
+
+    Judges the path as Python opens it: no `~` expansion here, so a literal `~` is a folder under the cwd, exactly
+    where a write to it lands. `main` expands `~` itself, once, before guarding and writing."""
+    try:
+        p = path.resolve()
+        if any(p.is_relative_to(r) for r in roots):  # same spelling: inside, no need to touch the disk
+            return "inside"
+        # A different spelling can still be the same folder: APFS (macOS's default) is case- and normalisation-
+        # insensitive, and `resolve()` normalises neither, so `.../REPO/x` passes a string check while the write
+        # lands in `.../repo/x` (T-086 second verifier's finding). So decide by filesystem identity: from the
+        # nearest existing ancestor of the target (its tail may not exist yet), is that folder or any parent the
+        # same directory as a repo root?
+        # Fail closed (T-086 third verifier's finding): any OSError here (an unsearchable folder makes
+        # `exists()` and `stat()` raise on Python 3.13, a repo root may not be stat-able) means we can't show the
+        # target is outside, so the answer is "unknown" and the caller refuses. A root we can't check is never
+        # skipped: skipping it could let a write into that root through.
+        ids = set()
+        for r in roots:
             st = os.stat(r)
-        except OSError:
-            continue
-        ids.add((st.st_dev, st.st_ino))
-    q = p
-    while not q.exists() and q != q.parent:
-        q = q.parent
-    for a in (q, *q.parents):
-        try:
+            ids.add((st.st_dev, st.st_ino))
+        q = p
+        while not q.exists() and q != q.parent:
+            q = q.parent
+        for a in (q, *q.parents):
             st = os.stat(a)
-        except OSError:
-            continue
-        if (st.st_dev, st.st_ino) in ids:
-            return True
-    return False
+            if (st.st_dev, st.st_ino) in ids:
+                return "inside"
+        return "outside"
+    except (OSError, RuntimeError):
+        return "unknown"
+
+
+def inside_repo(path: Path, roots: list[Path] | None = None) -> bool:
+    """True when `path` is inside the repo, or when that can't be checked (fail closed: treat it as inside)."""
+    return where(path, roots if roots is not None else repo_roots()) != "outside"
 
 
 def holdout_refusal(set_path: Path | None, out: Path, logs: Path | None = None,
                     roots: list[Path] | None = None) -> str | None:
     """Why a run must not go ahead, or None. Only a label file outside the repo (the holdout) is guarded:
-    its results, reasons and request bodies must not land inside the repo (labelling guide §7)."""
-    roots = roots if roots is not None else repo_roots()
-    if set_path is None or inside_repo(set_path, roots):
+    its results, reasons and request bodies must not land inside the repo (labelling guide §7). Fails closed: a
+    set whose place can't be checked is treated as the holdout, and an --out or logs folder that can't be shown
+    to be outside the repo is refused."""
+    if set_path is None:
         return None
-    if inside_repo(out, roots):
-        return ("refused: the label file is outside the repo (the holdout), so its results and the judge's reasons "
-                "must stay outside it too. Pass --out <a folder outside the repo>.")
-    if logs is not None and inside_repo(logs, roots):
-        return ("refused: the label file is outside the repo (the holdout), and the LLM client would write every "
-                "request body to <paths.logs>/llm_bodies/ inside the repo. Set TUTOR__PATHS__LOGS to a folder "
-                "outside the repo.")
+    try:
+        roots = roots if roots is not None else repo_roots()
+    except (OSError, RuntimeError) as e:
+        return f"refused: couldn't find the repo's folders to check the paths against ({e})."
+    if where(set_path, roots) == "inside":
+        return None
+    for path, what, fix in ((out, "results and the judge's reasons", "Pass --out <a folder outside the repo>."),
+                            (logs, "request bodies (<paths.logs>/llm_bodies/)",
+                             "Set TUTOR__PATHS__LOGS to a folder outside the repo.")):
+        if path is None:
+            continue
+        w = where(path, roots)
+        if w == "unknown":
+            return (f"refused: couldn't verify that {path} is outside the repo (a folder on the way can't be read, "
+                    f"or a repo folder can't be checked), and the holdout's {what} must stay outside it. {fix}")
+        if w == "inside":
+            return (f"refused: the label file is outside the repo (the holdout), so its {what} must stay outside "
+                    f"it too; {path} is inside. {fix}")
     return None
 
 
