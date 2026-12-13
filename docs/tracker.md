@@ -2187,7 +2187,7 @@ M9 closed and the human approved D-117 and the eval-plan edit, 2026-12-13. Names
 | T-083 | Before-numbers: agent dev suite × 3 on dev-v8 at agent-v5 + agent_prose-v2 + judge v2 | test | S | none | ✅ | — |
 | T-084 | Rubric spec + labelling guide (pass/fail checks, 0–3 anchors, general examples) | test | M | required | ⬜ | — |
 | T-085 | Calibration set v2: ~25 labelled answers + 10 holdout outside the repo (the human labels) | test | M | required | ⬜ | T-084 (T-090's deeper answers help) |
-| T-086 | `evals/calibrate/agreement.py`: ordinal metrics (exact, within 1, caught, constant-judge baseline) | test | S | required | ⬜ | — |
+| T-086 | `evals/calibrate/agreement.py`: ordinal metrics (exact, within 1, caught, constant-judge baseline) | test | S | required | 🔄 | — |
 | T-087 | "Ranked right" code check in `claims` (the computable half of `worst_first`) | test | S | required | ⬜ | — |
 | T-088 | Judge v3 (`prompts/judges/agent_answer/v3.md` + grader, new metric names + display names for old ids): calibrate, planted-error test, holdout, tag | test | M | required | ⬜ | T-084 – T-087 |
 | T-089 | Judge-v3 baseline: agent dev suite × 3 at the T-083 pins | test | S | none | ⬜ | T-088 |
@@ -2223,7 +2223,31 @@ real runs, detailed-prompt variants and edited copies with one recorded change e
 unsupported detail added). 10 holdout answers sit outside the repo, and only their count and location class are
 logged here. **Not included:** any agent or Claude filling in a grade (rule 11).
 
-### T-086 – T-091
+### T-086 · Ordinal agreement for rubric records
+**Traces to:** D-117 (8); rule 8; D-102; `docs/eval-upgrade-plan.md` Phase 3 step 2; labelling guide §6–7.
+**Done when:** (1) for each 0–3 score, `evals/calibrate/agreement.py` reports exact and within-1 agreement,
+caught (of the human's ≤ 1 scores, the share the judge also scored ≤ 1), the constant-judge baseline (always the
+human's most common score), and each disagreement with case, criterion, both scores and the judge's reason;
+(2) N/A on either side is left out of n, and the one-sided N/As are counted and listed; (3) a pass function
+encodes D-117 (8) for one run: checks keep D-102 (≥ 0.85 agreement, ≥ 80% of fails caught), scores need ≥ 70%
+exact, ≥ 90% within 1, ≥ 80% caught and exact strictly above the constant judge (3 of 3 runs is the caller's);
+(4) check and score names come from the records, none hard-coded in `agreement.py`; (5) the v1 pass/fail
+functions and their tests are unchanged; (6) `calibrate_judge.py` refuses a holdout run (`--set` outside the
+repo) whose `--out` or, when it builds its own client, `paths.logs` is inside the repo. All checked by
+`tests/acceptance/test_t086_ordinal_agreement.py`, synthetic inputs only. **Not included:** judge v3 or its
+runner (T-088), any label, editing the LLM client.
+**Log:** 2026-12-13 `/test write` (sub-agent; tester-owned code and tests): `agreement.py` gains
+`check_agreement`, `score_agreement`, `score_passes`, `rubric_passes`, `rubric_agreement`, `report_lines`
+(v1 `agreement`/`by_item`/`per_item`/`passes` untouched). `calibrate_judge.py` gains `repo_roots`,
+`inside_repo`, `holdout_refusal`, called before any call or write (exit 2); from a worktree, the main checkout
+counts as the repo too. 40 acceptance tests, 40/40 pass; `-k "calib or agreement or t086"` over contract +
+acceptance 89 passed, 2 failed (T-068 dw1 ×2: git-ignored `evals/results/agent/` missing in this worktree,
+environment only, as in T-082's log); ruff clean; `uv run mypy` clean (the gate doesn't cover `evals/`; mypy on
+`calibrate_judge.py` directly shows 11 errors, all in the unchanged timeline path). No LLM calls; nothing under
+`evals/data/calibration/` read. Needs a fresh `/test run` (own assets) and the human's call on the open points
+in the report (one-sided N/A excluded from n; a score with no human ≤ 1 fails).
+
+### T-087 – T-091
 One line each until T-084 closes (plan one step ahead): see the table and `docs/eval-upgrade-plan.md` Phases 3–5.
 
 **T-087 finding (2026-12-13, `/test run` T-083; no grader changed): partly exists.** `claims.order` in `evals/graders/agent_claims.py` (claims v3) already compares the claimed order with the reference ranking: for `topic_ranking` (and `problem_list`) cases it maps each claimed reference item to its reference tie group (equal pass rate `passed_in_time / problems`, or equal median, or equal `last_seen`) and passes only if the groups never go backwards, so tied items may come in either order. D-075's "include every topic tied at the cutoff" is covered next door: precision fails an item outside the reference, recall fails a missing one. On dev-v8 it applies to dev-001, 004, 007 only (n=9, 1.00 all 3). What is missing for "ranked right": (1) it is switched on by the case's `check` type, not by whether the question asks for a ranking, so a judgment question the rubric treats as a ranking ("weakest", "which first") whose reference is a `topic_set` / `topic_counts` / `gaps` block gets no order grade, and those references carry no severity order to check against; (2) it grades only the relative order of the items claimed, so a dropped top item still scores 1.00 on order (it fails recall instead), while the rubric's `worst_first` treats a missing top item as the worst case; (3) it also grades `problem_list` date order, which the rubric says is not a severity ranking, so "ranked right" would be the `topic_ranking` part of it; (4) no "ranked right" display name. T-087's scope is then the ranking references for judgment questions plus the applicability rule, reusing `_tie_groups`, not a new comparison.
