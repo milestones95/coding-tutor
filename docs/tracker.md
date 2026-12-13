@@ -2192,7 +2192,7 @@ M9 closed and the human approved D-117 and the eval-plan edit, 2026-12-13. Names
 | T-087 | "Ranked right" code check in `claims` (the computable half of `worst_first`) | test | S | required | 🔄 | — |
 | T-088 | Judge v3 (`prompts/judges/agent_answer/v3.md` + grader, new metric names + display names for old ids): calibrate, planted-error test, holdout, tag | test | M | required | ⬜ | T-084 – T-087 |
 | T-089 | Judge-v3 baseline: agent dev suite × 3 at the T-083 pins | test | S | none | ⬜ | T-088 |
-| T-090 | "Why" fields for each repeated mistake on the fact sheet + answer writer (`agent_prose`) v3 that explains them (built, not tuned) | build | M | required | ⬜ | T-082 |
+| T-090 | "Why" fields for each repeated mistake on the fact sheet + answer writer (`agent_prose`) v3 that explains them (built, not tuned) | build | M | required | 🔄 | T-082 |
 | T-091 | Agent tuning rounds against judge v3 (≤ 5, one change each) + Part 1 regression; M10 checkpoint | build | M | required | ⬜ | T-089, T-090 |
 
 ### T-082 · Subagent roles and the path check
@@ -2374,4 +2374,22 @@ why fields (it would block the build). Fail now for the right reason: 31 + 2 + 1
 and prompts; 3 + 5 pass (invariants: two sessions, extra keys, the grader; old hashes; pins). Checked against a
 throwaway reference build (not committed, reverted): all 62 new or changed tests pass, contract suite and
 `tests/unit/` green. No LLM calls; nothing under `evals/data/calibration/` or `evals/data/*/test/` opened.
+2026-12-13 `/build` (sub-agent; the human approved the task): `Theme` gains `what_was_done`, `what_was_needed`,
+`breaks_on` (optional, non-blank; `what_was_needed` rejects a code fence or line break) in
+`src/tutor/agent/answer.py`; `final_answer`'s schema picks them up from the model (string-or-null, required after
+the strict rewrite). `prompts/agent_prose/v3.md` (explain each theme with its why fields, use only the claims,
+length cap lifted for why / weakness questions) and `prompts/agent/v6.md` (v5 plus: query and read the cited
+sessions' `failure_explanation` and `timeline_summary`, fill the why fields from that text, null over guessing,
+a technique never code) in the manifest; older versions untouched; pins unchanged (agent-v5, agent_prose-v2).
+D-118. Tests: T-090 contract 34 + T-073 boundary + T-090 acceptance 24 + T-058 acceptance: 86 pass; unit 12 new
+(`tests/unit/test_theme_why_internals.py`); `tests/unit` + `tests/contract` 552 pass; acceptance 1083 pass, the
+only failures are the worktree's missing git-ignored local files (T-001, T-002, T-030, T-068). ruff and mypy
+clean. No dev eval (not scored until judge v3, D-117); no LLM calls.
+2026-12-13 `/build` fix before merge (coordinator: rule 7): the `final_answer` tool is now chosen by agent prompt
+version (`final_answer_tool`): the why fields are offered only from agent-v6 on, and agent-v1 … v5 get a tool
+byte-identical to the pre-T-090 one, so pinned v5 runs match T-083. `Theme` still loads answers with or without
+the fields. D-118 updated. Tests: T-090 set 86 pass; unit 21 in `tests/unit/test_theme_why_internals.py` (+9:
+v1/v4/v5 tool equals the 747146a snapshot `tests/unit/data/final_answer_pre_t090.json`, v6+ offers the fields,
+the loop sends the right tool at v5 and v6); `tests/unit` + `tests/contract` 561 pass; acceptance 1102 pass,
+failures environment-only (T-001, T-002, T-030, T-068). ruff and mypy clean. No LLM calls.
 2026-12-13 **the human decided ("let's go with all of the suggestions you made"):** (a) the loose "not code" check on `what_was_needed` is accepted: it rejects code fences and line breaks only; the judge catches one-line snippets; tighten only if snippets appear in Phase 4. (b) The `/test write` edit to `tests/acceptance/test_t058_agent_prompt.py` is approved under rule 10: the exact `Theme` field pin now lists the three new fields, and nothing is loosened.

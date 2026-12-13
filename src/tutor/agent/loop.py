@@ -27,7 +27,7 @@ from typing import Any, Literal
 
 from pydantic import BaseModel, ValidationError
 
-from tutor.agent.answer import FINAL_ANSWER, Claims, FinalAnswer
+from tutor.agent.answer import Claims, FinalAnswer, final_answer_tool
 from tutor.agent.prose import FIELD as PROSE_FIELD
 from tutor.agent.prose import write_prose
 from tutor.agent.system_prompt import build_system_prompt
@@ -102,10 +102,11 @@ def run_agent(question: str, *, db_path: Path, run_id: str, question_id: str, cl
     has_data = False        # has any run_sql returned OK? (D-083: no answer without data)
     step = 0
 
+    final_answer = final_answer_tool(system.prompt.version)   # why fields only from agent-v6 on (D-118)
     try:
         for step in range(1, max_steps + 1):
             last = step == max_steps
-            tools = [RUN_SQL, FINAL_ANSWER]     # the same on every step (D-114); the last step refuses run_sql
+            tools = [RUN_SQL, final_answer]     # the same on every step (D-114); the last step refuses run_sql
             try:
                 reply = client.chat(purpose=PURPOSE, messages=messages, tools=tools, tool_choice="auto",
                                     run_id=run_id, prompt=system.prompt, model=model)
