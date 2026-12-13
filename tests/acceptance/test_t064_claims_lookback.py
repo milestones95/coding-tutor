@@ -62,14 +62,18 @@ WEAKEST_OK = [topic("binary_search", 6, 6, 2, "struggle"), topic("dynamic_progra
 
 # ------------------------------------------------------------------ ranking (strict)
 
+# T-087 (claims v4): a topic ranking's order is graded as `claims.ranked_right`; `claims.order` is now the
+# problem-list date order only. The expectations below are unchanged apart from that metric id.
+
 def test_a_perfect_ranking_scores_one_everywhere():
     assert grades(WEAKEST, answer(topics=WEAKEST_OK)) == {
-        "claims.precision": 1.0, "claims.recall": 1.0, "claims.counts_exact": 1.0, "claims.order": 1.0}
+        "claims.precision": 1.0, "claims.recall": 1.0, "claims.counts_exact": 1.0, "claims.ranked_right": 1.0}
 
 
 def test_dw3_a_missed_tie_lowers_recall_only():
     g = grades(WEAKEST, answer(topics=WEAKEST_OK[:3]))       # stack, tied 3rd, left out
-    assert g == {"claims.precision": 1.0, "claims.recall": 0.75, "claims.counts_exact": 1.0, "claims.order": 1.0}
+    assert g == {"claims.precision": 1.0, "claims.recall": 0.75, "claims.counts_exact": 1.0,
+                 "claims.ranked_right": 1.0}
 
 
 def test_dw3_an_invented_item_lowers_precision():
@@ -91,13 +95,13 @@ def test_a_wrong_count_lowers_precision_and_counts_exact():
 
 def test_tied_topics_may_come_in_either_order():
     swapped = WEAKEST_OK[:2] + [WEAKEST_OK[3], WEAKEST_OK[2]]  # stack before greedy: both 3 / 5
-    assert grades(WEAKEST, answer(topics=swapped))["claims.order"] == 1.0
+    assert grades(WEAKEST, answer(topics=swapped))["claims.ranked_right"] == 1.0
 
 
 def test_untied_topics_out_of_order_fail_order():
     swapped = [WEAKEST_OK[1], WEAKEST_OK[0]] + WEAKEST_OK[2:]  # DP (40%) before binary search (33%)
     g = grades(WEAKEST, answer(topics=swapped))
-    assert g["claims.order"] == 0.0 and g["claims.precision"] == 1.0
+    assert g["claims.ranked_right"] == 0.0 and g["claims.precision"] == 1.0
 
 
 def test_median_minutes_match_when_they_round_to_the_reference():
@@ -238,7 +242,7 @@ def test_all_time_gaps_require_the_old_theme(tmp_path):
 # ------------------------------------------------------------------ no answer; lookback
 
 @pytest.mark.parametrize("cid, metrics", [
-    (WEAKEST, {"claims.precision", "claims.recall", "claims.counts_exact", "claims.order"}),
+    (WEAKEST, {"claims.precision", "claims.recall", "claims.counts_exact", "claims.ranked_right"}),   # T-087
     (NOT_TOUCHED, {"claims.precision", "claims.recall", "claims.order"}),
     (HEAP_LATELY, {"claims.precision", "claims.topic_recall", "claims.topic_verdicts_exact"}),   # T-074
 ])
@@ -284,5 +288,6 @@ def test_a_scripted_run_on_a_real_dev_case_is_graded_with_no_grader_errors(tmp_p
     assert row["error"] is None and rec["aggregates"]["errors"] == 0
     got = {g["metric"]: g["value"] for g in row["grades"]}
     mine = {m: v for m, v in got.items() if m.startswith(("claims.", "lookback."))}   # T-065 adds other graders
-    assert mine == {"claims.precision": 1.0, "claims.recall": 1.0, "claims.counts_exact": 1.0, "claims.order": 1.0,
+    assert mine == {"claims.precision": 1.0, "claims.recall": 1.0, "claims.counts_exact": 1.0,
+                    "claims.ranked_right": 1.0,
                     "lookback.exact": 1.0}
