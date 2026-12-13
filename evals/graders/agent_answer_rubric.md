@@ -3,7 +3,7 @@
 **Status:** approved by the human on 2026-12-13 (T-084 log), with the edge cases in §6 decided. Judge v3 (`prompts/judges/agent_answer/v3.md`, T-088) is
 written from this file, and the human labels the calibration set (T-085) by it.
 **Amended:** §4.3 widened 2026-12-13 (the human, T-087): `worst_first` applies to any order the question asks for,
-scored against that order (§4.3, §5, §6.1).
+scored against that order (§4.3, §5, §6.1). §4.2 'gap' = fact-sheet gap, 2026-12-13 (the human).
 
 **Traces to:** D-117 (1)–(4), (7); D-109; D-111; D-107; D-103 (c); D-112; `docs/eval-upgrade-plan.md`
 Phase 1. **Where it lives:** `evals/graders/`, not `prompts/judges/agent_answer/`, because every `.md` file
@@ -214,6 +214,11 @@ How specifically does the answer text say what went wrong, and why, for each wea
 "why", see §6.3) **and** the fact sheet holds at least one gap. **N/A** for other questions, and when the
 fact sheet holds no gap (a topic weak only because it has too few problems or none has no "why" beyond the
 count, so it is left out).
+
+**What counts as a gap:** a gap on the fact sheet only: a topic in the fact sheet's `gaps`, with its repeated
+mistakes. If the answer text also explains a weak topic that is not a fact-sheet gap, that explanation is not
+scored here, neither as a named gap nor as a missing one; it is judged only by `nothing_made_up` (is it true
+and supported). A true extra remark never lowers this score (§2 rule 1).
 
 **How to score:** score each gap the answer text names, then give the level **most** of those gaps reach
 (the most common level). On a tie between levels, give the lower of the tied levels. With one named gap, its

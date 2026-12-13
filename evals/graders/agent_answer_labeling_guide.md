@@ -72,6 +72,8 @@ For each answer, fully, before moving to the next:
 6. **`covers_the_points`.** List the points (must-say points, plus the fact-sheet items that answer the
    question), tick each one covered, then read the level off the table.
 7. **`explains_why`.** Score each named gap; record the level most of them reach (on a tie, the lower one).
+   A gap means a gap on the fact sheet (a topic in its `gaps`, with its repeated mistakes). An explanation of
+   another weak topic is not scored here; check it only under `nothing_made_up` (rubric §4.2).
 8. **`worst_first`.** Compare the answer text's order with the fact sheet's, in the order the question asks
    for (weakest, slowest, oldest first, …).
 
