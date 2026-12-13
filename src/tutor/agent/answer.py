@@ -11,9 +11,9 @@ dict: OpenAI's strict mode can't express a dict, so it would have forced the cou
 """
 
 from datetime import date
-from typing import Literal
+from typing import Annotated, Literal
 
-from pydantic import BaseModel, ConfigDict, Field
+from pydantic import AfterValidator, BaseModel, ConfigDict, Field
 
 from tutor.llm.messages import ToolSpec
 from tutor.models import AlgorithmLabel
@@ -50,9 +50,38 @@ class ProblemClaim(_Model):
     last_seen: date                   # attempted_date_local of the latest session
 
 
+def _not_blank(value: str) -> str:
+    """None means "not given"; a string that is present must say something."""
+    if not value.strip():
+        raise ValueError("must not be blank; give null when there is nothing to say")
+    return value
+
+
+def _not_code(value: str) -> str:
+    """`what_was_needed` names a technique, never code (D-117 (5); the eval plan rules out an expected approach
+    with code). A deliberately simple static check: no code fence and no line break. Multi-line code can't get
+    through; a one-line snippet can, and the answer judge covers what this can't."""
+    if "```" in value or "\n" in value or "\r" in value:
+        raise ValueError("name a technique in one line of words, not code (no code fence, no line break)")
+    return value
+
+
+WhyText = Annotated[str, AfterValidator(_not_blank)]
+Technique = Annotated[str, AfterValidator(_not_blank), AfterValidator(_not_code)]
+
+
 class Theme(_Model):
+    """A mistake that repeats across ≥ 2 sessions, and why it happens (D-107, D-117 (5)).
+
+    The three why fields carry the explanation on the fact sheet, so the answer writer can explain the mistake
+    while reading only the question and the claims (D-108). Each is optional: answers stored before agent-v6
+    have none and must still load (rule 7)."""
+
     theme: str                        # one short phrase
     session_ids: list[str] = Field(min_length=2)
+    what_was_done: WhyText | None = None      # the technique or step the cited sessions used
+    what_was_needed: Technique | None = None  # the technique the problem needed: words, never code
+    breaks_on: WhyText | None = None          # the kind of input the mistake breaks on
 
 
 class GapClaim(_Model):

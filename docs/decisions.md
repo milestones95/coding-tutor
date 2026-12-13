@@ -1833,3 +1833,18 @@ counts as support changes, and depth earns credit.
 **Plan.** `docs/eval-upgrade-plan.md`; tasks T-082 – T-091 (M10).
 **Reverse by.** Re-pin `agent-answer-judge` v2, `agent` v5, `agent_prose` v2. The old prompts and calibration
 set stay in place.
+
+## D-118 · How the why fields are shaped: only `what_was_needed` is checked for code; null over guessing · 2026-12-13 · builder (T-090)
+**Decision.** (1) The code check (no code fence, no line break) applies to `what_was_needed` only, as the
+contract pins; `what_was_done` and `breaks_on` are only non-blank when present. (2) The values are kept exactly
+as sent (no strip), so a stored answer round-trips byte for byte. (3) The `final_answer` schema gains no field
+descriptions; agent-v6's prompt says what each field holds. (4) agent-v6 tells the agent to give a why field as
+null when the cited sessions' text doesn't say it, and answer writer v3 leaves out the part a null field would
+carry, rather than either guessing.
+**Why.** (1) The eval plan's rule is about the expected approach; what the code *did* may need to quote a step,
+and the judge's `nothing_made_up` covers truth. (3) Descriptions in the schema would also change what agent-v5
+sees on every pinned run before T-091 scores anything; the fields themselves already do (they are optional, so
+v5 can leave them out). (4) D-117 (1): an unsupported statement fails the answer, so an empty field costs less
+than a made-up one.
+**Revisit** at T-091 if v6 leaves the fields null too often (a field description or a stronger instruction is
+one change for one round).
