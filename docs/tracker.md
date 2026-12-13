@@ -2179,7 +2179,7 @@ M9 closed and the human approved D-117 and the eval-plan edit, 2026-12-13. Names
 
 | ID | Title | Owner | Size | Test assets | Status | Depends on |
 |---|---|---|---|---|---|---|
-| T-082 | Subagent roles: `.claude/agents/tester.md`, `builder.md`, `scripts/check_role_paths.py` | build | S | required | ⬜ | — |
+| T-082 | Subagent roles: `.claude/agents/tester.md`, `builder.md`, `scripts/check_role_paths.py` | build | S | required | 🔄 | — |
 | T-083 | Before-numbers: agent dev suite × 3 on dev-v8 at agent-v5 + agent_prose-v2 + judge v2 | test | S | none | ⬜ | — |
 | T-084 | Rubric spec + labelling guide (pass/fail checks, 0–3 anchors, general examples) | test | M | required | ⬜ | — |
 | T-085 | Calibration set v2: ~25 labelled answers + 10 holdout outside the repo (the human labels) | test | M | required | ⬜ | T-084 (T-090's deeper answers help) |
@@ -2197,6 +2197,7 @@ and the matching `.claude/commands/` file for one named task, and list its paths
 touches `evals/data/calibration/`; acceptance tests cover each case. (3) One dry run per role, logged here.
 **Not included:** a `PreToolUse` hook (D-117: only if a breach is seen); a PM subagent.
 **Log:** 2026-12-13 `/test write` (sub-agent): `tests/acceptance/test_t082_role_paths.py`, 52 acceptance tests (42 on the script as a black box in a throwaway git repo: clean builder and tester diffs pass, builder in each of 9 tester areas fails, tester in `src/`, `prompts/agent/`, `tests/unit/` fails, either role in `evals/data/calibration/` fails, paths outside both roles fail, directory-boundary prefixes, staged / unstaged / untracked / deleted / renamed paths count, every offending path printed, usage errors exit 2; 10 static on the two agent files). Contract in the file's docstring. All 52 fail on the missing script and agent files; checked against a throwaway reference script (not committed): 41/41 script tests pass, and dropping rename or untracked handling fails the matching test. Done when (3), one dry run per role, is for `/test run`.
+2026-12-13 `/build` (sub-agent): `scripts/check_role_paths.py` (stdlib; `git diff --name-only --no-renames -z <base>` plus untracked non-ignored files, so a rename counts as both paths; denied prefixes win over allowed; exit 0/1/2), `.claude/agents/tester.md` and `builder.md` (point to `CLAUDE.md` + the command file for one `T-0nn`, sync to the phase branch, list paths and limits, commit with explicit paths, report branch + commit). Allowed paths add the human's owner assignment (2026-12-13) beyond the acceptance contract: tester also `evals/build/`, `evals/report/`, `evals/calibration.json`, `docs/decisions.md`; builder also `tutor.toml`, `docs/decisions.md`. Tests: 52/52 acceptance + 23 unit (`tests/unit/test_check_role_paths_internals.py`) pass; full suite 1430 passed, 5 failed + 9 errors all environment-only in the worktree (no `ux-extension` node_modules, no local DB, no ignored `evals/results/`); ruff and mypy clean. No LLM calls. Note: run on this branch the builder check flags this task's own three deliverables (outside builder paths by design; the main session reviews them by hand).
 
 ### T-083 · Before-numbers on dev-v8
 **Traces to:** D-117; rule 7. **Done when:** a 3-repeat dev run at today's pins is in the baselines table with
