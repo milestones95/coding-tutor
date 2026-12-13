@@ -2273,6 +2273,17 @@ opens it. Comments say why. The verifier's `tests/acceptance/test_t086_verify.py
 `test_t086_ordinal_agreement.py`: 63/63 pass; `-k "calib or agreement or t086"` 112 passed, 2 failed (the same
 environment-only T-068 dw1 pair); ruff clean; `uv run mypy` clean (`calibrate_judge.py` alone: the same 11
 pre-existing errors in the unchanged timeline path). Stays 🔄 for another fresh `/test run`.
+2026-12-13 second fix after a fresh verifier's ❌ (sub-agent): the guard could be bypassed with a different-case
+spelling of the repo path on macOS (APFS is case-insensitive; `resolve()` keeps the case and `is_relative_to`
+compares strings, so `.../DEV_WORK/...` was judged outside while the write landed inside). Fix rule: "inside the
+repo" is decided by filesystem identity. `inside_repo` keeps the string check as a fast path for "inside", then
+walks from the resolved target to its nearest existing ancestor and checks whether it or any parent has the same
+`(st_dev, st_ino)` as a repo root (so a tail that doesn't exist yet is covered). A comment says why. All three T-086
+files (`test_t086_ordinal_agreement.py`, and the verifiers' `test_t086_verify.py` and `test_t086_verify2.py`,
+not edited): 81/81 pass, none skipped (the case-variant test ran: this volume is case-insensitive);
+`-k "calib or agreement or t086"` 130 passed, 2 failed (the same environment-only T-068 dw1 pair); ruff clean;
+`uv run mypy` clean (`calibrate_judge.py` alone: the same 11 pre-existing errors). Stays 🔄 for another fresh
+`/test run`.
 
 ### T-087 · "Ranked right" code check
 **Traces to:** D-117 (4); rubric `evals/graders/agent_answer_rubric.md` §4.3, §5; D-075's ranking rules; the T-087

@@ -21,6 +21,7 @@ this checkout and, from a git worktree, the main checkout that holds it.
 
 import argparse
 import json
+import os
 import sys
 from pathlib import Path
 
@@ -116,8 +117,32 @@ def repo_roots(repo: Path = REPO) -> list[Path]:
 def inside_repo(path: Path, roots: list[Path] | None = None) -> bool:
     """Judges the path as Python opens it: no `~` expansion here, so a literal `~` is a folder under the cwd,
     exactly where a write to it lands. `main` expands `~` itself, once, before guarding and writing."""
+    roots = roots if roots is not None else repo_roots()
     p = path.resolve()
-    return any(p.is_relative_to(r) for r in (roots if roots is not None else repo_roots()))
+    if any(p.is_relative_to(r) for r in roots):      # same spelling: inside, no need to touch the disk
+        return True
+    # A different spelling can still be the same folder: APFS (macOS's default) is case-insensitive, and
+    # `resolve()` doesn't normalise case, so `.../REPO/x` passes a string check while the write lands in `.../repo/x`
+    # (T-086 second verifier's finding). So decide by filesystem identity: from the nearest existing ancestor of
+    # the target (its tail may not exist yet), is that folder or any parent the same directory as a repo root?
+    ids = set()
+    for r in roots:
+        try:
+            st = os.stat(r)
+        except OSError:
+            continue
+        ids.add((st.st_dev, st.st_ino))
+    q = p
+    while not q.exists() and q != q.parent:
+        q = q.parent
+    for a in (q, *q.parents):
+        try:
+            st = os.stat(a)
+        except OSError:
+            continue
+        if (st.st_dev, st.st_ino) in ids:
+            return True
+    return False
 
 
 def holdout_refusal(set_path: Path | None, out: Path, logs: Path | None = None,
