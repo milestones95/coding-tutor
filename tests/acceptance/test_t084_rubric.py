@@ -158,6 +158,20 @@ def test_explains_why_credits_only_statements_that_pass_nothing_made_up():
     assert "nothing_made_up" in section(doc, "explains_why")
 
 
+def test_explains_why_takes_the_most_common_level_and_the_lower_on_a_tie():
+    """The human's 2026-12-13 decision (edge case 6): the level most named gaps reach, not the lowest."""
+    body = section(text(RUBRIC), "explains_why")
+    assert re.search(r"the level \*\*most\*\* of those gaps reach", body)
+    assert re.search(r"tie between levels, give the lower of the tied levels", body)
+    assert re.search(r"record the level most of them reach \(on a tie, the lower one\)", text(GUIDE))
+
+
+def test_the_rubric_and_guide_are_no_longer_drafts():
+    for path in (RUBRIC, GUIDE):
+        head = "\n".join(text(path).splitlines()[:5]).lower()
+        assert "draft" not in head and "waiting" not in head, path.name
+
+
 def test_a_failed_check_fails_the_answer_but_scores_are_still_recorded():
     assert re.search(r"failed check fails the answer; the scores are still recorded", text(RUBRIC), re.I)
 

@@ -1,7 +1,6 @@
-# Answer judge rubric (draft, rubric-v1)
+# Answer judge rubric (rubric-v1)
 
-**Status:** draft from `/test write T-084`, waiting for the human to approve the wording. Nothing here is in
-force until the T-084 log records that approval. Judge v3 (`prompts/judges/agent_answer/v3.md`, T-088) is
+**Status:** approved by the human on 2026-12-13 (T-084 log), with the edge cases in §6 decided. Judge v3 (`prompts/judges/agent_answer/v3.md`, T-088) is
 written from this file, and the human labels the calibration set (T-085) by it.
 
 **Traces to:** D-117 (1)–(4), (7); D-109; D-111; D-107; D-103 (c); D-112; `docs/eval-upgrade-plan.md`
@@ -214,8 +213,11 @@ How specifically does the answer text say what went wrong, and why, for each wea
 fact sheet holds no gap (a topic weak only because it has too few problems or none has no "why" beyond the
 count, so it is left out).
 
-**How to score:** score each gap the answer text names, then give **the lowest** of those levels, so every
-named weakness has to be explained. A gap the answer text doesn't name at all costs `covers_the_points`, not
+**How to score:** score each gap the answer text names, then give the level **most** of those gaps reach
+(the most common level). On a tie between levels, give the lower of the tied levels. With one named gap, its
+level is the score. The most common level, not the lowest, so one thinly explained gap doesn't pull down an
+answer that explains several others well (the lowest would push the agent to name fewer gaps, against
+`covers_the_points`). A gap the answer text doesn't name at all costs `covers_the_points`, not
 this score. Only statements that pass `nothing_made_up` count (§2 rule 3).
 
 | Level | Means | Example (invented; one weak topic, the intervals topic, whose two failed sessions show the same boundary bug) |
@@ -280,7 +282,7 @@ mistakes cite enough sessions (`theme_citations`), tool use sound (`trajectory`)
 
 ---
 
-## 6. Edge cases (proposed; each needs the human's call)
+## 6. Edge cases (decided by the human, 2026-12-13)
 
 ### 6.1 A factual question with no repeated mistakes
 
@@ -290,11 +292,11 @@ For example "How many problems did I do last month?" or "Which problems haven't 
 - `avoids_must_not_say`: applies only if the case has must-not-say points.
 - `mistakes_match_sessions`: N/A (no repeated mistakes).
 - `covers_the_points`: **applies**; the points are the fact-sheet items that answer the question (the
-  problems listed, the topic's count) plus any must-say points. *Proposed;* the alternative is N/A whenever
+  problems listed, the topic's count) plus any must-say points. *Decided;* the rejected alternative was N/A whenever
   the case has no must-say points, leaving factual answers to code alone.
 - `explains_why`: N/A (not a weakness question).
 - `worst_first`: N/A unless it asks for a ranking ("oldest first" lists are ordered by date, which code
-  checks; propose N/A for them too).
+  checks; N/A for them too, decided).
 
 ### 6.2 An empty fact sheet
 
@@ -302,7 +304,7 @@ The agent handed in no topics, problems or gaps (a run with no answer at all get
 
 - `nothing_made_up`: every statement about the data must then come from retrieved session text or the
   window. A statement that there is *no* data ("you haven't practised anything in 60 days") is a statement
-  about the data: it passes only if a retrieved tool result shows it. *Proposed.*
+  about the data: it passes only if a retrieved tool result shows it. *Decided.*
 - `answers_the_question`: graded as usual. An answer that only says it couldn't tell fails.
 - `covers_the_points`: scored against the must-say points if the case has any (likely 0); N/A if it has none.
 - `explains_why`, `worst_first`: N/A (no gap, no ranking to keep).
@@ -313,21 +315,23 @@ The agent handed in no topics, problems or gaps (a run with no answer at all get
 For example "What am I weak at?". D-111 dropped the reason from a must-say point because "the question asks
 what, not why", so the answer is not *required* to explain why to pass.
 
-*Proposed:* `explains_why` **applies** to "what" weakness questions as well as "why" questions, as a score
+*Decided:* `explains_why` **applies** to "what" weakness questions as well as "why" questions, as a score
 only. A terse answer still passes every check (D-109 (1)); it just scores 0–1 on `explains_why`. This fits
 the plan's goal (Phase 4 lifts the "keep it short" cap for "what am I weak at" questions) and rule 1 above
-(extra true detail never costs anything). *Alternative:* N/A on "what" questions, so `explains_why` is
+(extra true detail never costs anything). *Rejected alternative:* N/A on "what" questions, so `explains_why` is
 measured only where the person asked for a reason; then the agent's depth on the commonest question type is
 not measured at all.
 
 ### 6.4 Smaller calls
 
 - **History outside the window.** D-103 failed it even when true. Under widened support, a retrieved row from
-  outside the window is a source. *Proposed:* it passes `nothing_made_up` only when the answer text presents
+  outside the window is a source. *Decided:* it passes `nothing_made_up` only when the answer text presents
   it as outside the window ("earlier this year …"); presented as current, it fails.
 - **Aggregate tool results.** A count that appears in a tool result but not on the fact sheet is not session
-  text. *Proposed:* it is not a source for `nothing_made_up` (counts belong on the fact sheet, where code
+  text. *Decided:* it is not a source for `nothing_made_up` (counts belong on the fact sheet, where code
   checks them).
-- **`explains_why` across several gaps:** proposed the lowest level (above); the alternative is the level most
-  named gaps reach.
-- **Bucket edges of `covers_the_points`:** proposed "half" falls in level 1, "more than half" in level 2.
+- **`explains_why` across several gaps:** *decided:* the level most named gaps reach, the lower one on a tie
+  (§4.2). The draft proposed the lowest level; the human rejected it because one thin explanation would pull
+  down an answer that explains several gaps well, which pushes the agent to name fewer gaps, against
+  `covers_the_points`.
+- **Bucket edges of `covers_the_points`:** *decided:* "half" falls in level 1, "more than half" in level 2.

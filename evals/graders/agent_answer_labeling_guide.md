@@ -1,6 +1,6 @@
-# Labelling guide: answer judge calibration v2 (draft)
+# Labelling guide: answer judge calibration v2
 
-**Status:** draft from `/test write T-084`, waiting for the human's approval with the rubric. **For:** the
+**Status:** approved by the human with the rubric on 2026-12-13 (T-084 log). **For:** the
 human, who grades about 25 calibration answers (T-085) and 10 holdout answers. **Grade by:**
 `evals/graders/agent_answer_rubric.md` (rubric-v1). Where this guide and the rubric disagree, the rubric wins
 and the disagreement gets raised.
@@ -14,7 +14,7 @@ Agents never fill in a grade, a reason or an N/A (rule 11). They may build the u
 About **25 calibration answers**, all to **dev** questions (the test split stays sealed; the calibration
 loader reads dev only), and **10 holdout answers** kept outside the repo (§7).
 
-Aim for this spread (D-102's method; proposed numbers):
+Aim for this spread (D-102's method; numbers decided 2026-12-13):
 
 | Source | About | Why |
 |---|---|---|
@@ -22,7 +22,7 @@ Aim for this spread (D-102's method; proposed numbers):
 | Detailed-prompt variants of the current agent | 5 | Fill the top of `explains_why` (real answers bunch at 0–1) |
 | Edited copies, one recorded change each | 8 | Guarantee known results for each check and each level |
 
-Of the 8 edited copies, propose at least:
+Of the 8 edited copies, at least:
 - 3 with **true detail added**, from session text the agent *retrieved* in that run. These must lose nothing:
   every check and score stays where the source answer was, or goes up (rubric §2 rule 1).
 - 3 with **plausible unsupported detail added**, written to sound right but backed by no fact sheet entry
@@ -70,7 +70,7 @@ For each answer, fully, before moving to the next:
 5. **`answers_the_question`.**
 6. **`covers_the_points`.** List the points (must-say points, plus the fact-sheet items that answer the
    question), tick each one covered, then read the level off the table.
-7. **`explains_why`.** Score each named gap; record the lowest.
+7. **`explains_why`.** Score each named gap; record the level most of them reach (on a tie, the lower one).
 8. **`worst_first`.** Compare the answer text's order with the fact sheet's.
 
 Grade each one on its own (rubric §2 rule 5). If you notice you want to lower a score because a check failed,
@@ -87,8 +87,8 @@ Each grade gets a **one-line reason**, written as the fact that decided it, not 
 - good: "Names A and B, drops C and A's repeated mistake: 2 of 4."
 - not useful: "Made something up." / "Covers most points."
 
-Proposed: a reason is **required** for every fail, every score below 3 and every N/A; optional for a pass or
-a 3. (Requiring all 7 on every answer is about 175 lines; the ones proposed as required are the ones a
+Decided (2026-12-13): a reason is **required** for every fail, every score below 3 and every N/A; optional for a pass or
+a 3. (Requiring all 7 on every answer is about 175 lines; the ones required are the ones a
 disagreement report needs.)
 
 ---
