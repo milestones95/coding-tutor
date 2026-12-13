@@ -2231,3 +2231,40 @@ One line each until T-084 closes (plan one step ahead): see the table and `docs/
 **T-088 (the human, 2026-12-13, with the T-084 approval):** Holdout runs write no answers, reasons or request bodies inside the repo (calibration `--out` outside the repo, enforced by T-086; LLM request-body logs pointed outside or deleted — a builder change if the client needs one).
 
 **T-087 finding (2026-12-13, `/test run` T-083; no grader changed): partly exists.** `claims.order` in `evals/graders/agent_claims.py` (claims v3) already compares the claimed order with the reference ranking: for `topic_ranking` (and `problem_list`) cases it maps each claimed reference item to its reference tie group (equal pass rate `passed_in_time / problems`, or equal median, or equal `last_seen`) and passes only if the groups never go backwards, so tied items may come in either order. D-075's "include every topic tied at the cutoff" is covered next door: precision fails an item outside the reference, recall fails a missing one. On dev-v8 it applies to dev-001, 004, 007 only (n=9, 1.00 all 3). What is missing for "ranked right": (1) it is switched on by the case's `check` type, not by whether the question asks for a ranking, so a judgment question the rubric treats as a ranking ("weakest", "which first") whose reference is a `topic_set` / `topic_counts` / `gaps` block gets no order grade, and those references carry no severity order to check against; (2) it grades only the relative order of the items claimed, so a dropped top item still scores 1.00 on order (it fails recall instead), while the rubric's `worst_first` treats a missing top item as the worst case; (3) it also grades `problem_list` date order, which the rubric says is not a severity ranking, so "ranked right" would be the `topic_ranking` part of it; (4) no "ranked right" display name. T-087's scope is then the ranking references for judgment questions plus the applicability rule, reusing `_tie_groups`, not a new comparison.
+
+### T-090 · "Why" fields for each repeated mistake + answer writer v3 (built, not scored)
+**Traces to:** D-117 (5), D-108, D-107; eval plan (no "expected approach" with code); rules 6, 9. **Built and
+unit-tested only:** no dev eval and no pin change until T-088 tags judge v3 (D-117, one tuner at a time); T-091
+scores it. **Done when:** (1) **Schema.** `Theme` gains `what_was_done`, `what_was_needed`, `breaks_on`: each
+optional (None), non-blank when present; `what_was_needed` rejects a code fence or a line break (the static
+heuristic in `tests/contract/test_t090_theme_why_fields.py`); `session_ids` still ≥ 2, unknown keys still rejected;
+`final_answer`'s schema offers the three as string-or-null after the strict rewrite; a stored answer without them
+still loads. (2) **D-108 holds.** The writer still takes only the question and the claims; the why fields reach it
+through the claims (`tests/contract/test_t073_prose_boundary.py`). (3) **Answer writer v3.**
+`prompts/agent_prose/v3.md` in the manifest, v1 and v2 unchanged, variables (question, claims): explain each
+repeated mistake with the why fields, still use only the fact sheet, no length cap for "why" and weakness
+questions. (4) **Agent v6.** `prompts/agent/v6.md` in the manifest, v5 unchanged, v5's variables: fill the why
+fields from the failure explanations and timeline summaries of the cited sessions read in a tool result;
+`what_was_needed` is a technique, not code; D-107's grouping rule stays. (5) **Rule 9.** Neither new prompt names a
+fixture problem or eval case or copies 6 words of fixture text. (6) **Pins don't move.** `tutor.toml`, the loaded
+settings and the agent eval predictor stay at agent-v5 + agent_prose-v2. All of
+`tests/contract/test_t090_theme_why_fields.py`, `tests/contract/test_t073_prose_boundary.py`,
+`tests/acceptance/test_t090_why_prompts.py` and `tests/acceptance/test_t058_agent_prompt.py` pass, with no LLM call.
+**Not included:** scoring or tuning v6 / prose v3 (T-091); moving the pins (T-091, after T-088); a code check or
+grader that counts how often the fields are filled (D-117 (5) says code *can* check presence: a `/pm` call for
+T-088 or T-091); the judge reading the fields (T-088); ranking by severity in v6 (Phase 4 step 3: T-091's rounds);
+any Part 1 change.
+**Log:** 2026-12-13 `/test write` (sub-agent; the human approved the task): contract
+`tests/contract/test_t090_theme_why_fields.py` (34: the three fields, optional/None, non-blank, `what_was_needed`
+code heuristic with 5 rejected and 4 accepted values, `session_ids` ≥ 2, extra keys, frozen, old answers load,
+JSON round trip, `theme_citations` grades the same, tool schema before and after the strict rewrite);
+`tests/contract/test_t073_prose_boundary.py` extended (+2: why fields reach the writer through the claims only,
+at the pinned writer and at v3, sentinel still kept out); acceptance `tests/acceptance/test_t090_why_prompts.py`
+(24: manifest, old versions' hashes, prose v3 inputs / why fields / only-the-fact-sheet / lifted cap, a fake-client
+write at v3 sends the fields, agent v6 variables / why instruction / technique-not-code / D-107 rule / renders on
+the fixture, a scripted run at v6 + v3 logs both versions, rule 9 × 3 per prompt, pins × 2);
+`tests/acceptance/test_t058_agent_prompt.py` changed with reason: its exact `Theme` field pin now allows the three
+why fields (it would block the build). Fail now for the right reason: 31 + 2 + 19 + 1 fail on the missing fields
+and prompts; 3 + 5 pass (invariants: two sessions, extra keys, the grader; old hashes; pins). Checked against a
+throwaway reference build (not committed, reverted): all 62 new or changed tests pass, contract suite and
+`tests/unit/` green. No LLM calls; nothing under `evals/data/calibration/` or `evals/data/*/test/` opened.
