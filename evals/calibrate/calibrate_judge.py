@@ -45,6 +45,11 @@ def main(argv=None, client=None) -> int:
     ap.add_argument("--out", type=Path, default=REPO / "evals/results/calibration")
     ap.add_argument("--set", type=Path, default=None, help="agent_answer: the calibration set (default: v1.jsonl)")
     a = ap.parse_args(argv)
+    # Resolve --out and --set once, here, and use these same values for the guard, the read and the write. A
+    # literal `~` (zsh and bash don't expand it after `=`) would otherwise be judged as $HOME by the guard but
+    # written to <cwd>/~/..., which can be inside the repo (T-086 verifier's finding).
+    a.out = a.out.expanduser().resolve()
+    a.set = a.set.expanduser().resolve() if a.set is not None else None
     refused = holdout_refusal(a.set, a.out)
     if refused:
         print(refused, file=sys.stderr)
@@ -109,7 +114,9 @@ def repo_roots(repo: Path = REPO) -> list[Path]:
 
 
 def inside_repo(path: Path, roots: list[Path] | None = None) -> bool:
-    p = path.expanduser().resolve()
+    """Judges the path as Python opens it: no `~` expansion here, so a literal `~` is a folder under the cwd,
+    exactly where a write to it lands. `main` expands `~` itself, once, before guarding and writing."""
+    p = path.resolve()
     return any(p.is_relative_to(r) for r in (roots if roots is not None else repo_roots()))
 
 

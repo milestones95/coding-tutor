@@ -2261,6 +2261,15 @@ n = 0 → fail, empty sets fail. 2026-12-13 `/test write` (sub-agent, follow-up)
 reworded. T-086 tests 44/44 (N/A tests rewritten, 4 added, incl. a judge that calls every hard answer N/A
 failing); `-k "calib or agreement or t086"` 93 passed, 2 failed (the same environment-only T-068 dw1 pair);
 ruff clean; `uv run mypy` clean, `agreement.py` clean on its own. Stays 🔄 for a fresh `/test run`.
+2026-12-13 fix after the fresh verifier's ❌ (sub-agent): the holdout guard could be bypassed with a literal `~` in
+`--out` (`--out=~/cal` is not shell-expanded after `=`): `inside_repo` expanded `~` but the script wrote to the
+unexpanded `<cwd>/~/cal`, inside the repo when run from it. Fix rule: the guard judges exactly the path that is
+written. `main` now resolves `--out` and `--set` once (expanduser, then resolve against the cwd) and uses those
+values for the guard, the read and the write; `inside_repo` no longer expands `~`, so it judges a path as Python
+opens it. Comments say why. The verifier's `tests/acceptance/test_t086_verify.py` (not edited) and
+`test_t086_ordinal_agreement.py`: 63/63 pass; `-k "calib or agreement or t086"` 112 passed, 2 failed (the same
+environment-only T-068 dw1 pair); ruff clean; `uv run mypy` clean (`calibrate_judge.py` alone: the same 11
+pre-existing errors in the unchanged timeline path). Stays 🔄 for another fresh `/test run`.
 
 ### T-087 · "Ranked right" code check
 **Traces to:** D-117 (4); rubric `evals/graders/agent_answer_rubric.md` §4.3, §5; D-075's ranking rules; the T-087
