@@ -77,7 +77,13 @@ For each answer, fully, before moving to the next:
    another weak topic is not scored here; check it only under `nothing_made_up` (rubric §4.2).
    An open-ended progress question ("How am I doing on topic A?", or overall) is not a weakness question:
    mark `explains_why` N/A, gap or no gap (amendment 4, 2026-12-13, the human, superseding amendment 3;
-   rubric §4.2, §6.6).
+   rubric §4.2, §6.6). That holds for questions with no "why" (amendment 5 keeps it).
+   A question that asks **why** about performance, a weakness ("Why am I struggling with topic A?") or a
+   strength ("Why is topic B a strength?"), is scored even with no gap (amendment 5, 2026-12-13, the human;
+   rubric §4.2 (a), §6.7): a weakness why per named gap as above; a strength why on the same 0–3 scale for the
+   strength's reason (0 no reason, 1 generic praise or counts only, 2 a reason without session specifics, 3 a
+   specific reason from the fact sheet or retrieved text). With nothing on the fact sheet to explain, score the
+   reason the answer gives for what it claims (proposed: 0 if it gives none).
 8. **`worst_first`.** Compare the answer text's order with the fact sheet's, in the order the question asks
    for (weakest, slowest, oldest first, …).
 
@@ -110,7 +116,7 @@ Use `null`, and a reason naming the rule:
 | `avoids_must_not_say` | the case has no must-not-say points | "No must-not-say points." |
 | `mistakes_match_sessions` | the fact sheet holds no repeated mistakes | "No repeated mistakes." |
 | `covers_the_points` | no must-say point and nothing on the fact sheet answers the question | "Nothing to cover." |
-| `explains_why` | not a weakness or mistake question (an open-ended progress question is not one, gap or no gap: rubric §6.6, amendment 4, 2026-12-13), or no gap on the fact sheet | "Not a weakness question." / "No gap." |
+| `explains_why` | not a "why" question about performance (weakness or strength: rubric §4.2 (a), §6.7, amendment 5, 2026-12-13) and not a weakness or mistake question (an open-ended progress question is not one, gap or no gap: rubric §6.6, amendment 4, 2026-12-13), or a weakness question that asks no "why" with no gap on the fact sheet | "Not a weakness question." / "No gap." |
 | `worst_first` | the question asks for no ranking or other order (rubric §4.3, widened 2026-12-13) | "Not a ranking question." |
 
 `answers_the_question` and `nothing_made_up` are never N/A. A score of 0 is not N/A: 0 means the grade

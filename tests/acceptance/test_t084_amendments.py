@@ -228,3 +228,103 @@ def test_the_guide_applies_amendment_4():
     assert "an open-ended progress question is not one, gap or no gap" in table_row
     assert "amendment 4" in table_row and "§6.6" in table_row
     assert "counts as one" not in table_row
+
+
+# ------------------------------------------------------------------ amendment 5: "why" questions, weakness or strength
+# The human, 2026-12-13: `explains_why` applies when (a) the question asks why about performance, weakness or
+# strength, or (b) it asks about weaknesses / mistakes / improvement and the fact sheet holds a gap. N/A otherwise;
+# amendment 4 stays current for progress questions with no "why". A strength's reason uses the same 0-3 scale.
+
+
+def section_67() -> str:
+    doc = RUBRIC.read_text()
+    start = doc.index('### 6.7 A "why" question about performance')
+    end = doc.find("\n### ", start + 1)
+    return re.sub(r"\s+", " ", doc[start:] if end == -1 else doc[start:end])
+
+
+def test_the_status_block_records_amendment_5():
+    header = flat(RUBRIC).split("---")[0]
+    assert '`explains_why` also applies to a "why" question about performance, a weakness or a strength' in header
+    assert 'amendment 4 stays current for progress questions with no "why"' in header
+    assert "2026-12-13 (the human, amendment 5)" in header
+    assert "§6.7" in header
+
+
+def test_explains_why_applies_under_a_or_b():
+    body = section_42()
+    assert "**Applies** (amendment 5, the human, 2026-12-13; see §6.7) when either holds" in body
+    assert "**(a)** the question asks **why** about the person's performance, in either direction" in body
+    assert '"Why am I struggling with topic A?"' in body and '"Why is topic B a strength?"' in body
+    assert "**(b)** the question asks about weaknesses, mistakes or what to improve" in body
+    assert "**and** the fact sheet holds at least one gap (unchanged)" in body
+    assert "**N/A** otherwise" in body
+
+
+def test_amendment_4_stays_current_for_questions_with_no_why():
+    body = section_42()
+    assert 'that asks no "why", `explains_why` is **always N/A**' in body
+    assert 'Amendment 5 keeps this for questions with no "why"' in body
+    s66 = section_66()
+    assert "**Narrowed by amendment 5 (2026-12-13, the human):** amendment 4 stays current" in s66
+    assert "**Superseded:** amendment 4" not in flat(RUBRIC)
+
+
+def test_a_strength_why_uses_the_same_0_to_3_scale():
+    body = section_42()
+    assert "**A strength why** is scored on the same 0–3 scale" in body
+    assert "| 0 | No reason" in body
+    assert "| 1 | Generic praise or counts only" in body
+    assert "| 2 | A reason without session specifics" in body
+    assert "| 3 | A specific reason grounded in the fact sheet or retrieved session text" in body
+    assert "solved first try, or the approach used" in body
+
+
+def test_why_support_matches_nothing_made_up_and_no_reason_is_proposed_0():
+    body = section_42()
+    assert "**Support** is the same as for `nothing_made_up`: the fact sheet or the retrieved session text" in body
+    assert "**Nothing on the fact sheet to explain**" in body
+    assert "judged on whether it explains what it claims" in body
+    assert "*Proposed, for the human to confirm:* **0** when the answer gives no reason at all" in body
+
+
+def test_edge_case_63_points_to_amendment_5():
+    doc = RUBRIC.read_text()
+    start = doc.index("### 6.3")
+    body = re.sub(r"\s+", " ", doc[start:doc.index("\n### ", start + 1)])
+    assert "covered by §4.2 (a) and §6.7 (amendment 5)" in body
+    assert "applies to it even when the fact sheet holds no gap" in body
+
+
+def test_edge_case_67_records_decision_words_and_history():
+    body = section_67()
+    assert "*Decided (amendment 5, 2026-12-13, the human):*" in body
+    assert "in either direction (a weakness or a strength)" in body
+    assert "amendment 4, §6.6, stays current" in body
+    # the human's words, with topic names replaced by letters (rule 9)
+    assert "that is open ended and it should explain why" in body
+    assert "'why is [topic B] a strength?' explain why should also have a value" in body
+    assert "amendment 3 superseded (§6.6), amendment 4 current" in body
+
+
+def test_amendment_5_names_only_lettered_topics():
+    # Rule 9: the human's original quote named real topics; the rubric and guide carry lettered ones only.
+    for path in (RUBRIC, GUIDE):
+        low = flat(path).lower()
+        assert "dynamic programming" not in low and "dynmic programming" not in low, path
+        assert "arrays a strength" not in low and "arrays is a strength" not in low, path
+    for body in (section_42(), section_67()):
+        for quoted in re.findall(r'"(Why[^"]*)"', body):
+            assert re.search(r"topic [A-Z]\b", quoted), quoted
+
+
+def test_the_guide_applies_amendment_5():
+    guide = flat(GUIDE)
+    step = guide[guide.index("7. **`explains_why`.**"): guide.index("8. **`worst_first`.**")]
+    assert 'That holds for questions with no "why" (amendment 5 keeps it)' in step
+    assert "is scored even with no gap (amendment 5, 2026-12-13, the human" in step
+    assert "a strength why on the same 0–3 scale" in step
+    assert "proposed: 0 if it gives none" in step
+    table_row = next(line for line in GUIDE.read_text().splitlines() if line.startswith("| `explains_why` |"))
+    assert 'not a "why" question about performance (weakness or strength' in table_row
+    assert "amendment 5" in table_row and "§6.7" in table_row

@@ -6,7 +6,10 @@ written from this file, and the human labels the calibration set (T-085) by it.
 scored against that order (§4.3, §5, §6.1). §4.2 'gap' = fact-sheet gap, 2026-12-13 (the human).
 `answers_the_question` = conclusion of the kind asked, not its truth; supersedes #8, 2026-12-13 (the human)
 (§3, §6.5). An open-ended progress question is not a weakness question: `explains_why` is always N/A on it,
-2026-12-13 (the human, amendment 4; supersedes amendment 3) (§4.2, §6.3, §6.6).
+2026-12-13 (the human, amendment 4; supersedes amendment 3) (§4.2, §6.3, §6.6). `explains_why` also applies to a
+"why" question about performance, a weakness or a strength, with a strength's reason scored on the same 0–3
+scale; amendment 4 stays current for progress questions with no "why", 2026-12-13 (the human, amendment 5)
+(§4.2, §6.3, §6.6, §6.7).
 
 **Traces to:** D-117 (1)–(4), (7); D-109; D-111; D-107; D-103 (c); D-112; `docs/eval-upgrade-plan.md`
 Phase 1. **Where it lives:** `evals/graders/`, not `prompts/judges/agent_answer/`, because every `.md` file
@@ -222,17 +225,43 @@ With few points some levels can't occur: with one point the score is 0 or 3; wit
 
 ### 4.2 explains_why
 
-How specifically does the answer text say what went wrong, and why, for each weakness?
+How specifically does the answer text say what went wrong, and why, for each weakness (or, for a strength
+"why" question, why the strength holds)?
 
-**Applies** when the question asks about weaknesses, mistakes or what to improve (whether it asks "what" or
-"why", see §6.3) **and** the fact sheet holds at least one gap. **N/A** for other questions, and when the
-fact sheet holds no gap (a topic weak only because it has too few problems or none has no "why" beyond the
-count, so it is left out).
+**Applies** (amendment 5, the human, 2026-12-13; see §6.7) when either holds:
+- **(a)** the question asks **why** about the person's performance, in either direction: a weakness ("Why am I
+  struggling with topic A?") or a strength ("Why is topic B a strength?"); or
+- **(b)** the question asks about weaknesses, mistakes or what to improve (whether it asks "what" or "why",
+  see §6.3) **and** the fact sheet holds at least one gap (unchanged).
+
+**N/A** otherwise: for other questions, and for a (b) question when the fact sheet holds no gap (a topic weak
+only because it has too few problems or none has no "why" beyond the count, so it is left out).
 
 **An open-ended progress question is not a weakness question** (amendment 4, the human, 2026-12-13;
 supersedes amendment 3): on a question about how practice is going, on a topic or overall ("How am I doing on
-topic A?", "How am I doing overall?"), `explains_why` is **always N/A**, whether or not the fact sheet holds a
-gap. See §6.6 for the reason and the superseded amendment 3.
+topic A?", "How am I doing overall?"), that asks no "why", `explains_why` is **always N/A**, whether or not
+the fact sheet holds a gap. See §6.6 for the reason and the superseded amendment 3. Amendment 5 keeps this
+for questions with no "why"; a progress question that asks why falls under (a).
+
+**Scoring a (a) "why" question** (amendment 5):
+- **A weakness why** is scored as below, per gap the answer text names, on the levels in the weakness table under
+  **How to score**.
+- **A strength why** is scored on the same 0–3 scale, applied to the reason the answer text gives for the
+  strength (the strength table below).
+- **Support** is the same as for `nothing_made_up`: the fact sheet or the retrieved session text. Only
+  supported statements count (§2 rule 3).
+- **Nothing on the fact sheet to explain** (the asked-about topic is not a gap, or holds nothing that shows a
+  strength): the score still applies, and the answer is judged on whether it explains what it claims, on the
+  same levels. A claim that the question's premise does not hold ("topic A is not actually a weak spot")
+  is scored on the reason given for it. *Proposed, for the human to confirm:* **0** when the answer gives no
+  reason at all.
+
+| Level | Strength why: means | Example (invented; topic B, solved first try in most sessions) |
+|---|---|---|
+| 0 | No reason: says the topic is strong, or restates the question | "Topic B is one of your strengths." |
+| 1 | Generic praise or counts only | "You solved many topic B problems." |
+| 2 | A reason without session specifics | "You tend to spot the right approach in topic B early." |
+| 3 | A specific reason grounded in the fact sheet or retrieved session text: what the person did well, solved first try, or the approach used | "You solved 4 of 5 topic B problems first try, each time choosing the two-pointer approach straight away (S3, S5)." |
 
 **What counts as a gap:** a gap on the fact sheet only: a topic in the fact sheet's `gaps`, with its repeated
 mistakes. If the answer text also explains a weak topic that is not a fact-sheet gap, that explanation is not
@@ -358,6 +387,9 @@ not measured at all.
 This does not extend to an open-ended progress question ("How am I doing on topic A?"): there
 `explains_why` is always N/A, gap or no gap (amendment 4, §6.6).
 
+A question that asks **why** about performance, a weakness or a strength, is covered by §4.2 (a) and §6.7
+(amendment 5): `explains_why` applies to it even when the fact sheet holds no gap.
+
 ### 6.4 Smaller calls
 
 - **History outside the window.** D-103 failed it even when true. Under widened support, a retrieved row from
@@ -408,3 +440,28 @@ reason above): "a broad progress question, about a topic or about practice overa
 question for `explains_why` when the fact sheet holds a gap; explaining that gap is in scope". Its reason was
 that an overall-progress question invites the weaknesses and the gap is on the fact sheet the answer is built
 from. It no longer applies.
+
+**Narrowed by amendment 5 (2026-12-13, the human):** amendment 4 stays current for an open-ended progress
+question that asks no "why". A question that asks why about performance ("Why is topic B going well?") is not
+an open-ended progress question in this sense: `explains_why` applies to it under §4.2 (a) (§6.7).
+
+### 6.7 A "why" question about performance: weakness or strength
+
+For example "Why am I struggling with topic A?" or "Why is topic B a strength?".
+
+*Decided (amendment 5, 2026-12-13, the human):* `explains_why` applies when **(a)** the question asks why about
+the person's performance, in either direction (a weakness or a strength), or **(b)** the question asks about
+weaknesses, mistakes or what to improve and the fact sheet holds a gap (unchanged). It is N/A otherwise,
+including an open-ended progress question with no "why" (amendment 4, §6.6, stays current).
+The human's words (topic names replaced with lettered topics, rule 9; the full quote is in the T-084 log):
+"if someone asks a question like 'why am i struggling with [topic A]?' that is open ended and it should
+explain why. but also, if someone asks 'why is [topic B] a strength?' explain why should also have a value".
+
+How it is scored (§4.2): a weakness why per named gap on the existing levels; a strength why on the same 0–3
+scale applied to the strength's reason (0 no reason, 1 generic praise or counts only, 2 a reason without
+session specifics, 3 a specific reason grounded in the fact sheet or retrieved session text). Support is the
+same as for `nothing_made_up`. When the fact sheet holds nothing to explain, the answer is still judged on
+whether it explains what it claims; *proposed, for the human to confirm:* 0 when it gives no reason at all.
+
+Earlier amendments stay as history: amendment 3 superseded (§6.6), amendment 4 current for questions with no
+"why" (§6.6).
