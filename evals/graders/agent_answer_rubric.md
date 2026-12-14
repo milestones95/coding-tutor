@@ -5,8 +5,8 @@ written from this file, and the human labels the calibration set (T-085) by it.
 **Amended:** §4.3 widened 2026-12-13 (the human, T-087): `worst_first` applies to any order the question asks for,
 scored against that order (§4.3, §5, §6.1). §4.2 'gap' = fact-sheet gap, 2026-12-13 (the human).
 `answers_the_question` = conclusion of the kind asked, not its truth; supersedes #8, 2026-12-13 (the human)
-(§3, §6.5). A broad progress question counts as a weakness question for `explains_why` when the fact sheet
-holds a gap, 2026-12-13 (the human) (§4.2, §6.3, §6.6).
+(§3, §6.5). An open-ended progress question is not a weakness question: `explains_why` is always N/A on it,
+2026-12-13 (the human, amendment 4; supersedes amendment 3) (§4.2, §6.3, §6.6).
 
 **Traces to:** D-117 (1)–(4), (7); D-109; D-111; D-107; D-103 (c); D-112; `docs/eval-upgrade-plan.md`
 Phase 1. **Where it lives:** `evals/graders/`, not `prompts/judges/agent_answer/`, because every `.md` file
@@ -229,11 +229,10 @@ How specifically does the answer text say what went wrong, and why, for each wea
 fact sheet holds no gap (a topic weak only because it has too few problems or none has no "why" beyond the
 count, so it is left out).
 
-**A broad progress question is a weakness question here** (amendment 3, the human, 2026-12-13): a question
-about how practice is going, on a topic or overall ("How am I doing on topic A?", "How's my topic B going?"),
-counts as a weakness question for `explains_why` when the fact sheet holds a gap. Explaining that gap is in
-scope, and the score applies as for any weakness question. With no gap on the fact sheet it stays N/A. See
-§6.6 for the reason.
+**An open-ended progress question is not a weakness question** (amendment 4, the human, 2026-12-13;
+supersedes amendment 3): on a question about how practice is going, on a topic or overall ("How am I doing on
+topic A?", "How am I doing overall?"), `explains_why` is **always N/A**, whether or not the fact sheet holds a
+gap. See §6.6 for the reason and the superseded amendment 3.
 
 **What counts as a gap:** a gap on the fact sheet only: a topic in the fact sheet's `gaps`, with its repeated
 mistakes. If the answer text also explains a weak topic that is not a fact-sheet gap, that explanation is not
@@ -356,7 +355,8 @@ the plan's goal (Phase 4 lifts the "keep it short" cap for "what am I weak at" q
 measured only where the person asked for a reason; then the agent's depth on the commonest question type is
 not measured at all.
 
-The same applies to a broad progress question when the fact sheet holds a gap (amendment 3, §6.6).
+This does not extend to an open-ended progress question ("How am I doing on topic A?"): there
+`explains_why` is always N/A, gap or no gap (amendment 4, §6.6).
 
 ### 6.4 Smaller calls
 
@@ -389,16 +389,22 @@ on `answers_the_question` shows that relevance was misjudged, one on `nothing_ma
 fails both checks". It no longer applies; the §3 sentence that carried it ("names only weaknesses the fact
 sheet doesn't hold") was removed from the fail list.
 
-### 6.6 A broad progress question
+### 6.6 An open-ended progress question
 
-For example "How am I doing on topic A?" or "How's my topic B going?": the question asks how practice is
-going, not directly about weaknesses, mistakes or what to improve.
+For example "How am I doing on topic A?" or "How am I doing overall?": the question asks how practice is
+going, not about weaknesses, mistakes or what to improve.
 
-*Decided (amendment 3, 2026-12-13, the human):* a broad progress question, about a topic or about practice
-overall, **counts as a weakness question** for `explains_why` (§4.2, §6.3) **when the fact sheet holds a
-gap**. Explaining that gap is in scope, and `explains_why` is scored as for any weakness question. When the
-fact sheet holds no gap, `explains_why` is N/A ("No gap."), as for any question.
-Reason (the human's): an overall-progress question invites the weaknesses, and the gap is on the fact sheet
-the answer is built from.
-Rejected reading: N/A on every question that does not name weaknesses, mistakes or improvement, which would
-leave the agent's explanation of a gap it was right to raise unmeasured.
+*Decided (amendment 4, 2026-12-13, the human):* an open-ended progress question, about a topic or about
+practice overall, **is not a weakness question**. On it `explains_why` is **always N/A** ("Not a weakness
+question."), **whether or not the fact sheet holds a gap**. The other checks and scores apply as usual.
+Reason (the human's): "how am I doing doesn't necessarily mean weakness. it means you can tell them what
+problems are going well and maybe what problems aren't going well. really it can be saying anything that is
+true about their performance since it's a pretty open ended question."
+Rejected option: scoring `explains_why` only when the answer chooses to name a gap. The human chose "always
+N/A" for simplicity.
+
+**Superseded:** amendment 3 (decided 2026-12-13, superseded 2026-12-13 by the human by amendment 4, for the
+reason above): "a broad progress question, about a topic or about practice overall, counts as a weakness
+question for `explains_why` when the fact sheet holds a gap; explaining that gap is in scope". Its reason was
+that an overall-progress question invites the weaknesses and the gap is on the fact sheet the answer is built
+from. It no longer applies.

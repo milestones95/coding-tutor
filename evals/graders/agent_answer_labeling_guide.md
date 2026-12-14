@@ -75,8 +75,9 @@ For each answer, fully, before moving to the next:
 7. **`explains_why`.** Score each named gap; record the level most of them reach (on a tie, the lower one).
    A gap means a gap on the fact sheet (a topic in its `gaps`, with its repeated mistakes). An explanation of
    another weak topic is not scored here; check it only under `nothing_made_up` (rubric §4.2).
-   A broad progress question ("How am I doing on topic A?", or overall) counts as a weakness question here
-   when the fact sheet holds a gap, so score it (amendment 3, 2026-12-13, the human; rubric §4.2, §6.6).
+   An open-ended progress question ("How am I doing on topic A?", or overall) is not a weakness question:
+   mark `explains_why` N/A, gap or no gap (amendment 4, 2026-12-13, the human, superseding amendment 3;
+   rubric §4.2, §6.6).
 8. **`worst_first`.** Compare the answer text's order with the fact sheet's, in the order the question asks
    for (weakest, slowest, oldest first, …).
 
@@ -109,7 +110,7 @@ Use `null`, and a reason naming the rule:
 | `avoids_must_not_say` | the case has no must-not-say points | "No must-not-say points." |
 | `mistakes_match_sessions` | the fact sheet holds no repeated mistakes | "No repeated mistakes." |
 | `covers_the_points` | no must-say point and nothing on the fact sheet answers the question | "Nothing to cover." |
-| `explains_why` | not a weakness or mistake question (a broad progress question counts as one: rubric §6.6, amended 2026-12-13), or no gap on the fact sheet | "Not a weakness question." / "No gap." |
+| `explains_why` | not a weakness or mistake question (an open-ended progress question is not one, gap or no gap: rubric §6.6, amendment 4, 2026-12-13), or no gap on the fact sheet | "Not a weakness question." / "No gap." |
 | `worst_first` | the question asks for no ranking or other order (rubric §4.3, widened 2026-12-13) | "Not a ranking question." |
 
 `answers_the_question` and `nothing_made_up` are never N/A. A score of 0 is not N/A: 0 means the grade
