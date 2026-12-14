@@ -146,3 +146,65 @@ def test_the_guide_step_5_uses_the_same_rule():
     step = guide[guide.index("5. **`answers_the_question`.**"): guide.index("6. **`covers_the_points`.**")]
     assert "kind of conclusion asked for, not whether it is true" in step
     assert "passes here and fails `nothing_made_up`" in step
+
+
+# ------------------------------------------------------------------ amendment 3: broad progress questions
+# The human, 2026-12-13: a broad progress question ("how am I doing on topic A?", or overall) counts as a weakness
+# question for `explains_why` when the fact sheet holds a gap. A later edit that makes it N/A again fails here.
+
+
+def section_66() -> str:
+    doc = RUBRIC.read_text()
+    start = doc.index("### 6.6 A broad progress question")
+    end = doc.find("\n### ", start + 1)
+    return re.sub(r"\s+", " ", doc[start:] if end == -1 else doc[start:end])
+
+
+def test_the_status_block_records_the_broad_progress_amendment():
+    header = flat(RUBRIC).split("---")[0]
+    assert "A broad progress question counts as a weakness question for `explains_why`" in header
+    assert "when the fact sheet holds a gap, 2026-12-13 (the human)" in header
+
+
+def test_explains_why_applies_to_a_broad_progress_question_with_a_gap():
+    body = section_42()
+    assert "A broad progress question is a weakness question here" in body
+    assert "amendment 3, the human, 2026-12-13" in body
+    assert "on a topic or overall" in body
+    assert "when the fact sheet holds a gap" in body
+    assert "Explaining that gap is in scope" in body
+    assert "With no gap on the fact sheet it stays N/A" in body
+
+
+def test_edge_case_63_points_to_the_amendment():
+    doc = RUBRIC.read_text()
+    start = doc.index("### 6.3")
+    body = re.sub(r"\s+", " ", doc[start:doc.index("\n### ", start + 1)])
+    assert "broad progress question" in body and "§6.6" in body
+
+
+def test_edge_case_66_records_decision_date_and_reason():
+    body = section_66()
+    assert "Decided (amendment 3, 2026-12-13, the human)" in body
+    assert "**counts as a weakness question** for `explains_why`" in body
+    assert "**when the fact sheet holds a gap**" in body
+    assert "Explaining that gap is in scope" in body
+    assert "an overall-progress question invites the weaknesses" in body
+    assert "the gap is on the fact sheet the answer is built from" in body
+    assert '"No gap."' in body
+
+
+def test_the_broad_progress_examples_are_general_not_dataset_cases():
+    # Rule 9: the rubric names topics A, B, ... on purpose; no real topic stands in the amendment's examples.
+    for body in (section_66(), section_42()):
+        for quoted in re.findall(r'"(How[^"]*)"', body):
+            assert re.search(r"topic [A-Z]\b", quoted), quoted
+
+
+def test_the_guide_applies_the_broad_progress_rule():
+    guide = flat(GUIDE)
+    step = guide[guide.index("7. **`explains_why`.**"): guide.index("8. **`worst_first`.**")]
+    assert "broad progress question" in step and "when the fact sheet holds a gap" in step
+    assert "amendment 3, 2026-12-13, the human" in step and "§6.6" in step
+    table_row = next(line for line in GUIDE.read_text().splitlines() if line.startswith("| `explains_why` |"))
+    assert "a broad progress question counts as one" in table_row and "§6.6" in table_row
