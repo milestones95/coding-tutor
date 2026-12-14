@@ -11,7 +11,9 @@ scored against that order (§4.3, §5, §6.1). §4.2 'gap' = fact-sheet gap, 202
 scale; amendment 4 stays current for progress questions with no "why", 2026-12-13 (the human, amendment 5)
 (§4.2, §6.3, §6.6, §6.7). `worst_first` is N/A, not 0, when the answer text gives no order or choice at all
 (the miss is counted by `answers_the_question`); a ranking that leaves out the top item still scores 0,
-2026-12-13 (the human, amendment 6) (§4.3, §6.8).
+2026-12-13 (the human, amendment 6) (§4.3, §6.8). `worst_first` also applies to a list of weaknesses (weakest
+first) and to the mistakes within one topic (most repeated first), and a list given in sequence counts as an
+order, 2026-12-13 (the human, amendment 7) (§4.3, §6.9).
 
 **Traces to:** D-117 (1)–(4), (7); D-109; D-111; D-107; D-103 (c); D-112; `docs/eval-upgrade-plan.md`
 Phase 1. **Where it lives:** `evals/graders/`, not `prompts/judges/agent_answer/`, because every `.md` file
@@ -302,8 +304,24 @@ item first?
 Any superlative or ordering word counts, whatever it ranks by: "top N", "weakest", "worst", "best", "rank",
 "in order", "slowest", "longest", "takes the most time", "oldest first", "most recent", "which first", or a
 choice of which of several things to do first. It is scored against the order the question asks for: weakest
-first for a weakness ranking, slowest first for a time ranking, oldest first for a date list. **N/A**
-otherwise, including when the answer happens to list several topics.
+first for a weakness ranking, slowest first for a time ranking, oldest first for a date list.
+
+**Also applies, with no ordering word** (amendment 7, the human, 2026-12-13; see §6.9):
+- **A list of weaknesses.** A question that asks for the person's weaknesses as a list ("What isn't ready yet,
+  out of topics A to D?", "What keeps going wrong across topics A, B and C?") implies an order: **weakest
+  topic first**, scored like a weakness ranking.
+- **Mistakes within one topic.** A question about the mistakes made within one topic ("What do I keep getting
+  wrong in topic A?", "Which mistakes did I repeat in topic B?") is ordered by how often each mistake repeats:
+  **the mistake seen in the most sessions first**, counted by the sessions each repeated mistake cites on the
+  fact sheet. Two mistakes citing the same number of sessions are tied.
+
+**N/A** otherwise, including when the answer happens to list several topics for a question that asks for no
+order. A progress question ("How am I doing on topic A?") and a "why" question about one topic ask for no
+order: N/A. A single-item question keeps its rule (one item: 0 or 3, below).
+
+**A list given in sequence is an order** (amendment 7): items the answer text gives one after another count as
+an order, first item first, even with no word such as "first" or "worst". Asked "Rank topics A to D", the answer
+"A, B, C" gives an order and is scored.
 
 **No order or choice given** (amendment 6, the human, 2026-12-13; see §6.8): when the question asks for an
 order or a choice but the answer text **never makes it**, at all (it names no item as first, gives no
@@ -314,7 +332,8 @@ answer with no order or choice at all: **an answer that gives an order or a choi
 below**, and one whose ranking leaves out the true top item still scores 0.
 
 **What "right order" means:** the fact sheet's order (items are listed in the asked-for order for these
-questions). Whether the fact sheet's order is itself right is code's job ("ranked right" or "date order", §5).
+questions). For the mistakes within one topic, most repeated first: the more sessions a repeated mistake cites
+on the fact sheet, the earlier it comes (amendment 7). Whether the fact sheet's order is itself right is code's job ("ranked right" or "date order", §5).
 Two items are tied when the fact sheet gives them the same value for the ordering (the same pass rate, the
 same time, the same date); a tie may be given in either order, or said to be a tie, but both tied items must be
 there when the tie sits at the cutoff.
@@ -492,3 +511,20 @@ Rejected options: 0, which counted the same miss twice, and 3, which would rewar
 **Scope:** only an answer that gives **no order or choice at all**. An answer that gives a ranking or a choice
 is scored on §4.3's levels as before: a ranking that leaves out the true top item ("B, C, D" when the fact
 sheet ranks A first) still scores 0, and a wrong top item still scores 0.
+
+### 6.9 Orders implied without an ordering word
+
+*Decided (amendment 7, 2026-12-13, the human):* `worst_first` applies, besides questions with an ordering word,
+to:
+1. **A list of weaknesses** ("What isn't ready yet, out of topics A to D?"): weakest topic first. The human:
+   "it should give them in order for these questions".
+2. **The mistakes within one topic** ("What do I keep getting wrong in topic A?"): the mistake seen in the most
+   sessions first (most repeated first), ties when two cite the same number of sessions. The human chose this
+   over leaving these questions N/A.
+3. **A list given in sequence counts as an order**, even with no word such as "first" or "worst": asked "Rank
+   topics A to D", the answer "A, B, C" is an order and is scored. The human: "yes this is ordered".
+
+**Unchanged:** amendment 6 (an answer that never gives an order or choice is N/A, §6.8); the single-item rule
+(one item: 0 or 3); progress questions and "why" questions about one topic ask for no order, so `worst_first`
+is N/A on them. Questions about what has not been practised recently are not covered by this amendment and
+keep §4.3's existing reading.

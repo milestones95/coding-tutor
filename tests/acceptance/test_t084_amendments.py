@@ -405,3 +405,82 @@ def test_the_guide_applies_amendment_6():
     assert "amendment 6" in table_row and "§6.8" in table_row
     assert "a ranking missing the top item is scored 0, not N/A" in table_row
     assert '"No order given."' in table_row
+
+
+# ------------------------------------------------------------------ amendment 7: orders implied without a word
+# The human, 2026-12-13: `worst_first` also applies to a list of weaknesses (weakest first) and to the mistakes within
+# one topic (most repeated first); a list given in sequence is an order. Amendment 6, the single-item rule and N/A on
+# progress and one-topic "why" questions are unchanged.
+
+
+def section_69() -> str:
+    doc = RUBRIC.read_text()
+    start = doc.index("### 6.9 Orders implied without an ordering word")
+    end = doc.find("\n### ", start + 1)
+    return re.sub(r"\s+", " ", doc[start:] if end == -1 else doc[start:end])
+
+
+def test_the_status_block_records_amendment_7():
+    header = flat(RUBRIC).split("---")[0]
+    assert "`worst_first` also applies to a list of weaknesses (weakest first)" in header
+    assert "the mistakes within one topic (most repeated first)" in header
+    assert "a list given in sequence counts as an order" in header
+    assert "2026-12-13 (the human, amendment 7) (§4.3, §6.9)" in header
+
+
+def test_worst_first_applies_to_weakness_lists_weakest_first():
+    body = section_43()
+    assert "**Also applies, with no ordering word** (amendment 7, the human, 2026-12-13; see §6.9)" in body
+    assert "**A list of weaknesses.**" in body and "**weakest topic first**" in body
+
+
+def test_worst_first_orders_mistakes_within_one_topic_most_repeated_first():
+    body = section_43()
+    assert "**Mistakes within one topic.**" in body
+    assert "**the mistake seen in the most sessions first**" in body
+    assert "counted by the sessions each repeated mistake cites on the fact sheet" in body
+    assert "Two mistakes citing the same number of sessions are tied" in body
+    assert "For the mistakes within one topic, most repeated first" in body
+
+
+def test_a_list_given_in_sequence_is_an_order():
+    body = section_43()
+    assert "**A list given in sequence is an order** (amendment 7)" in body
+    assert 'even with no word such as "first" or "worst"' in body
+    assert 'Asked "Rank topics A to D", the answer "A, B, C" gives an order and is scored' in body
+
+
+def test_amendment_7_leaves_progress_why_single_item_and_amendment_6_unchanged():
+    body = section_43()
+    assert 'A progress question ("How am I doing on topic A?") and a "why" question about one topic ask for no order: N/A' in body
+    assert "A single-item question keeps its rule" in body
+    assert "`worst_first` is **N/A, not 0**" in body  # amendment 6 still there
+    s69 = section_69()
+    assert "**Unchanged:** amendment 6" in s69
+    assert "keep §4.3's existing reading" in s69
+
+
+def test_edge_case_69_records_decision_and_the_humans_words():
+    body = section_69()
+    assert "*Decided (amendment 7, 2026-12-13, the human):*" in body
+    assert '"it should give them in order for these questions"' in body
+    assert "The human chose this over leaving these questions N/A" in body
+    assert '"yes this is ordered"' in body
+
+
+def test_amendment_7_examples_use_lettered_topics_only():
+    for body in (section_43(), section_69()):
+        for quoted in re.findall(r'"((?:What|Which|Rank)[^"]*)"', body):
+            assert re.search(r"topics? [A-Z]\b", quoted), quoted
+
+
+def test_the_guide_applies_amendment_7():
+    guide = flat(GUIDE)
+    step = guide[guide.index("8. **`worst_first`.**"): guide.index("Grade each one on its own")]
+    assert "amendment 7, 2026-12-13, the human; rubric §4.3, §6.9" in step
+    assert "a list of weaknesses, weakest topic first" in step
+    assert "the mistakes within one topic, most repeated first" in step
+    assert "A list given in sequence is an order" in step
+    assert "Progress questions and \"why\" questions about one topic stay N/A" in step
+    table_row = next(line for line in GUIDE.read_text().splitlines() if line.startswith("| `worst_first` |"))
+    assert "a list of weaknesses or the mistakes within one topic does ask for one: §6.9, amendment 7" in table_row
