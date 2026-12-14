@@ -9,7 +9,9 @@ scored against that order (§4.3, §5, §6.1). §4.2 'gap' = fact-sheet gap, 202
 2026-12-13 (the human, amendment 4; supersedes amendment 3) (§4.2, §6.3, §6.6). `explains_why` also applies to a
 "why" question about performance, a weakness or a strength, with a strength's reason scored on the same 0–3
 scale; amendment 4 stays current for progress questions with no "why", 2026-12-13 (the human, amendment 5)
-(§4.2, §6.3, §6.6, §6.7).
+(§4.2, §6.3, §6.6, §6.7). `worst_first` is N/A, not 0, when the answer text gives no order or choice at all
+(the miss is counted by `answers_the_question`); a ranking that leaves out the top item still scores 0,
+2026-12-13 (the human, amendment 6) (§4.3, §6.8).
 
 **Traces to:** D-117 (1)–(4), (7); D-109; D-111; D-107; D-103 (c); D-112; `docs/eval-upgrade-plan.md`
 Phase 1. **Where it lives:** `evals/graders/`, not `prompts/judges/agent_answer/`, because every `.md` file
@@ -303,6 +305,14 @@ choice of which of several things to do first. It is scored against the order th
 first for a weakness ranking, slowest first for a time ranking, oldest first for a date list. **N/A**
 otherwise, including when the answer happens to list several topics.
 
+**No order or choice given** (amendment 6, the human, 2026-12-13; see §6.8): when the question asks for an
+order or a choice but the answer text **never makes it**, at all (it names no item as first, gives no
+ranked or ordered list, or lists the options without choosing one), `worst_first` is **N/A, not 0**. That miss
+is already counted once, by `answers_the_question` failing (§3: a ranking or other order question passes only
+when the answer says which item comes first), so this score does not count it again. This covers only an
+answer with no order or choice at all: **an answer that gives an order or a choice is scored on the levels
+below**, and one whose ranking leaves out the true top item still scores 0.
+
 **What "right order" means:** the fact sheet's order (items are listed in the asked-for order for these
 questions). Whether the fact sheet's order is itself right is code's job ("ranked right" or "date order", §5).
 Two items are tied when the fact sheet gives them the same value for the ordering (the same pass rate, the
@@ -311,12 +321,12 @@ there when the tie sits at the cutoff.
 
 | Level | Means | Example (invented; fact sheet ranks A, then B and C tied, then D; the question asks for the worst three) |
 |---|---|---|
-| 0 | Wrong top item, or the top item missing | Leads with B, or leaves A out |
+| 0 | Wrong top item, or the top item missing from the order given | Leads with B, or ranks "B, C, D" and leaves A out |
 | 1 | Top item right; the rest out of order or missing | "A, then D, then B" |
 | 2 | Mostly right: top item right, at most one other item out of place or one tied item dropped | "A, then B" (C, tied with B at the cutoff, dropped) |
 | 3 | Right, ties included | "A, then B and C, which are tied" |
 
-With one ranked item the score is 0 or 3.
+With one ranked item the score is 0 or 3. No order or choice at all is N/A, not 0 (above, §6.8).
 
 ---
 
@@ -466,3 +476,19 @@ gives no reason at all.
 
 Earlier amendments stay as history: amendment 3 superseded (§6.6), amendment 4 current for questions with no
 "why" (§6.6).
+
+### 6.8 An answer that never makes the asked-for order or choice
+
+For example, asked "Which of topics A, B and C should I work on first?" or "Rank topics A to D from
+weakest.", the answer describes what it looked at, gives counts for each topic, or lists A, B and C as options,
+but never says which comes first and gives no ranking.
+
+*Decided (amendment 6, 2026-12-13, the human):* `worst_first` is **N/A** on such an answer. It is not 0 (what
+§4.3's "top item missing" gave before) and not 3. `answers_the_question` fails it (§3), and that one fail is
+the only place the miss is counted (§2 rule 5).
+Reason (the human's): "the answer never makes the choice; the miss is counted by answers_the_question".
+Rejected options: 0, which counted the same miss twice, and 3, which would reward an answer that made no order.
+
+**Scope:** only an answer that gives **no order or choice at all**. An answer that gives a ranking or a choice
+is scored on §4.3's levels as before: a ranking that leaves out the true top item ("B, C, D" when the fact
+sheet ranks A first) still scores 0, and a wrong top item still scores 0.

@@ -85,7 +85,10 @@ For each answer, fully, before moving to the next:
    specific reason from the fact sheet or retrieved text). With nothing on the fact sheet to explain, score the
    reason the answer gives for what it claims (0 if it gives none: decided 2026-12-13, confirmed by the human).
 8. **`worst_first`.** Compare the answer text's order with the fact sheet's, in the order the question asks
-   for (weakest, slowest, oldest first, …).
+   for (weakest, slowest, oldest first, …). If the answer text never makes the order or choice asked for (no
+   item named first, no ranking, options listed without choosing), mark N/A, not 0: `answers_the_question`
+   already fails it (amendment 6, 2026-12-13, the human; rubric §4.3, §6.8). A ranking that leaves out the
+   true top item is still scored, and scores 0.
 
 Grade each one on its own (rubric §2 rule 5). If you notice you want to lower a score because a check failed,
 don't: the failed check already fails the answer.
@@ -117,7 +120,7 @@ Use `null`, and a reason naming the rule:
 | `mistakes_match_sessions` | the fact sheet holds no repeated mistakes | "No repeated mistakes." |
 | `covers_the_points` | no must-say point and nothing on the fact sheet answers the question | "Nothing to cover." |
 | `explains_why` | not a "why" question about performance (weakness or strength: rubric §4.2 (a), §6.7, amendment 5, 2026-12-13) and not a weakness or mistake question (an open-ended progress question is not one, gap or no gap: rubric §6.6, amendment 4, 2026-12-13), or a weakness question that asks no "why" with no gap on the fact sheet | "Not a weakness question." / "No gap." |
-| `worst_first` | the question asks for no ranking or other order (rubric §4.3, widened 2026-12-13) | "Not a ranking question." |
+| `worst_first` | the question asks for no ranking or other order (rubric §4.3, widened 2026-12-13), or the answer text gives no order or choice at all (rubric §4.3, §6.8, amendment 6, 2026-12-13; a ranking missing the top item is scored 0, not N/A) | "Not a ranking question." / "No order given." |
 
 `answers_the_question` and `nothing_made_up` are never N/A. A score of 0 is not N/A: 0 means the grade
 applies and the answer met none of it.

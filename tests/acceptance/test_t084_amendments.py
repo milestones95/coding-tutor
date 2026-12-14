@@ -332,3 +332,76 @@ def test_the_guide_applies_amendment_5():
     table_row = next(line for line in GUIDE.read_text().splitlines() if line.startswith("| `explains_why` |"))
     assert 'not a "why" question about performance (weakness or strength' in table_row
     assert "amendment 5" in table_row and "§6.7" in table_row
+
+
+# ------------------------------------------------------------------ amendment 6: no order or choice given
+# The human, 2026-12-13: when the answer never makes the order or choice the question asks for, `worst_first` is N/A,
+# not 0, because `answers_the_question` already counts the miss. A ranking that leaves out the top item still scores 0.
+
+
+def section_43() -> str:
+    doc = RUBRIC.read_text()
+    start = doc.index("### 4.3 worst_first")
+    return re.sub(r"\s+", " ", doc[start:doc.index("\n## ", start + 1)])
+
+
+def section_68() -> str:
+    doc = RUBRIC.read_text()
+    start = doc.index("### 6.8 An answer that never makes the asked-for order or choice")
+    end = doc.find("\n### ", start + 1)
+    return re.sub(r"\s+", " ", doc[start:] if end == -1 else doc[start:end])
+
+
+def test_the_status_block_records_amendment_6():
+    header = flat(RUBRIC).split("---")[0]
+    assert "`worst_first` is N/A, not 0, when the answer text gives no order or choice at all" in header
+    assert "a ranking that leaves out the top item still scores 0" in header
+    assert "2026-12-13 (the human, amendment 6) (§4.3, §6.8)" in header
+
+
+def test_worst_first_is_na_when_no_order_or_choice_is_given():
+    body = section_43()
+    assert "**No order or choice given** (amendment 6, the human, 2026-12-13; see §6.8)" in body
+    assert "**never makes it**" in body
+    assert "`worst_first` is **N/A, not 0**" in body
+    assert "already counted once, by `answers_the_question` failing" in body
+    assert "No order or choice at all is N/A, not 0" in body
+
+
+def test_a_ranking_missing_the_top_item_still_scores_0():
+    body = section_43()
+    assert "**an answer that gives an order or a choice is scored on the levels below**" in body
+    assert "one whose ranking leaves out the true top item still scores 0" in body
+    assert "| 0 | Wrong top item, or the top item missing from the order given |" in body
+    assert "| 0 | Wrong top item, or the top item missing |" not in body
+
+
+def test_edge_case_68_records_decision_reason_rejected_options_and_scope():
+    body = section_68()
+    assert "*Decided (amendment 6, 2026-12-13, the human):* `worst_first` is **N/A**" in body
+    assert "It is not 0" in body and "not 3" in body
+    assert '"the answer never makes the choice; the miss is counted by answers_the_question"' in body
+    assert "Rejected options: 0, which counted the same miss twice, and 3" in body
+    assert "**Scope:** only an answer that gives **no order or choice at all**" in body
+    assert "still scores 0" in body
+
+
+def test_amendment_6_examples_use_lettered_topics_only():
+    for body in (section_43(), section_68()):
+        for quoted in re.findall(r'"((?:Which|What|Rank)[^"]*)"', body):
+            assert re.search(r"topics? [A-Z]\b", quoted), quoted
+    assert "topics A, B and C" in section_68()
+
+
+def test_the_guide_applies_amendment_6():
+    guide = flat(GUIDE)
+    step = guide[guide.index("8. **`worst_first`.**"): guide.index("Grade each one on its own")]
+    assert "never makes the order or choice asked for" in step
+    assert "mark N/A, not 0" in step and "`answers_the_question` already fails it" in step
+    assert "amendment 6, 2026-12-13, the human; rubric §4.3, §6.8" in step
+    assert "A ranking that leaves out the true top item is still scored, and scores 0" in step
+    table_row = next(line for line in GUIDE.read_text().splitlines() if line.startswith("| `worst_first` |"))
+    assert "the answer text gives no order or choice at all" in table_row
+    assert "amendment 6" in table_row and "§6.8" in table_row
+    assert "a ranking missing the top item is scored 0, not N/A" in table_row
+    assert '"No order given."' in table_row
