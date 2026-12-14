@@ -253,8 +253,8 @@ for questions with no "why"; a progress question that asks why falls under (a).
 - **Nothing on the fact sheet to explain** (the asked-about topic is not a gap, or holds nothing that shows a
   strength): the score still applies, and the answer is judged on whether it explains what it claims, on the
   same levels. A claim that the question's premise does not hold ("topic A is not actually a weak spot")
-  is scored on the reason given for it. *Proposed, for the human to confirm:* **0** when the answer gives no
-  reason at all.
+  is scored on the reason given for it. *Decided (2026-12-13, confirmed by the human):* **0** when the answer
+  gives no reason at all.
 
 | Level | Strength why: means | Example (invented; topic B, solved first try in most sessions) |
 |---|---|---|
@@ -461,7 +461,8 @@ How it is scored (§4.2): a weakness why per named gap on the existing levels; a
 scale applied to the strength's reason (0 no reason, 1 generic praise or counts only, 2 a reason without
 session specifics, 3 a specific reason grounded in the fact sheet or retrieved session text). Support is the
 same as for `nothing_made_up`. When the fact sheet holds nothing to explain, the answer is still judged on
-whether it explains what it claims; *proposed, for the human to confirm:* 0 when it gives no reason at all.
+whether it explains what it claims; *decided (2026-12-13, confirmed by the human: "yes it should"):* 0 when it
+gives no reason at all.
 
 Earlier amendments stay as history: amendment 3 superseded (§6.6), amendment 4 current for questions with no
 "why" (§6.6).

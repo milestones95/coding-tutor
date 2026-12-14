@@ -83,7 +83,7 @@ For each answer, fully, before moving to the next:
    rubric §4.2 (a), §6.7): a weakness why per named gap as above; a strength why on the same 0–3 scale for the
    strength's reason (0 no reason, 1 generic praise or counts only, 2 a reason without session specifics, 3 a
    specific reason from the fact sheet or retrieved text). With nothing on the fact sheet to explain, score the
-   reason the answer gives for what it claims (proposed: 0 if it gives none).
+   reason the answer gives for what it claims (0 if it gives none: decided 2026-12-13, confirmed by the human).
 8. **`worst_first`.** Compare the answer text's order with the fact sheet's, in the order the question asks
    for (weakest, slowest, oldest first, …).
 

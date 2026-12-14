@@ -280,12 +280,15 @@ def test_a_strength_why_uses_the_same_0_to_3_scale():
     assert "solved first try, or the approach used" in body
 
 
-def test_why_support_matches_nothing_made_up_and_no_reason_is_proposed_0():
+def test_why_support_matches_nothing_made_up_and_no_reason_scores_0_as_decided():
     body = section_42()
     assert "**Support** is the same as for `nothing_made_up`: the fact sheet or the retrieved session text" in body
     assert "**Nothing on the fact sheet to explain**" in body
     assert "judged on whether it explains what it claims" in body
-    assert "*Proposed, for the human to confirm:* **0** when the answer gives no reason at all" in body
+    assert "*Decided (2026-12-13, confirmed by the human):* **0** when the answer gives no reason at all" in body
+    assert 'confirmed by the human: "yes it should"):* 0 when it gives no reason at all' in section_67()
+    for path in (RUBRIC, GUIDE):  # the "proposed" marker is gone once the human confirmed the 0
+        assert "for the human to confirm" not in flat(path).lower(), path
 
 
 def test_edge_case_63_points_to_amendment_5():
@@ -324,7 +327,8 @@ def test_the_guide_applies_amendment_5():
     assert 'That holds for questions with no "why" (amendment 5 keeps it)' in step
     assert "is scored even with no gap (amendment 5, 2026-12-13, the human" in step
     assert "a strength why on the same 0–3 scale" in step
-    assert "proposed: 0 if it gives none" in step
+    assert "0 if it gives none: decided 2026-12-13, confirmed by the human" in step
+    assert "proposed" not in step.lower()
     table_row = next(line for line in GUIDE.read_text().splitlines() if line.startswith("| `explains_why` |"))
     assert 'not a "why" question about performance (weakness or strength' in table_row
     assert "amendment 5" in table_row and "§6.7" in table_row
