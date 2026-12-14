@@ -407,10 +407,12 @@ def test_the_guide_applies_amendment_6():
     assert '"No order given."' in table_row
 
 
-# ------------------------------------------------------------------ amendment 7: orders implied without a word
-# The human, 2026-12-13: `worst_first` also applies to a list of weaknesses (weakest first) and to the mistakes within
-# one topic (most repeated first); a list given in sequence is an order. Amendment 6, the single-item rule and N/A on
-# progress and one-topic "why" questions are unchanged.
+# ------------------------------------------------------------------ amendments 7 and 8: when an order is asked for
+# Amendment 7 (the human, 2026-12-13) made weakness lists (weakest first) and within-topic mistakes (most repeated
+# first) ordered with no ranking word, and said a list given in sequence is an order. Amendment 8 (the human, same
+# day) narrowed it: `worst_first` applies only when the question names a ranking or superlative word or an either/or
+# choice; amendment 7 points 1 and 2 are superseded, point 3 is kept, "haven't practised recently" questions are N/A.
+# A later edit that makes a list with no ranking word ordered again fails here.
 
 
 def section_69() -> str:
@@ -420,67 +422,103 @@ def section_69() -> str:
     return re.sub(r"\s+", " ", doc[start:] if end == -1 else doc[start:end])
 
 
-def test_the_status_block_records_amendment_7():
+def section_610() -> str:
+    doc = RUBRIC.read_text()
+    start = doc.index("### 6.10 Only a named ranking or choice asks for an order")
+    end = doc.find("\n### ", start + 1)
+    return re.sub(r"\s+", " ", doc[start:] if end == -1 else doc[start:end])
+
+
+def test_the_status_block_records_amendments_7_and_8():
     header = flat(RUBRIC).split("---")[0]
-    assert "`worst_first` also applies to a list of weaknesses (weakest first)" in header
-    assert "the mistakes within one topic (most repeated first)" in header
-    assert "a list given in sequence counts as an order" in header
-    assert "2026-12-13 (the human, amendment 7) (§4.3, §6.9)" in header
+    assert "2026-12-13 (the human, amendment 7) (§4.3, §6.9)" in header  # history kept
+    assert "`worst_first` applies only when the question names a ranking or superlative word or an either/or choice" in header
+    assert "amendment 7 points 1 and 2 superseded; point 3 kept" in header
+    assert "\"haven't practised recently\" questions are N/A" in header
+    assert "2026-12-13 (the human, amendment 8) (§4.3, §6.9, §6.10)" in header
 
 
-def test_worst_first_applies_to_weakness_lists_weakest_first():
+def test_worst_first_applies_only_to_a_named_ranking_or_choice():
     body = section_43()
-    assert "**Also applies, with no ordering word** (amendment 7, the human, 2026-12-13; see §6.9)" in body
-    assert "**A list of weaknesses.**" in body and "**weakest topic first**" in body
+    assert "**Applies only** when the question asks for a ranking or a choice **by naming one** (amendment 8, the human, 2026-12-13" in body
+    assert "**a ranking or superlative word**" in body
+    for word in ('"weakest"', '"longest"', '"most"', '"rank"', '"order"', '"sort"'):
+        assert word in body, word
+    assert "**an either/or choice**" in body and '"Topic A or topic B next week?"' in body
+    assert "**Also applies, with no ordering word**" not in body
 
 
-def test_worst_first_orders_mistakes_within_one_topic_most_repeated_first():
+def test_weakness_lists_within_topic_mistakes_and_not_practised_recently_are_na():
     body = section_43()
-    assert "**Mistakes within one topic.**" in body
-    assert "**the mistake seen in the most sessions first**" in body
-    assert "counted by the sessions each repeated mistake cites on the fact sheet" in body
-    assert "Two mistakes citing the same number of sessions are tied" in body
-    assert "For the mistakes within one topic, most repeated first" in body
+    assert "In particular (amendment 8), with no ranking word or choice these are N/A" in body
+    assert '- a list of weaknesses ("What isn\'t ready yet, out of topics A to D?");' in body
+    assert '- a list of the mistakes within one topic ("What do I keep getting wrong in topic A?");' in body
+    assert "a question about what has not been practised recently" in body
+    assert "**weakest topic first**, scored like a weakness ranking" not in body
+    assert "*Superseded:* amendment 7's points 1 and 2" in body
 
 
-def test_a_list_given_in_sequence_is_an_order():
+def test_most_repeated_first_stays_only_for_a_ranked_within_topic_question():
     body = section_43()
-    assert "**A list given in sequence is an order** (amendment 7)" in body
+    assert "most repeated first for the mistakes within one topic ranked by how often they happen" in body
+    assert "when the question ranks them" in body
+    assert "kept by amendment 8 for questions that name a ranking word" in body
+
+
+def test_a_list_given_in_sequence_is_an_order_once_an_order_is_asked_for():
+    body = section_43()
+    assert "**A list given in sequence is an order** (amendment 7 point 3, kept by amendment 8)" in body
+    assert "once the question asks for an order" in body
     assert 'even with no word such as "first" or "worst"' in body
     assert 'Asked "Rank topics A to D", the answer "A, B, C" gives an order and is scored' in body
 
 
-def test_amendment_7_leaves_progress_why_single_item_and_amendment_6_unchanged():
+def test_progress_why_single_item_and_amendment_6_unchanged():
     body = section_43()
-    assert 'A progress question ("How am I doing on topic A?") and a "why" question about one topic ask for no order: N/A' in body
+    assert 'a progress question ("How am I doing on topic A?") and a "why" question about one topic' in body
     assert "A single-item question keeps its rule" in body
     assert "`worst_first` is **N/A, not 0**" in body  # amendment 6 still there
-    s69 = section_69()
-    assert "**Unchanged:** amendment 6" in s69
-    assert "keep §4.3's existing reading" in s69
 
 
-def test_edge_case_69_records_decision_and_the_humans_words():
+def test_edge_case_69_keeps_amendment_7_as_history_with_points_1_and_2_superseded():
     body = section_69()
     assert "*Decided (amendment 7, 2026-12-13, the human):*" in body
     assert '"it should give them in order for these questions"' in body
-    assert "The human chose this over leaving these questions N/A" in body
     assert '"yes this is ordered"' in body
+    assert body.count("**Superseded 2026-12-13 by the human (amendment 8, §6.10):**") == 2
+    assert "**A list given in sequence counts as an order** (kept by amendment 8)" in body
+    assert "settled by amendment 8, §6.10: N/A" in body
 
 
-def test_amendment_7_examples_use_lettered_topics_only():
-    for body in (section_43(), section_69()):
-        for quoted in re.findall(r'"((?:What|Which|Rank)[^"]*)"', body):
-            assert re.search(r"topics? [A-Z]\b", quoted), quoted
+def test_edge_case_610_records_decision_superseded_kept_and_reason():
+    body = section_610()
+    assert "*Decided (amendment 8, 2026-12-13, the human; narrows amendment 7):*" in body
+    assert "**a ranking or superlative word**" in body and "**an either/or choice**" in body
+    assert "a \"haven't practised recently\" question" in body and "so it is N/A" in body
+    assert "**Superseded:** amendment 7 points 1 and 2 (decided 2026-12-13, superseded 2026-12-13 by the human" in body
+    assert "§6.9 keeps them as history" in body
+    assert "**Kept:** amendment 7 point 3" in body and "amendment 6" in body and "the single-item rule" in body
+    assert "applies only where an order clearly matters, so the judge can apply it consistently" in body
+    assert "a strict rule (only an explicit \"rank\", \"order\" or \"sort\")" in body
+    assert "no items to calibrate" in body and "keeping amendment 7" in body
 
 
-def test_the_guide_applies_amendment_7():
+def test_amendments_7_and_8_examples_use_lettered_topics_only():
+    for body in (section_43(), section_69(), section_610()):
+        for quoted in re.findall(r'"((?:What|Which|Rank|Topic)[^"]*)"', body):
+            assert re.search(r"[Tt]opics? [A-Z]\b", quoted), quoted
+
+
+def test_the_guide_applies_amendment_8():
     guide = flat(GUIDE)
     step = guide[guide.index("8. **`worst_first`.**"): guide.index("Grade each one on its own")]
-    assert "amendment 7, 2026-12-13, the human; rubric §4.3, §6.9" in step
-    assert "a list of weaknesses, weakest topic first" in step
-    assert "the mistakes within one topic, most repeated first" in step
-    assert "A list given in sequence is an order" in step
-    assert "Progress questions and \"why\" questions about one topic stay N/A" in step
+    assert "Score it only when the question names a ranking or superlative word" in step
+    assert "or an either/or choice (amendment 8, 2026-12-13, the human; rubric §4.3, §6.10)" in step
+    assert "a list of weaknesses, a list of the mistakes within one topic and a \"haven't practised recently\" question are N/A" in step
+    assert "amendment 7's points 1 and 2 are superseded" in step
+    assert "amendment 7 point 3, kept" in step
+    assert "Also score it with no ordering word" not in step
     table_row = next(line for line in GUIDE.read_text().splitlines() if line.startswith("| `worst_first` |"))
-    assert "a list of weaknesses or the mistakes within one topic does ask for one: §6.9, amendment 7" in table_row
+    assert "§6.10, amendment 8" in table_row
+    assert "names no ranking or superlative word and no either/or choice" in table_row
+    assert "does ask for one: §6.9, amendment 7" not in table_row
