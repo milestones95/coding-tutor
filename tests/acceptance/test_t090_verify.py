@@ -41,7 +41,9 @@ def old_tool(tmp_path_factory):
     """FINAL_ANSWER as 747146a defined it, built from that commit's source (only answer.py and loop.py in src/
     changed since, so its imports resolve to the same code)."""
     changed = set(_git("diff", "--name-only", PRE_T090, "HEAD", "--", "src/").split())
-    assert changed <= {"src/tutor/agent/answer.py", "src/tutor/agent/loop.py"}, changed
+    # runner.py: T-088's builder item added the why_fields grader to graders_for (bdad293); answer.py imports
+    # nothing from it, so the old FINAL_ANSWER still resolves to the same code.
+    assert changed <= {"src/tutor/agent/answer.py", "src/tutor/agent/loop.py", "src/tutor/evals/runner.py"}, changed
     path = tmp_path_factory.mktemp("old") / "answer_747146a.py"
     path.write_text(_git("show", f"{PRE_T090}:src/tutor/agent/answer.py"))
     spec = importlib.util.spec_from_file_location("answer_747146a", path)

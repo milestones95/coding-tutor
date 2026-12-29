@@ -113,7 +113,7 @@ def test_d_121_is_appended_and_provisional():
 
 def test_amendment_10_names_no_calibration_item_or_case():
     assert not ITEM_ID.search(rubric().split("### 6.12", 1)[1])
-    assert not ITEM_ID.search(DECISIONS.read_text().split("## D-121", 1)[1])
+    assert not ITEM_ID.search(DECISIONS.read_text().split("## D-121", 1)[1].split("\n## D-", 1)[0])   # D-121 only
 
 
 # ------------------------------------------------------------------ v5 carries each point
