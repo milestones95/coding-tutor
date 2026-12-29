@@ -21,7 +21,12 @@ calibration round: `explains_why` and `covers_the_points` score what the answer 
 sheet holds; `explains_why` level 3 no longer needs the kind of input it breaks on; "weakest" is fewest passed in
 time, as the fact sheet ranks it, not solve rate; `mistakes_match_sessions` does not check the why fields; no
 double counting in `nothing_made_up`; retrieved sessions and today's date confirmed, 2026-12-28 (the human,
-amendment 9) (§3, §4.1, §4.2, §4.3, §6.11).
+amendment 9) (§3, §4.1, §4.2, §4.3, §6.11). After judge v4's calibration round: a "why" answer whose only reason
+is the topic's weakness, verdict or counts does not answer; when a case has must-say points they are the points,
+plus any gap topic they don't name; a plain fact in other words covers its point; on a passed-but-slow gap, the
+specific step the time went into is level 3; a dominant failure kind in words is level 1; what was needed may be
+said as why the step fails; gates with no human fail are caught by the planted-error test, 2026-12-29
+(**proposed by the tester, provisional, pending the human**, amendment 10) (§3, §4.1, §4.2, §6.12).
 
 **Traces to:** D-117 (1)–(4), (7); D-109; D-111; D-107; D-103 (c); D-112; `docs/eval-upgrade-plan.md`
 Phase 1. **Where it lives:** `evals/graders/`, not `prompts/judges/agent_answer/`, because every `.md` file
@@ -107,7 +112,9 @@ conclusion is true is not this check's job.
   the others costs `covers_the_points`, not this check (D-109 (1)). A named weakness the fact sheet and the
   retrieved text don't support still passes here: it fails `nothing_made_up` and earns nothing on
   `covers_the_points` (§6.5);
-- a "why" question: gives a reason, not only a restatement that something went wrong;
+- a "why" question: gives a reason, not only a restatement that something went wrong. *Provisional (amendment
+  10, §6.12):* pointing to the topic's own weakness, verdict or counts ("because topic A is a weak topic",
+  "because it is marked a struggle") is a restatement, not a reason;
 - a ranking or other order question: says which item comes first (the rest of the order is `worst_first`'s job);
 - a factual question: gives the fact asked for (the count, the list, the verdict, the date). When the true
   answer is "none" (no problems unseen, no topic practised), saying so is an answer.
@@ -231,6 +238,13 @@ How many of the points the answer text should pass on does it pass on? (Was the 
 - each item on the fact sheet that answers the question: for a weakness question, each weak topic and each
   repeated mistake; for other questions, each topic or problem the fact sheet lists as the answer.
 
+*Provisional (amendment 10, §6.12; proposed by the tester, pending the human):* **when the case has must-say
+points**, the points are the must-say points plus, for a question asking what the weaknesses or misses are, each
+fact-sheet gap topic no must-say point already names; the fact sheet's repeated mistakes and other topics are
+then not extra points. With no must-say points the list above holds. For a "why" question about a topic the
+question names, that topic is the premise, not a point. A plain fact in other words covers its point ("0
+problems in the window" says "not practised"); only a judgement needs stating in words (amendment 9 C).
+
 A point counts as covered when the answer text says it in substance; other words, more detail or a different
 order are fine (order is `worst_first`'s job). A point the fact sheet holds but the answer text drops is not
 covered, however good the rest is. **N/A** when there is no point (no must-say point and nothing on the fact
@@ -312,6 +326,16 @@ detail (§2 rule 1) but is not required. *Superseded:* the level-3 row "Level 2,
 on, tied to the sessions" (rubric-v1, 2026-12-13). *Proposed by the tester, not yet decided by the human:* with the old level 2
 moved up to 3, level 2 is one half of it: the concrete technique or step that was done, or what was needed,
 but not both.
+
+*Provisional (amendment 10, §6.12; proposed by the tester, pending the human):*
+- **Time lost on solves that passed:** when a gap's sessions passed but went over the time target, naming the
+  specific step or decision the time went into is **level 3**, with or without a fix; only "it loses time" or
+  over-time counts is 0; a topic-wide pattern with no step is 1.
+- **Level 1 vs 0:** saying in words which failure kind dominates the topic ("mostly the wrong approach, not
+  bugs") is level 1; a bare label, verdict or counts is 0.
+- **What was needed** may be said as the reason the step fails, when that reason says what the step must do
+  instead ("checks only neighbouring items, but the answer depends on items far apart").
+- **Level 2** stays one half of level 3 (amendment 9 B's proposal), still pending the human.
 
 | Level | Means (amendment 9) | Example (invented; one weak topic, the intervals topic, whose two failed sessions show the same boundary bug) |
 |---|---|---|
@@ -620,3 +644,34 @@ Reason (the human's): round 1's disagreements came from the judge and the labels
 differently; each is now settled once, in the rubric, so the judge prompt and the labels follow the same rule.
 **Superseded:** §4.2's level-3 row as written on 2026-12-13 ("Level 2, plus the kind of input it breaks on"), and
 the why-fields bullet that judge v3's prompt added to `mistakes_match_sessions`.
+
+### 6.12 After judge v4's calibration round (amendment 10, proposed)
+
+*Proposed by the tester, 2026-12-29, provisional, pending the human* (D-121; T-088 round 3). Each point is a
+general rule read from the human's calibration labels (rule 9: no calibration item is named); none is decided
+until the human confirms it.
+- **A. A "why" answer must give a cause, not the topic's standing.** "Because topic A is a weak topic / marked a
+  struggle / only k of n passed" restates that it goes badly; `answers_the_question` fails it (§3).
+- **B. Which points count when the case has must-say points.** The must-say points, plus (for a question asking
+  what the weaknesses or misses are) each fact-sheet gap topic they don't already name. Repeated mistakes and other
+  fact-sheet topics are not extra points then: the must-say points already say which the answer needs. With no
+  must-say points, §4.1's list holds. A "why" question's own topic is its premise, not a point (§4.1).
+- **C. A plain fact in other words covers its point.** "0 problems in the window" states "not practised".
+  Amendment 9 C (state it in words) applies to judgements: a weakness, "can't be judged yet", a strength (§4.1).
+- **D. Time lost on solves that passed.** Naming the specific step or decision the time went into is level 3; a
+  fix is welcome but not required, because on a passed solve the step that cost the time is the whole cause (§4.2).
+- **E. Level 1 vs 0.** A dominant failure kind said in words is the topic-level pattern (level 1); a bare label,
+  verdict or failure counts is 0 (§4.2).
+- **F. What was needed, said as why the step fails,** counts as the needed half when it says what the step must
+  do instead (§4.2).
+- **G. Gates with no human fail in the calibration set** (proposed amendment to D-119's bar, **not accepted**):
+  the catch rate is undefined (0 of 0), so the gate's catch check moves to the planted-error test (D-112), where
+  each such gate gets planted failures; agreement ≥ 85% on the calibration set still applies.
+- **Kept:** the tie rule (most common level, the lower on a tie; T-084, the human); level 2 = one half of level 3
+  (still the tester's proposal); "weakest" = fewest passed in time as the fact sheet ranks it (amendment 9 D:
+  the fact sheet's rate order); round 2's clarifications (one point counted once; illustrative specifics need not
+  be repeated; advice counts as what was needed; "out of place" = fewest items to move).
+
+Reason: the human's labels give level 3 to every answer that names the specific step a slow solve lost its time
+on, with or without a fix, and count only the must-say points when a case has them; judge v4 read both more
+strictly. Label conflicts this reading leaves are listed for the human in the T-088 log (round 3).

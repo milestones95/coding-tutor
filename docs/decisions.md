@@ -1899,3 +1899,25 @@ v3 stays unchanged. This is D-119 revision round 2 of 6.
 **Why.** Round 1's three failing criteria came from the judge and the labels reading these points differently
 (T-088 log); the human settled each once, in the rubric, so the prompt and the labels follow one rule.
 **Reverse by.** Re-pin judge prompt v3 and the round-1 rubric text (§6.11 keeps the superseded level-3 row as history).
+
+## D-121 · Rubric amendment 10 (proposed) after judge v4's calibration round; judge prompt v5 · 2026-12-29 · tester (provisional, pending the human)
+
+**Decision (provisional, pending the human).** Judge prompt `judges/agent_answer/v5` carries rubric amendment 10
+(`evals/graders/agent_answer_rubric.md` status line, §3, §4.1, §4.2, §6.12), each point a general rule read from
+calibration set v2's labels (sha256 `ce7322a8…`), no item named (rule 9; checked by
+`tests/acceptance/test_t088_judge_v5.py`): (A) a "why" answer whose only reason is the topic's weakness, verdict
+or counts fails `answers_the_question`; (B) when a case has must-say points, the points for `covers_the_points` are
+those plus any gap topic they don't name, not the repeated mistakes or other topics; a "why" question's own topic
+is not a point; (C) a plain fact in other words covers its point, and amendment 9 C applies to judgements only;
+(D) on a gap whose sessions passed but went over time, naming the specific step the time went into is
+`explains_why` level 3, fix optional; (E) a dominant failure kind in words is level 1, bare labels or counts 0;
+(F) what was needed may be said as why the step fails. (G) **Proposed amendment to D-119, not accepted:** a gate
+with no human fail in the calibration set has its catch check moved to the planted-error test (D-112). Kept: the
+lower-on-a-tie rule, level 2 = one half (still the tester's proposal), "weakest" = the fact sheet's rate order.
+This is D-119 revision round 3 of 6; v1–v4 unchanged.
+**Why.** Round 2 (judge v4, 3 runs) failed on `explains_why` (exact 0.57–0.62 vs constant 0.71): in 5 of its 9
+disagreements the human gave 3 to an answer naming the step a passed-but-slow solve lost time on, which v4 scored 2
+for lacking a fix. `covers_the_points`' 2 steady disagreements match counting only must-say points (the human's
+reason: "covers 1 of 4"). Items the labels can't agree on under any one general rule are listed for the human in
+the T-088 log, not fitted.
+**Reverse by.** Re-pin judge prompt v4; drop §6.12 and the amendment-10 notes in §3, §4.1, §4.2.
