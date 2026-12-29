@@ -173,10 +173,23 @@ def score_passes(p: dict, *, exact: float = 0.70, within: float = 0.90, caught: 
                 and p["exact"] > p["constant"])
 
 
+def check_passes(p: dict, *, at: float = 0.85, caught: float = 0.80) -> bool:
+    """D-119 for one gate: >= 85% agreement and >= 80% of the human's fails caught. D-122 (the human, 2026-12-29):
+    a gate with no human fail in the set is judged on agreement alone here; its catch check moves to the
+    planted-error test (D-112), and `catch_deferred` lists it so the deferral is never silent."""
+    c, m = p["misses_caught"]
+    return bool(p["n"] > 0 and p["agreement"] >= at and (m == 0 or c / m >= caught))
+
+
+def catch_deferred(checks: dict[str, dict]) -> list[str]:
+    """Gates whose catch check D-122 moves to the planted-error test: no human fail in this set."""
+    return [name for name, p in checks.items() if p["misses_caught"][1] == 0]
+
+
 def rubric_passes(checks: dict[str, dict], scores: dict[str, dict]) -> bool:
-    """One run passes when every check clears D-102 (`passes`) and every score clears `score_passes`; a run with
+    """One run passes when every check clears `check_passes` and every score clears `score_passes`; a run with
     no checks, no scores, or a grade with n = 0 fails."""
-    ok_checks = bool(checks) and all(p["n"] > 0 for p in checks.values()) and passes(checks)
+    ok_checks = bool(checks) and all(check_passes(p) for p in checks.values())
     return bool(ok_checks and scores and all(score_passes(p) for p in scores.values()))
 
 
@@ -185,7 +198,8 @@ def rubric_agreement(human: list[dict], judge: list[dict], ids: list[str] | None
     `passes` covers this run only; D-117 (8) needs it on 3 of 3 runs, which the caller checks."""
     checks = check_agreement(human, judge, ids)
     scores = score_agreement(human, judge, ids)
-    return {"checks": checks, "scores": scores, "passes": rubric_passes(checks, scores)}
+    return {"checks": checks, "scores": scores, "passes": rubric_passes(checks, scores),
+            "catch_deferred": catch_deferred(checks)}
 
 
 def report_lines(res: dict) -> list[str]:

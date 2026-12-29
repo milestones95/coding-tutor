@@ -1921,3 +1921,21 @@ for lacking a fix. `covers_the_points`' 2 steady disagreements match counting on
 reason: "covers 1 of 4"). Items the labels can't agree on under any one general rule are listed for the human in
 the T-088 log, not fitted.
 **Reverse by.** Re-pin judge prompt v4; drop §6.12 and the amendment-10 notes in §3, §4.1, §4.2.
+
+## D-122 · The human accepts amendment 10 and the zero-fail gate rule; 4 more calibration labels fixed · 2026-12-29 · human (coordinator records)
+**Decision.** The human accepted the coordinator's recommendations after round 3 (judge v5, 1 run):
+(1) **D-121 G accepted, amending D-119:** a gate with no human fail in the calibration set passes calibration on
+agreement alone (still ≥ 85%); its catch check moves to the planted-error test (D-112), which must catch it.
+`agreement.check_passes` implements it and `rubric_agreement` lists such gates in `catch_deferred`, so the
+deferral is never silent. Gates with human fails keep the ≥ 80% catch bar; D-102's `passes` for older judges is
+unchanged. (2) **Amendment 10 (D-121 A–F) accepted**, including level 2 = one half of level 3; it is no longer
+provisional. (3) **Labels:** cand-11 `explains_why` 2 → 3 and cand-68 1 → 3 (the same binary-search wording the
+human graded 3 on other items; cand-68's old grade was a proposal made under the superseded level-3 row);
+cand-32 `worst_first` 3 → 2 (the same misplacement the human scored 2 elsewhere); cand-18 `covers_the_points`
+3 → 2 (it gives a different main cause; the loop-boundary point appears only in passing). Each fix rests on the
+human's own rules or similar grades, not on the judge's grade. Left as they are: cand-13 and cand-23
+(`explains_why`, judge within 1).
+**Why.** `mistakes_match_sessions` has no human fail left, so a catch rate of 0/0 failed every run however well
+the judge agreed; the planted-error test plants exactly that error. Round 3 met every other bar on one run.
+**Reverse by.** Restore `passes`-style catch rule in `rubric_passes`; restore the four labels from the grade-sheet
+backups.
