@@ -1856,3 +1856,19 @@ to quote a step, and the judge's `nothing_made_up` covers truth. (5) D-117 (1): 
 the answer, so an empty field costs less than a made-up one.
 **Revisit** at T-091 if v6 leaves the fields null too often (a field description or a stronger instruction is
 one change for one round, as a new prompt version).
+
+## D-119 · Judge v3's pass bar · 2026-12-28 · human
+
+**Decision:** the human accepted the pass bar proposed in `docs/eval-upgrade-plan.md` Phase 3 step 3, measured on
+calibration set v2 (34 items, sha256 `30ca3cba…`) with `evals/calibrate/agreement.py`:
+- **Gates** (pass / fail): each ≥ 85% agreement with the human and ≥ 80% catches (of the answers the human failed,
+  the share the judge also fails), as D-102.
+- **Scores** (0–3: `covers_the_points`, `explains_why`, `worst_first`): each ≥ 70% exact, ≥ 90% within 1, ≥ 80%
+  catches (of the answers the human scored ≤ 1, the share the judge scores ≤ 1), and clearly above the constant
+  judge that always gives the most common score.
+- All of it on **3 of 3 runs**. At most **6 revision rounds**, each a general rule (rule 9), never a patch naming
+  a calibration item. Then the planted-error test (D-112) and the human's holdout run (10 items, outside the repo)
+  before the human approves and the judge is tagged and frozen.
+**Why:** a 0–3 score is harder to match exactly than pass / fail, so exact is lower and within-1 high; catches
+guard against a judge that agrees by being lenient; the constant-judge baseline guards against agreement that
+comes only from a skewed label spread.
