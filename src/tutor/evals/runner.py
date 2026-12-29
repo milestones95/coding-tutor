@@ -66,9 +66,10 @@ def graders_for(suite: str) -> list:
         from evals.graders.agent_lookback import AgentLookback
         from evals.graders.agent_theme_citations import AgentThemeCitations
         from evals.graders.agent_trajectory import AgentTrajectory
+        from evals.graders.agent_why_fields import AgentWhyFields
 
         return [AgentClaims(), AgentLookback(), AgentThemeCitations(), AgentGrounding(), AgentTrajectory(),
-                AgentAnswerJudge()]
+                AgentWhyFields(), AgentAnswerJudge()]
     raise NotImplementedError(f"no graders for suite {suite!r} yet (failure: M3, timeline: M4)")
 
 

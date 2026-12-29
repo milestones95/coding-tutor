@@ -224,3 +224,13 @@ def test_the_answer_judges_cost_is_counted_as_judge_cost_and_in_the_total(tmp_pa
     assert row["judge_cost_usd"] == pytest.approx(FakeJudgeClient.COST)
     assert rec["cost_usd_total"] == pytest.approx(row["cost_usd"] + FakeJudgeClient.COST)
     assert rec["metric"] == "claims" and rec["judge"]["name"] == "agent-answer-judge"
+
+
+# ------------------------------------------------------------------ T-088: the why-fields grader is in the suite
+
+def test_the_agent_suite_runs_why_fields_once_after_trajectory_and_before_the_judge():
+    names = [g.name for g in r.graders_for("agent")]
+    assert names.count("why_fields") == 1
+    assert names[:2] == ["claims", "lookback"]
+    assert names.index("trajectory") < names.index("why_fields") < names.index("agent-answer-judge")
+    assert names[-1] == "agent-answer-judge"
