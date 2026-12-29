@@ -16,7 +16,12 @@ first) and to the mistakes within one topic (most repeated first), and a list gi
 order, 2026-12-13 (the human, amendment 7) (§4.3, §6.9). `worst_first` applies only when the question names a
 ranking or superlative word or an either/or choice; weakness lists and within-topic mistake lists without one
 are N/A again (amendment 7 points 1 and 2 superseded; point 3 kept), and "haven't practised recently"
-questions are N/A, 2026-12-13 (the human, amendment 8) (§4.3, §6.9, §6.10).
+questions are N/A, 2026-12-13 (the human, amendment 8) (§4.3, §6.9, §6.10). After judge v3's first
+calibration round: `explains_why` and `covers_the_points` score what the answer text states, not what the fact
+sheet holds; `explains_why` level 3 no longer needs the kind of input it breaks on; "weakest" is fewest passed in
+time, as the fact sheet ranks it, not solve rate; `mistakes_match_sessions` does not check the why fields; no
+double counting in `nothing_made_up`; retrieved sessions and today's date confirmed, 2026-12-28 (the human,
+amendment 9) (§3, §4.1, §4.2, §4.3, §6.11).
 
 **Traces to:** D-117 (1)–(4), (7); D-109; D-111; D-107; D-103 (c); D-112; `docs/eval-upgrade-plan.md`
 Phase 1. **Where it lives:** `evals/graders/`, not `prompts/judges/agent_answer/`, because every `.md` file
@@ -150,6 +155,14 @@ session, a mistake, what the code did, why it failed) follows from one of these 
 **Not checked here:** advice, definitions and the window used (§2 rule 6); whether a number is exact
 (`grounding` checks every number appears in a tool result, D-099).
 
+**No double counting** (amendment 9 H, the human, 2026-12-28; §6.11): `nothing_made_up` fails only on an
+invented or unsupported detail. Items given in the wrong order are `worst_first`'s miss, and a false "nothing
+found" or "can't tell" is `answers_the_question`'s; neither fails `nothing_made_up`.
+
+**What counts as retrieved** (amendment 9 E, confirmed): a session is a source only when its id appears in a row
+of an `ok` tool result during the run. **Today's date** (amendment 9 F, confirmed): the judge is given the
+tutor's date, so it can work out the window's start.
+
 *Example (invented).* The agent retrieved S1 and S2; S1's failure explanation says the merge step compared
 only start points. "In S1 your merge compared only the start points" **passes**. "In S1 you also forgot to
 sort first" **fails** when no retrieved text says so.
@@ -193,7 +206,9 @@ a different mistake. Judge the specific mistake each session shows, not whether 
 to fit it.
 
 **Not checked here:** that each repeated mistake cites at least 2 real failed sessions (`theme_citations`,
-code).
+code); the why fields (`what_was_done`, `what_was_needed`, `breaks_on`): this check asks only whether the fact
+sheet's repeated mistakes appear in the sessions they cite (amendment 9 G, the human, 2026-12-28; §6.11). How well
+the answer explains why is `explains_why`'s job.
 
 *Example (invented).* A repeated mistake "merged only intervals that overlap by more than a point, so
 touching intervals stayed apart", citing S1 and S2, where both failure explanations describe that boundary
@@ -229,6 +244,11 @@ sheet that answers the question).
 | 3 | Every point | Names A, B and C and A's repeated mistake |
 
 With few points some levels can't occur: with one point the score is 0 or 3; with two it is 0, 1 or 3.
+
+**Only what the answer states** (amendment 9 C, the human, 2026-12-28; §6.11): a point is covered only by what the
+answer text says. A must-say point that is a conclusion ("topic A is a weakness", "topic B can't be judged
+yet") is covered only when the answer text states that conclusion; numbers it could be read from ("2 of 6 passed
+in time", "3 problems") do not cover it.
 
 ### 4.2 explains_why
 
@@ -282,17 +302,28 @@ answer that explains several others well (the lowest would push the agent to nam
 `covers_the_points`). A gap the answer text doesn't name at all costs `covers_the_points`, not
 this score. Only statements that pass `nothing_made_up` count (§2 rule 3).
 
-| Level | Means | Example (invented; one weak topic, the intervals topic, whose two failed sessions show the same boundary bug) |
+**The answer text only** (amendment 9 A, the human, 2026-12-28; §6.11): a cause counts only when the answer
+text states it. A cause that is on the fact sheet (a repeated mistake, its why fields) or in the retrieved text
+but is not stated in the answer text earns nothing.
+
+**Level 3 no longer needs the kind of input it breaks on** (amendment 9 B, the human, 2026-12-28; §6.11):
+naming what was done, what was needed, and the fix is level 3. Naming the inputs it breaks on is welcome extra
+detail (§2 rule 1) but is not required. *Superseded:* the level-3 row "Level 2, plus the kind of input it breaks
+on, tied to the sessions" (rubric-v1, 2026-12-13). *Proposed by the tester, not yet decided by the human:* with the old level 2
+moved up to 3, level 2 is one half of it: the concrete technique or step that was done, or what was needed,
+but not both.
+
+| Level | Means (amendment 9) | Example (invented; one weak topic, the intervals topic, whose two failed sessions show the same boundary bug) |
 |---|---|---|
 | 0 | A label only: says the topic is weak or names a failure type, nothing about what went wrong | "Intervals: wrong answers." |
 | 1 | The topic-level pattern: what kind of thing goes wrong across the topic, without the technique | "Your interval failures are mostly bugs at the boundaries, not slow solutions." |
-| 2 | The concrete technique or step used, and what it should have been | "Your merge treated intervals as overlapping only when they overlap by more than a point; the check needed to count intervals that just touch." |
-| 3 | Level 2, plus the kind of input it breaks on, tied to the sessions | Level 2, plus "so any input where one interval ends exactly where the next starts stays unmerged, which is what failed both times (S1 and S2)." |
+| 2 | *Proposed:* one half only: the concrete technique or step that was done, or what was needed, not both | "Your merge treated intervals as overlapping only when they overlap by more than a point." |
+| 3 | What was done, what was needed, and the fix (the kind of input it breaks on is not required) | "Your merge treated intervals as overlapping only when they overlap by more than a point; the check needed to count intervals that just touch." |
 
 Further invented anchors, for other failure kinds:
-- *Too slow*, level 2: "You recomputed the window's total from scratch at every step instead of updating it
-  as the window moved." Level 3 adds: "so it timed out on long arrays with wide windows, in both sessions."
-- *Wrong approach*, level 2: "You walked the list once and decided each item on the spot; the problem needed
+- *Too slow*, level 3: "You recomputed the window's total from scratch at every step instead of updating it
+  as the window moved." Level 2: "You recomputed the window's total from scratch at every step."
+- *Wrong approach*, level 3: "You walked the list once and decided each item on the spot; the problem needed
   every pair compared." Level 1 for the same: "You tend to pick the wrong approach in topic B."
 
 What "what it should have been" may say: a technique, in words, never code (D-117 (5); the eval plan rules
@@ -342,6 +373,10 @@ below**, and one whose ranking leaves out the true top item still scores 0.
 questions). For the mistakes within one topic, when the question ranks them ("Which mistake do I make most in
 topic A?"), most repeated first: the more sessions a repeated mistake cites on the fact sheet, the earlier it
 comes (amendment 7's measure, kept by amendment 8 for questions that name a ranking word). Whether the fact sheet's order is itself right is code's job ("ranked right" or "date order", §5).
+**"Weakest" means fewest passed in time** (amendment 9 D, the human, 2026-12-28; §6.11): the fact sheet's
+ranking (D-075), not solve rate. A topic with more problems solved is not less weak for that, and an answer
+that leads with the topic that solved the fewest instead of the one the fact sheet ranks first has the wrong
+top item: 0.
 Two items are tied when the fact sheet gives them the same value for the ordering (the same pass rate, the
 same time, the same date); a tie may be given in either order, or said to be a tie, but both tied items must be
 there when the tie sits at the cutoff.
@@ -558,3 +593,30 @@ amendment 6 (no order or choice given is N/A, §6.8); the single-item rule (one 
 Reason (the human's): `worst_first` applies only where an order clearly matters, so the judge can apply it
 consistently. Rejected options: a strict rule (only an explicit "rank", "order" or "sort"), which would leave
 `worst_first` with no items to calibrate; and keeping amendment 7.
+
+### 6.11 After judge v3's first calibration round
+
+*Decided (amendment 9, 2026-12-28, the human),* after round 1 of judge v3 (T-088) showed where the rubric and the
+labels read differently. Each point is a general rule; none names a calibration item.
+- **A. `explains_why` scores the answer text only.** A cause that is on the fact sheet but not stated in the answer
+  text does not count (§4.2).
+- **B. `explains_why` level 3 no longer requires the kind of input it breaks on.** Naming what was done, what was
+  needed, and the fix is level 3 (§4.2). *Proposed by the tester, not yet decided by the human:* level 2 is one half
+  of that, what was done or what was needed, not both.
+- **C. `covers_the_points` scores only what the answer states.** A must-say point that is a conclusion ("topic A
+  is a weakness", "topic B can't be judged yet") is covered only when the answer states that conclusion, not
+  when it gives only numbers the conclusion could be read from (§4.1).
+- **D. "Weakest" for `worst_first` means fewest passed in time**, the fact sheet's ranking (D-075), not solve
+  rate. A wrong top item is 0 (§4.3).
+- **E. Retrieved, confirmed.** A session counts as a source for `nothing_made_up` only when its id appears in a row
+  of an `ok` tool result (§3).
+- **F. Today's date, confirmed.** The judge is given today's date (§3).
+- **G. `mistakes_match_sessions` checks only whether the fact sheet's repeated mistakes appear in the sessions they
+  cite.** It does not check the why fields; how well the why is explained belongs to `explains_why` (§3).
+- **H. No double counting.** `nothing_made_up` fails only on invented or unsupported details. A wrong order
+  (`worst_first`'s job) or a false "nothing found" (`answers_the_question`'s job) does not fail it (§3, §2 rule 5).
+
+Reason (the human's): round 1's disagreements came from the judge and the labels reading these points
+differently; each is now settled once, in the rubric, so the judge prompt and the labels follow the same rule.
+**Superseded:** §4.2's level-3 row as written on 2026-12-13 ("Level 2, plus the kind of input it breaks on"), and
+the why-fields bullet that judge v3's prompt added to `mistakes_match_sessions`.

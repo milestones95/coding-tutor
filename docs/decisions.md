@@ -1872,3 +1872,30 @@ calibration set v2 (34 items, sha256 `30ca3cba…`) with `evals/calibrate/agreem
 **Why:** a 0–3 score is harder to match exactly than pass / fail, so exact is lower and within-1 high; catches
 guard against a judge that agrees by being lenient; the constant-judge baseline guards against agreement that
 comes only from a skewed label spread.
+
+## D-120 · Rubric amendment 9 after judge v3's first calibration round; judge prompt v4 · 2026-12-28 · human (tester records)
+
+**Decision** (the human, 2026-12-28; rubric `evals/graders/agent_answer_rubric.md` status line, §3, §4.1–§4.3, §6.11):
+- **A.** `explains_why` scores the answer text only; a cause on the fact sheet that the answer doesn't state earns nothing.
+- **B.** `explains_why` level 3 no longer needs the "breaks on" input class: naming what was done, what was needed and
+  the fix is level 3. (Level 2 as one half of that, what was done or what was needed, is the tester's proposal,
+  marked as not yet decided in the rubric.)
+- **C.** `covers_the_points` scores only what the answer states; a must-say point that is a conclusion is covered only
+  when the answer states the conclusion, not numbers it could be read from.
+- **D.** "Weakest" for `worst_first` is fewest passed in time, the fact sheet's ranking (D-075), not solve rate; a
+  wrong top item is 0.
+- **E.** Confirmed: a session is a source for `nothing_made_up` only when its id appears in an `ok` tool-result row.
+- **F.** Confirmed: the judge is given today's date.
+- **G.** `mistakes_match_sessions` checks only whether the fact sheet's repeated mistakes appear in the sessions they
+  cite, not the why fields (those belong to `explains_why`).
+- **H.** No double counting: `nothing_made_up` fails only on invented or unsupported details; a wrong order
+  (`worst_first`) or a false "nothing found" (`answers_the_question`) does not fail it.
+
+**Also.** The human relabelled 12 grades after round 1 (commit ee200a8): calibration set v2 is now sha256
+`ce7322a8e594f7beabf86ec39ceca7230dedd4ba55ea361b906c58984d0d3d29` (D-119 measured round 1 on `30ca3cba…`; same file
+path and 34 items, so every later number names the new hash). Judge prompt `judges/agent_answer/v4` carries
+amendment 9 as general rules (rule 9; no calibration item named, checked by `tests/acceptance/test_t088_judge_v4.py`);
+v3 stays unchanged. This is D-119 revision round 2 of 6.
+**Why.** Round 1's three failing criteria came from the judge and the labels reading these points differently
+(T-088 log); the human settled each once, in the rubric, so the prompt and the labels follow one rule.
+**Reverse by.** Re-pin judge prompt v3 and the round-1 rubric text (§6.11 keeps the superseded level-3 row as history).
