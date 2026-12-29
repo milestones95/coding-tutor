@@ -127,6 +127,7 @@ def main(argv=None) -> int:
 
     ap = argparse.ArgumentParser()
     ap.add_argument("--runs", type=int, default=3)
+    ap.add_argument("--version", default="v3", help="answer judge prompt version under test (v3 on)")
     ap.add_argument("--out", type=Path, default=REPO / "evals/results/agent")
     a = ap.parse_args(argv)
 
@@ -139,6 +140,7 @@ def main(argv=None) -> int:
     runs, cost = [], 0.0
     for n in range(1, a.runs + 1):
         v2, v3 = AgentAnswerJudge(), AgentAnswerJudgeV3()
+        v3.version = a.version
         v2.run_id = v3.run_id = f"{rid}-r{n}"
         rows = []
         for p in answers:
@@ -163,7 +165,7 @@ def main(argv=None) -> int:
                      "v3_catches_all": all(r["v3_failed_gates"] for r in planted_rows),
                      "controls_clean": not any(r["v3_failed_gates"] for r in rows if r["kind"] == "control")})
     passes = all(r["v3_catches_all_v2_catches"] and r["controls_clean"] for r in runs)
-    res = {"test": "planted_errors_t088", "run_id": rid, "judge_v3": "agent-answer-judge-v3",
+    res = {"test": "planted_errors_t088", "run_id": rid, "judge_v3": f"agent-answer-judge-{a.version}",
            "judge_v2": "agent-answer-judge-v2", "model": f"{client.model_for('agent_answer_judge').provider}:"
                                                          f"{client.model_for('agent_answer_judge').model}",
            "calibration_set_source": str(CAL.relative_to(REPO)), "passes": passes,
@@ -171,9 +173,9 @@ def main(argv=None) -> int:
            "answers": [{k: p[k] for k in ("id", "source", "kind", "intended", "change")} for p in answers],
            "runs": runs}
     a.out.mkdir(parents=True, exist_ok=True)
-    dest = a.out / f"planted_errors_t088_{rid}.json"
+    dest = a.out / f"planted_errors_t088_{a.version}_{rid}.json"
     dest.write_text(json.dumps(res, indent=1, ensure_ascii=False) + "\n")
-    print(f"planted-error test (D-112) judge v3: {'PASS' if passes else 'FAIL'}; v3 catches every planted answer in "
+    print(f"planted-error test (D-112) judge {a.version}: {'PASS' if passes else 'FAIL'}; v3 catches every planted answer in "
           f"every run: {res['v3_catches_all_every_run']}; ${res['cost_usd']:.2f} | {dest}")
     return 0
 

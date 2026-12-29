@@ -1939,3 +1939,18 @@ human's own rules or similar grades, not on the judge's grade. Left as they are:
 the judge agreed; the planted-error test plants exactly that error. Round 3 met every other bar on one run.
 **Reverse by.** Restore `passes`-style catch rule in `rubric_passes`; restore the four labels from the grade-sheet
 backups.
+
+## D-123 · Judge v5 passes calibration 3 of 3; planted-error test fails on one false alarm; judge prompt v6 · 2026-12-29 · coordinator
+**Measured.** `agent-answer-judge-v5 @ openai:gpt-5.5, calibration set v2 sha256 578f370a, rubric-v1 + amendments
+1–10`: PASS on 3 of 3 runs (20261229T170044Z-2b14de0f, 170046Z-a1e8c780, 170048Z-e087f56a; $6.78): gates
+agreement 0.94–1.00, every human fail caught (mistakes_match_sessions 0/0, deferred by D-122); covers_the_points
+exact 0.97, explains_why 0.90–0.95 (constant 0.81), worst_first 0.89–1.00. Planted-error test (D-112) on v5
+(`planted_errors_t088.py --version v5`, 20261229T171028Z-81f6f18d, $4.78): every planted answer caught in every
+run, each by its intended gate, including P4–P6 for mistakes_match_sessions; **FAIL** because one control was
+failed once (run 1) on nothing_made_up for "appears only once in the provided history", which is true: 1 of its 4
+retrieved sessions shows that step.
+**Decision.** Judge prompt v6 changes one sentence (D-119 revision round 4 of 6): a count of the person's practice
+that's on no fact-sheet entry stays unsupported (the human's decision, rubric "aggregate tool results"), but a
+tally of the retrieved sessions themselves follows directly from their text and fails only when wrong. This
+matches the rubric's "what follows directly" source; it names no item.
+**Reverse by.** Re-pin v5.
