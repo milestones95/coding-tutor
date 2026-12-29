@@ -44,8 +44,12 @@ def main(argv=None) -> int:
     print(f"{rec['suite']} run {rec['run_id']} · repeats {rec['repeats']} · dataset {rec['dataset_version']} · "
           f"prompt {rec['prompt_versions']} · judge {rec['judge']}")
     print(f"  accuracy: {band(accuracy_per_repeat(rec))}")
+    if str(Path(__file__).resolve().parents[2]) not in sys.path:      # run as a script: the repo, for `evals.`
+        sys.path.insert(0, str(Path(__file__).resolve().parents[2]))
+    from evals.report.display_names import label   # T-088: plain names beside the old ids (D-117 (7))
+
     for m in metrics:
-        print(f"  {m}: {band(per_repeat(rec, m))}")
+        print(f"  {label(m)}: {band(per_repeat(rec, m))}")
     return 0
 
 

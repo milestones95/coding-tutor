@@ -12,7 +12,7 @@ from pydantic import BaseModel
 
 class Grade(BaseModel):
     metric: str              # e.g. 'algorithm_overlap'
-    value: float             # 0..1
+    value: float             # 0..1; a rubric score (answer judge v3, D-117 (3)) keeps its level, 0..3
     detail: str | None = None
 
 
@@ -22,6 +22,9 @@ class GradeContext(BaseModel):
     client: Any = None                    # llm_judge graders only
     session: Any = None                   # the case's Session, for judges that read the timeline (D-062)
     findings: dict | None = None          # agent suite: finding id → {case_id, kind, source, text} (D-101)
+    # answer judge v3 (T-088): the sessions the agent got back in tool results, when there is no trajectory to read
+    # them from (a calibration item carries them, labelling guide §6); None means "read the trajectory"
+    retrieved_session_ids: list[str] | None = None
 
 
 class Grader(Protocol):

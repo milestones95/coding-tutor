@@ -13,6 +13,16 @@ agent_answer (T-068): each item is one agent answer (14 copied from a dev run, 6
 judge gets the dev case and the dev split's findings, as in a run; agreement and misses caught are measured
 per grade (themes, findings, prose), and the pass rule needs every grade to pass.
 
+agent_answer --version v3 (T-088; D-117 (8), D-119): reads calibration set v2
+(evals/data/calibration/agent_answer/v2.jsonl, rubric-v1 records) unless --set names another. Each item's answer is
+judged with its dev case, the dev split's must-say / must-not-say points and the item's `retrieved_session_ids`,
+exactly as a run's would be with its trajectory. Before any call it checks that every item's question, points and
+retrieved session text are what the dev case, the dev findings and the fixture give now, and refuses (exit 2) if
+not: the human graded from those inputs, so the judge must see the same. Agreement per gate and per score comes from
+`agreement.rubric_agreement`; the pass bar is D-119's for this one run (3 of 3 runs is the caller's). The result
+file keeps, per item, `{item_id, case_id, gates, scores, reasons}` and the human's grades. For a holdout run
+(`--set` outside the repo) only aggregates are printed: no item id, reason or disagreement.
+
 Holdout guard (T-086; labelling guide §7): a `--set` outside the repo is the holdout. Then the script refuses
 (exit 2, before any call) unless `--out` is outside the repo too, and, when it builds its own LLM client,
 unless `paths.logs` (where the client writes every request body) is outside the repo as well. "The repo" is
@@ -191,6 +201,8 @@ EST_IN, EST_OUT = 4000, 600      # tokens per answer-judge call: question, answe
 
 
 def _agent_answer(a, client=None) -> int:
+    if a.version not in ("v1", "v2"):          # v3 on: rubric-v1 records (T-088)
+        return _agent_answer_rubric(a, client)
     from evals.calibrate.agreement import passes, per_item
     from evals.graders.agent_answer_judge import AgentAnswerJudge
     from evals.graders.base import GradeContext
@@ -244,6 +256,112 @@ def _agent_answer(a, client=None) -> int:
     for g, p in per.items():
         c, m = p["misses_caught"]
         print(f"  {g}: agreement {p['agreement']:.2f} (n={p['n']}), misses caught {c}/{m}")
+    return 0
+
+
+EST_IN_V3, EST_OUT_V3 = 7000, 1500   # judge v3: + retrieved session text, 7 reasons
+
+
+def check_item_inputs(rows: list[dict], cases: dict, findings: dict) -> list[str]:
+    """Items whose question, points or retrieved session text differ from what the dev case, the dev findings and
+    the fixture give now (or whose case is not a dev case). Empty means the judge sees what the human graded from."""
+    from evals.graders.agent_answer_judge_v3 import points_text, session_texts
+
+    bad = []
+    for r in rows:
+        case = cases.get(r.get("case_id"))
+        if case is None:
+            bad.append(f"{r.get('item_id')}: {r.get('case_id')} is not a dev case")
+            continue
+        if "question" in r and r["question"] != case.question:
+            bad.append(f"{r.get('item_id')}: question differs from the dev case")
+        if "points" in r:
+            must, must_not = points_text(case, findings)
+            if (r["points"].get("must_say") or []) != must or (r["points"].get("must_not_say") or []) != must_not:
+                bad.append(f"{r.get('item_id')}: must-say / must-not-say points differ from the dev findings")
+        if "retrieved_sessions" in r:
+            ids = list(r.get("retrieved_session_ids") or [])
+            if [x["session_id"] for x in r["retrieved_sessions"]] != ids or session_texts(ids) != r["retrieved_sessions"]:
+                bad.append(f"{r.get('item_id')}: retrieved session text differs from the fixture")
+    return bad
+
+
+def _agent_answer_rubric(a, client=None) -> int:
+    """Judge v3 on rubric-v1 records (module note)."""
+    import hashlib
+
+    from evals.calibrate.agreement import report_lines, rubric_agreement
+    from evals.graders.agent_answer_judge_v3 import AgentAnswerJudgeV3
+    from evals.graders.base import GradeContext
+    from tutor.config import load_settings
+    from tutor.evals.cases import load_cases, load_findings
+    from tutor.llm import LLMClient
+    from tutor.llm.errors import LLMConfigError
+    from tutor.llm.pricing import DEFAULT_PRICING, price_for
+    from tutor.logs import new_run_id
+
+    path = a.set or REPO / "evals/data/calibration/agent_answer/v2.jsonl"
+    holdout = a.set is not None and where(path, repo_roots()) != "inside"
+    raw = path.read_bytes()
+    rows = [json.loads(x) for x in raw.decode().splitlines() if x.strip()]
+    cases = {c.case_id: c for c in load_cases("agent", "dev")}     # dev only: the loader refuses test anyway
+    findings = load_findings("dev")
+    bad = check_item_inputs(rows, cases, findings)
+    if bad:
+        print(f"refused: {len(bad)} item(s) don't match the inputs the judge would be given now"
+              + ("." if holdout else ":\n  " + "\n  ".join(bad)), file=sys.stderr)
+        return 2
+    if client is None:
+        settings = load_settings()
+        refused = holdout_refusal(a.set, a.out, logs=settings.paths.logs)
+        if refused:
+            print(refused, file=sys.stderr)
+            return 2
+        client = LLMClient(settings)
+    judge = AgentAnswerJudgeV3()
+    judge.version = a.version
+    judge.run_id = new_run_id()
+    m = client.model_for(judge.field)
+    ref = f"{m.provider}:{m.model}"
+    try:
+        est = f"${len(rows) * price_for(DEFAULT_PRICING, ref).cost(EST_IN_V3, EST_OUT_V3):.2f}"
+    except LLMConfigError:
+        est = f"unknown (no price for {ref})"
+    print(f"estimate: {len(rows)} calls, {est}", file=sys.stderr)
+
+    humans, judged, ids, items, cost, errors = [], [], [], [], 0.0, 0
+    for r in rows:
+        ctx = GradeContext(client=client, findings=findings,
+                           retrieved_session_ids=list(r.get("retrieved_session_ids") or []))
+        try:
+            judge.grade(cases[r["case_id"]], {"answer": r["answer"]}, ctx)
+            rec = judge.last_record
+        except Exception as e:    # one failed call is an error item (all N/A), not a lost run
+            errors += 1
+            rec = {"case_id": r["case_id"], "gates": {n: None for n in r["human"]["checks"]},
+                   "scores": {n: None for n in r["human"]["scores"]}, "reasons": {},
+                   "error": f"{type(e).__name__}: {e}"}
+        cost += judge.last_usage.cost_usd if judge.last_usage else 0.0
+        humans.append({"checks": r["human"]["checks"], "scores": r["human"]["scores"]})
+        judged.append({"checks": rec["gates"], "scores": rec["scores"], "reasons": rec["reasons"]})
+        ids.append(r["item_id"])
+        items.append({"item_id": r["item_id"], **rec, "human": r["human"]})
+    res = rubric_agreement(humans, judged, ids)
+    out = {"judge": judge.name, "version": a.version, "model": ref, "run_id": judge.run_id,
+           "calibration_set": str(path.relative_to(REPO)) if path.is_relative_to(REPO) else "outside the repo",
+           "set_sha256": hashlib.sha256(raw).hexdigest(), "n_items": len(rows), "errors": errors,
+           "passes": res["passes"], "checks": res["checks"], "scores": res["scores"],
+           "cost_usd": round(cost, 4), "items": items}
+    dest = a.out / f"{judge.name}-{a.version}-{judge.run_id}.json"
+    dest.parent.mkdir(parents=True, exist_ok=True)
+    dest.write_text(json.dumps(out, indent=2, ensure_ascii=False) + "\n")
+    print(f"{judge.name}-{a.version} @ {ref}, set sha256 {out['set_sha256'][:8]}: "
+          f"{'PASS' if res['passes'] else 'FAIL'} for this run (D-119: gates >= 0.85 and >= 80% of fails caught; "
+          f"scores >= 0.70 exact, >= 0.90 within 1, >= 80% of <= 1 caught, exact > constant judge), "
+          f"{errors} error(s), ${out['cost_usd']:.2f} | {dest}")
+    lines = report_lines(res)
+    for line in (lines if not holdout else [x for x in lines if not x.startswith("    ")]):
+        print(line)
     return 0
 
 
